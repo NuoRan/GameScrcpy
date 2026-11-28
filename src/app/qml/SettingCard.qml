@@ -33,8 +33,12 @@ Card {
     readonly property bool shown: card.custom ? card.built && !SettingsCatalog.searching : card.matched
 
     function restoreAll() {
-        for (const row of settingRows) {
-            if (row.matched && row.changed)
+        const changed = settingRows.filter(row => row.matched && row.changed)
+        const own = changed.filter(row => !row.extension).map(row => row.path)
+        if (own.length > 0)
+            SettingsCatalog.restoreDefaults(own, card.title)
+        for (const row of changed) {
+            if (row.extension)
                 row.restore()
         }
     }
@@ -130,7 +134,9 @@ Card {
                     tiny: true
                     iconName: "reset"
                     text: SettingsCatalog.device === "" ? qsTr("Restore defaults") : qsTr("Back to global defaults")
-                    Accessible.description: card.title
+                    Accessible.name: card.title === "" ? text
+                                     : SettingsCatalog.device === "" ? qsTr("Restore the defaults of %1").arg(card.title)
+                                     : qsTr("Put %1 back to the global defaults").arg(card.title)
                     onClicked: card.restoreAll()
                 }
             }

@@ -30,6 +30,7 @@ QtObject {
     property var defaultChoice: ({ model: "", think: false, effort: "", longContext: false })
 
     signal setupChanged()
+    signal settingsWanted()
 
     onWindowOnTopChanged: setupChanged()
 

@@ -87,6 +87,10 @@ T.AbstractButton {
     T.Popup {
         id: bubble
 
+        readonly property PopupFollower follower: PopupFollower {
+            target: bubble
+        }
+
         objectName: "bubble"
         x: 0
         y: control.height + Theme.space.md
@@ -115,6 +119,8 @@ T.AbstractButton {
 
         contentItem: Column {
             spacing: Theme.space.xxs + Theme.size.stroke
+            Accessible.role: Accessible.Grouping
+            Accessible.name: control.title !== "" ? control.title : control.info
 
             Text {
                 objectName: "bubbleTitle"

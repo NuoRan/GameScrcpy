@@ -19,8 +19,7 @@ Item {
         textFormat: Text.PlainText
         text: page.title
         color: Theme.colors.textPrimary
-        font.pixelSize: Theme.type.display.size
-        font.weight: Theme.type.display.weight
+        font: Theme.type.display.font
     }
 
     Column {
@@ -44,7 +43,7 @@ Item {
             wrapMode: Text.Wrap
             text: page.summary
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
+            font: Theme.type.body.font
         }
 
         Button {

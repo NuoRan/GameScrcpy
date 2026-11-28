@@ -104,6 +104,17 @@ Item {
         page.chosen = id
     }
 
+    function showRuns(task: var) {
+        page.chosen = task.id
+        runsDialog.show(task.id, task.name)
+    }
+
+    function startExample(previewFirst: bool) {
+        exampleDialog.start()
+        if (previewFirst && exampleDialog.examples.length > 0)
+            exampleDialog.preview(exampleDialog.examples[0])
+    }
+
     function resultText(entry: var): string {
         switch (entry.result) {
         case "done":
@@ -239,9 +250,9 @@ Item {
     PageHeader {
         id: header
 
-        x: Theme.size.devicesPadH
-        y: Theme.size.devicesPadV
-        width: (page.current !== null ? panel.x : page.width) - x - Theme.size.devicesPadH
+        x: Theme.size.pagePaddingH
+        y: Theme.size.pagePaddingV
+        width: (page.current !== null ? panel.x : page.width) - x - Theme.size.pagePaddingH
         title: qsTr("Tasks")
         summary: page.tasks.length === 0 ? qsTr("No tasks yet")
                  : page.runs.length > 0
@@ -250,35 +261,43 @@ Item {
 
         NewTaskButton {
             objectName: "newTask"
-            visible: page.tasks.length > 0
             small: true
         }
     }
 
-    Column {
-        objectName: "noTasks"
-        anchors.centerIn: parent
+    Item {
+        x: Theme.size.pagePaddingH
+        y: header.y + header.height
+        width: page.width - 2 * Theme.size.pagePaddingH
+        height: page.height - y - Theme.size.pagePaddingV
         visible: page.tasks.length === 0
-        spacing: Theme.space.md
 
-        Tile {
-            anchors.horizontalCenter: parent.horizontalCenter
-            huge: true
-            tone: "teal"
-            iconName: "bot"
-        }
+        Column {
+            objectName: "noTasks"
+            anchors.centerIn: parent
+            spacing: Theme.space.md
 
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            textFormat: Text.PlainText
-            text: qsTr("No tasks yet")
-            color: Theme.colors.textPrimary
-            font: Theme.type.sub.font
-        }
+            Tile {
+                anchors.horizontalCenter: parent.horizontalCenter
+                huge: true
+                tone: "teal"
+                iconName: "bot"
+            }
 
-        NewTaskButton {
-            objectName: "newFirstTask"
-            anchors.horizontalCenter: parent.horizontalCenter
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                textFormat: Text.PlainText
+                text: qsTr("No tasks yet")
+                color: Theme.colors.textPrimary
+                font: Theme.type.sub.font
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+            }
+
+            NewTaskButton {
+                objectName: "newFirstTask"
+                anchors.horizontalCenter: parent.horizontalCenter
+            }
         }
     }
 
@@ -290,13 +309,13 @@ Item {
         anchors.right: page.current !== null ? panel.left : parent.right
         anchors.top: header.bottom
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.size.devicesPadH
-        anchors.rightMargin: Theme.size.devicesPadH
+        anchors.leftMargin: Theme.size.pagePaddingH
+        anchors.rightMargin: Theme.size.pagePaddingH
         anchors.topMargin: Theme.space.lg + Theme.space.xxs
         visible: page.tasks.length > 0
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        contentHeight: listColumn.implicitHeight + Theme.size.devicesPadV
+        contentHeight: listColumn.implicitHeight + Theme.size.pagePaddingV
 
         T.ScrollBar.vertical: ScrollBar {}
 

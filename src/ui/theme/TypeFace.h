@@ -18,4 +18,5 @@ public:
                                     bool tabular);
     [[nodiscard]] Q_INVOKABLE QFont font(const QStringList& families, double pixels, int weight, double tracking,
                                          bool tabular) const;
+    [[nodiscard]] Q_INVOKABLE QFont slanted(QFont upright) const;
 };

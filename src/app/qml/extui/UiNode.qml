@@ -134,8 +134,7 @@ Item {
         visible: text !== ""
         textFormat: Text.PlainText
         color: Theme.colors.textSecondary
-        font.pixelSize: Theme.type.cap.size
-        font.weight: Font.Medium
+        font: Theme.type.capMedium.font
         wrapMode: Text.Wrap
     }
 
@@ -262,8 +261,7 @@ Item {
                     textFormat: Text.PlainText
                     text: root.title
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.label.font
                     wrapMode: Text.Wrap
                 }
 
@@ -298,10 +296,8 @@ Item {
                 text: words.marked ? UiMarkdown.styled(root.node?.text ?? "", String(Theme.colors.accentText))
                                    : root.node?.text ?? ""
                 color: root.toneColor(root.node?.tone ?? "normal", words.look === "caption")
-                font.pixelSize: words.look === "heading" ? Theme.type.head.size
-                                                        : words.look === "caption" ? Theme.type.cap.size
-                                                                                   : Theme.type.body.size
-                font.weight: words.look === "heading" ? Theme.type.head.weight : Font.Normal
+                font: words.look === "heading" ? Theme.type.head.font
+                                               : words.look === "caption" ? Theme.type.cap.font : Theme.type.body.font
                 lineHeight: words.look === "caption" ? Theme.type.cap.lineHeight
                                                      : words.look === "heading" ? Theme.type.head.lineHeight
                                                                                : Theme.type.body.lineHeight
@@ -475,7 +471,7 @@ Item {
                 textFormat: Text.PlainText
                 text: root.title
                 color: root.usable ? Theme.colors.textPrimary : Theme.colors.textDisabled
-                font.pixelSize: Theme.type.label.size
+                font: Theme.type.text13.font
                 wrapMode: Text.Wrap
 
                 TapHandler {
@@ -679,8 +675,7 @@ Item {
                         text: root.title
                         elide: Text.ElideRight
                         color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.cap.size
-                        font.weight: Font.Medium
+                        font: Theme.type.capMedium.font
                     }
 
                     Text {
@@ -691,8 +686,7 @@ Item {
                         textFormat: Text.PlainText
                         text: qsTr("%1%").arg(Math.round(bar.amount * 100))
                         color: Theme.colors.textSecondary
-                        font.family: Theme.type.monoFamily
-                        font.pixelSize: Theme.type.cap.size
+                        font: Theme.type.codeBox.font
                     }
                 }
 
@@ -802,8 +796,7 @@ Item {
                     textFormat: Text.PlainText
                     text: root.title
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.label.font
                     elide: Text.ElideRight
                 }
 
@@ -813,7 +806,7 @@ Item {
                     textFormat: Text.PlainText
                     text: root.node?.subtitle ?? ""
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.cap.size
+                    font: Theme.type.cap.font
                     elide: Text.ElideRight
                 }
             }
@@ -919,7 +912,7 @@ Item {
                     textFormat: Text.PlainText
                     text: cell.isKey ? cell.row.key ?? "" : cell.row.value ?? ""
                     color: cell.isKey ? Theme.colors.textTertiary : Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.cap.size
+                    font: Theme.type.cap.font
                     wrapMode: cell.isKey ? Text.NoWrap : Text.Wrap
                     elide: cell.isKey ? Text.ElideRight : Text.ElideNone
                 }

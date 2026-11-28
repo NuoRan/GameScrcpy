@@ -93,8 +93,7 @@ Column {
                 textFormat: Text.PlainText
                 text: field.spec.label ?? ""
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
-                font.weight: Theme.type.label.weight
+                font: Theme.type.label.font
             }
 
             InfoButton {
@@ -332,7 +331,7 @@ Column {
             text: String(field.spec.value ?? "")
             wrapMode: Text.Wrap
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.label.size
+            font: Theme.type.text13.font
         }
     }
 
@@ -396,8 +395,7 @@ Column {
                         textFormat: TextEdit.PlainText
                         wrapMode: TextEdit.Wrap
                         selectByMouse: true
-                        font.family: Theme.type.monoFamily
-                        font.pixelSize: Theme.type.cap.size
+                        font: Theme.type.codeBox.font
                         Accessible.name: field.spec.label ?? ""
                         onActiveFocusChanged: {
                             if (!activeFocus)
@@ -417,7 +415,7 @@ Column {
                 textFormat: Text.PlainText
                 text: field.errorText
                 color: Theme.colors.dangerText
-                font.pixelSize: Theme.type.cap.size
+                font: Theme.type.cap.font
                 wrapMode: Text.Wrap
             }
         }
@@ -479,7 +477,7 @@ Column {
                                 text: line.modelData.text ?? ""
                                 elide: Text.ElideRight
                                 color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.label.size
+                                font: Theme.type.text13.font
                             }
                         }
 
@@ -519,8 +517,7 @@ Column {
                                 text: line.modelData.badge ?? ""
                                 color: (line.modelData.tone ?? "") === "" ? Theme.colors.textSecondary
                                                                           : BlueprintLook.statusText(line.modelData.tone)
-                                font.pixelSize: Theme.type.micro.size
-                                font.weight: Theme.type.micro.weight
+                                font: Theme.type.micro.font
                             }
                         }
                     }
@@ -564,8 +561,7 @@ Column {
                             text: entry.modelData.time ?? ""
                             elide: Text.ElideRight
                             color: Theme.colors.textTertiary
-                            font.family: Theme.type.monoFamily
-                            font.pixelSize: Theme.type.micro.size
+                            font: Theme.type.monoMicro.font
                         }
 
                         Text {
@@ -577,7 +573,7 @@ Column {
                             elide: Text.ElideRight
                             color: (entry.modelData.tone ?? "") === "" ? Theme.colors.textPrimary
                                                                        : BlueprintLook.statusText(entry.modelData.tone)
-                            font.pixelSize: Theme.type.cap.size
+                            font: Theme.type.cap.font
                         }
                     }
                 }

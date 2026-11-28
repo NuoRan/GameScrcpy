@@ -9,6 +9,7 @@ QtObject {
     property var calls: []
     property var taskRuns: []
     property var taskHistory: []
+    property var onlineSerials: []
 
     function startTask(id, serial) {
         calls = calls.concat([{ call: "startTask", id: id, serial: serial }])
@@ -138,6 +139,14 @@ QtObject {
     function editProfileAlone(id) {
         calls = calls.concat([{ call: "editProfileAlone", id: id }])
         return null
+    }
+
+    property bool profileEditorOpens: true
+    property bool startsInTray: false
+
+    function openProfileEditor(id) {
+        calls = calls.concat([{ call: "openProfileEditor", id: id }])
+        return profileEditorOpens
     }
 
     function pictureOfGame(package) {

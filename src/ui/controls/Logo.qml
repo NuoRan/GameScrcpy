@@ -68,8 +68,8 @@ Item {
             PathRectangle {
                 x: (Theme.size.logoFrameX + Theme.size.logoStroke / 2) * logo.unit
                 y: (Theme.size.logoFrameY + Theme.size.logoStroke / 2) * logo.unit
-                width: (Theme.size.logoFrameWidth - Theme.size.logoStroke) * logo.unit
-                height: (Theme.size.logoFrameHeight - Theme.size.logoStroke) * logo.unit
+                width: (Theme.size.logoFrameWidth + Theme.size.logoStroke) * logo.unit
+                height: (Theme.size.logoFrameHeight + Theme.size.logoStroke) * logo.unit
                 radius: (Theme.radius.logoFrame - Theme.size.logoStroke / 2) * logo.unit
             }
         }

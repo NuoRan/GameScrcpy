@@ -19,6 +19,15 @@ QtObject {
         calls = calls.concat([{ call: "resetAllShortcuts" }])
     }
 
+    function groupCustomized(device) {
+        return customized
+    }
+
+    function resetShortcutGroup(device, title) {
+        calls = calls.concat([{ call: "resetShortcutGroup", device: device, title: title }])
+        return ({ id: "", text: "", count: 0 })
+    }
+
     function shortcutCaps(command) {
         return []
     }

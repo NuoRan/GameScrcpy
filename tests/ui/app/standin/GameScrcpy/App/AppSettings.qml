@@ -17,6 +17,25 @@ QtObject {
     property var holding: []
     property var wholeHolding: []
     property bool welcomeTourDue: false
+    property var recentConnections: []
+    property var autostartState: ({ entry: "missing", program: "", windows: "allowed" })
+    property bool startAtLogonWorks: true
+    property int startupSettingsOpened: 0
+
+    function setStartAtLogon(on) {
+        if (!startAtLogonWorks)
+            return false
+        autostartState = { entry: on ? "thisProgram" : "missing", program: "", windows: autostartState.windows }
+        return true
+    }
+
+    function openStartupSettings() {
+        startupSettingsOpened += 1
+    }
+
+    function forgetConnection(address) {
+        recentConnections = recentConnections.filter(entry => entry.address !== address)
+    }
     property int welcomePostponed: 0
 
     function holdTour(tour, running, wholeApp) {
@@ -75,11 +94,33 @@ QtObject {
         return false
     }
 
+    property var seenTours: []
+
+    signal toursChanged()
+
     function tourSeen(key) {
-        return false
+        return seenTours.indexOf(key) >= 0
+    }
+
+    function tourChapterSeen(tour, chapter) {
+        return tourSeen(tour) || seenTours.indexOf(tour + "/" + chapter) >= 0
+    }
+
+    function markTourChapterSeen(tour, chapter) {
+        if (!tourChapterSeen(tour, chapter))
+            seenTours = seenTours.concat([tour + "/" + chapter])
+        toursChanged()
+    }
+
+    function markTourChaptersSeen(tour) {
+        seenTours = seenTours.filter(each => !each.startsWith(tour + "/"))
+        markTourSeen(tour)
     }
 
     function markTourSeen(key) {
+        if (!tourSeen(key))
+            seenTours = seenTours.concat([key])
+        toursChanged()
     }
 
     function postponeWelcomeTour() {

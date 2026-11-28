@@ -18,6 +18,12 @@ Item {
 
     signal syncWanted(string serial)
 
+    Shortcut {
+        sequence: "Esc"
+        enabled: bar.batch.selecting && bar.visible && !ModalStack.anyOpenIn(bar.Window.window)
+        onActivated: bar.batch.clear()
+    }
+
     function launchApp(packageName: string, label: string) {
         bar.batch.launchApp(packageName, label)
         appPicker.close()
@@ -205,6 +211,8 @@ Item {
                     text: qsTr("%n selected", "", bar.batch.count)
                     color: Theme.colors.textPrimary
                     font: Theme.type.label.figures
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                 }
 
                 Divider {
@@ -375,6 +383,10 @@ Item {
 
     T.Popup {
         id: appPicker
+
+        readonly property PopupFollower follower: PopupFollower {
+            target: appPicker
+        }
 
         objectName: "batchAppPicker"
         parent: actions

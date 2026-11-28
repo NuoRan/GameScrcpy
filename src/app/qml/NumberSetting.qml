@@ -10,6 +10,7 @@ SettingRow {
     property real factor: 1
     property int decimals: 0
     property int fieldWidth: -1
+    property alias prefix: field.prefix
     readonly property bool whole: entry?.kind !== "number"
     readonly property NumberScale numbers: NumberScale {
         minimum: (row.entry?.minimum ?? -Infinity) / row.factor

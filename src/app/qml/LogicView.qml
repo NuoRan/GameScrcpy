@@ -32,7 +32,8 @@ Item {
         }
         return view.currentEditor !== null ? view.currentEditor.document.path : ""
     }
-    readonly property ScriptWorkbenchEditor currentEditor: editors.count > 0 && view.bench.current >= 0
+    property int editorsBuilt: 0
+    readonly property ScriptWorkbenchEditor currentEditor: view.editorsBuilt > 0 && view.bench.current >= 0
                                                            ? editors.itemAt(view.bench.current) as ScriptWorkbenchEditor
                                                            : null
     readonly property ScriptDocument blueprintDocument: {
@@ -711,6 +712,43 @@ Item {
             view.addBookmark()
         else if (section === "interfaces")
             view.chooseInterface()
+    }
+
+    property bool screenStaged: false
+    readonly property bool screenWanted: !view.screenStaged && view.visible
+                                         && /^L1\.([2-9]|1[01])$/.test(MirrorRequests.screen)
+                                         && (view.blueprint || MirrorRequests.screen === "L1.7")
+
+    function stageScreen() {
+        if (view.screenStaged || MirrorRequests.screenAnnounced)
+            return
+        view.screenStaged = true
+        switch (MirrorRequests.screen) {
+        case "L1.4":
+            blueprintCanvas.showPicker(0.45, 0.4)
+            break
+        case "L1.5":
+            blueprintModel.newVariable()
+            break
+        case "L1.6":
+            blueprintSidebar.addTo("structs")
+            break
+        case "L1.7":
+            view.makeNew("code")
+            break
+        case "L1.8":
+            view.bench.debug(true)
+            break
+        case "L1.9":
+            view.openFind()
+            break
+        }
+        MirrorRequests.announceScreen(view, MirrorRequests.screen)
+    }
+
+    onScreenWantedChanged: {
+        if (view.screenWanted)
+            Qt.callLater(view.stageScreen)
     }
 
     onCodeColorsChanged: view.bench.setColors(view.codeColors)
@@ -1463,6 +1501,8 @@ Item {
                 }
 
                 onCountChanged: view.settleJump()
+                onItemAdded: view.editorsBuilt += 1
+                onItemRemoved: view.editorsBuilt -= 1
             }
 
             Column {
@@ -1506,7 +1546,7 @@ Item {
                 textFormat: Text.PlainText
                 text: qsTr("Choose a file on the left")
                 color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.body.size
+                font: Theme.type.body.font
             }
         }
 
@@ -1738,7 +1778,7 @@ Item {
             textFormat: Text.PlainText
             text: qsTr("Reading the blueprint…")
             color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.body.size
+            font: Theme.type.body.font
         }
 
         DebugBar {
@@ -2058,6 +2098,8 @@ Item {
         view.keymapHints = view.bench.keymapHints()
         if (view.bench.count === 0 && view.bench.hasLogic)
             view.openInitial()
+        if (view.screenWanted)
+            Qt.callLater(view.stageScreen)
     }
 
     function openInitial() {

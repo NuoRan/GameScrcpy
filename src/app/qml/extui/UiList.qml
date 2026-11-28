@@ -102,8 +102,7 @@ Column {
                             textFormat: Text.PlainText
                             text: row.text
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
-                            font.weight: row.chosen ? Font.DemiBold : Font.Normal
+                            font: row.chosen ? Theme.type.label.font : Theme.type.text13.font
                             elide: Text.ElideRight
                         }
 
@@ -113,7 +112,7 @@ Column {
                             textFormat: Text.PlainText
                             text: row.subtitle
                             color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.cap.size
+                            font: Theme.type.cap.font
                             elide: Text.ElideRight
                         }
                     }

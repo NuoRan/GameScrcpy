@@ -12,6 +12,7 @@ QtObject {
     property var calls: []
     property string approval: ""
     property var confirmation: ({})
+    property var draftProfiles: ({})
 
     function configuration() {
         return "{ \"mcpServers\": { \"gamescrcpy\": { \"command\": \"gs\", \"args\": [\"mcp\"] } } }"

@@ -58,7 +58,7 @@
             "en": "Turn on USB debugging, then connect with a cable or over Wi-Fi. The first time takes a few minutes.",
             "zh_CN": "打开 USB 调试，用数据线或 Wi‑Fi 连上手机。第一次几分钟就好。"
           },
-          "meta": [{ "icon": "smartphone", "text": { "en": "Android 9 or later", "zh_CN": "Android 9 或更高" } }]
+          "meta": [{ "icon": "smartphone", "text": { "en": "Android 9 or later", "zh_CN": "Android 9 或更高版本" } }]
         },
         {
           "slug": "aoa-driver",
@@ -94,7 +94,7 @@
           "slug": "mirror-window",
           "icon": "monitor-play",
           "tile": "orange",
-          "title": { "en": "The mirror window", "zh_CN": "投屏窗口与工具栏" },
+          "title": { "en": "The mirror window", "zh_CN": "投屏窗口" },
           "summary": {
             "en": "Every button on the toolbar, the status capsule, camera lock, full screen and the mini window.",
             "zh_CN": "工具栏上每个按钮、状态胶囊、视角锁定、全屏和置顶小窗。"
@@ -104,7 +104,7 @@
           "slug": "keymap-editor",
           "icon": "sliders-horizontal",
           "tile": "lime",
-          "title": { "en": "The key mapping editor", "zh_CN": "键位编辑器" },
+          "title": { "en": "The key mapping editor", "zh_CN": "编辑键位" },
           "summary": {
             "en": "Drag keys onto the game's buttons, press a key for each, try them out and sort out conflicts.",
             "zh_CN": "把键位拖到游戏按钮上，按一个键，试玩，处理冲突。"

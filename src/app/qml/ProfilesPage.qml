@@ -33,8 +33,6 @@ Item {
     readonly property var contributed: profiles.filter(entry => entry.readOnly)
     readonly property var troubled: profiles.filter(entry => entry.error !== "" || entry.warnings > 0)
     readonly property var shown: page.filter === "deleted" ? [] : profiles.filter(entry => page.matches(entry) && page.passes(entry))
-    readonly property bool filtersUseful: running.length > 0 || contributed.length > 0 || troubled.length > 0 || Trash.count > 0
-
     signal notify(string message, string tone)
 
     ScrollReveal {
@@ -231,12 +229,8 @@ Item {
             DeviceManager.editProfile(phone.serial, entry.id)
             return
         }
-        const session = DeviceManager.editProfileAlone(entry.id)
-        if (session === null) {
+        if (!DeviceManager.openProfileEditor(entry.id))
             page.failed(qsTr("%1 cannot be opened.").arg(entry.name))
-            return
-        }
-        aloneEditor.createObject(null, { session: session })
     }
 
     function openLogic(entry: var) {
@@ -257,15 +251,14 @@ Item {
         cardMenu.popup(page, spot.x, spot.y)
     }
 
-    Component {
-        id: aloneEditor
-
-        ProfileEditWindow {}
-    }
-
     function startNewProfile() {
         page.failure = ""
         newProfileDialog.start(page.running.length > 0 ? page.running[0] : "")
+    }
+
+    function startNewProfileFrom(source: string) {
+        page.startNewProfile()
+        newProfileDialog.source = source
     }
 
     function showProfile(id: string) {
@@ -418,6 +411,7 @@ Item {
 
         property string label
         default property alias content: holder.data
+        readonly property real lineHeight: holder.height
 
         width: parent ? parent.width : 0
         implicitHeight: Math.max(Theme.size.buttonSmall + Theme.space.sm - Theme.space.xxs, holder.childrenRect.height)
@@ -465,9 +459,9 @@ Item {
     PageHeader {
         id: header
 
-        x: Theme.size.devicesPadH
-        y: Theme.size.devicesPadV
-        width: page.listWidth - 2 * Theme.size.devicesPadH
+        x: Theme.size.pagePaddingH
+        y: Theme.size.pagePaddingV
+        width: page.listWidth - 2 * Theme.size.pagePaddingH
         title: qsTr("Profiles")
         summary: page.profiles.length === 0 ? qsTr("No profiles yet")
                  : page.filter === "deleted"
@@ -498,8 +492,8 @@ Item {
     Column {
         id: alerts
 
-        x: Theme.size.devicesPadH
-        width: page.listWidth - 2 * Theme.size.devicesPadH
+        x: Theme.size.pagePaddingH
+        width: page.listWidth - 2 * Theme.size.pagePaddingH
         anchors.top: header.bottom
         visible: page.profiles.length > 0
 
@@ -514,8 +508,8 @@ Item {
 
         Item {
             width: parent.width
-            height: inUseBar.visible ? inUseBar.height + Theme.space.lg : 0
-            visible: inUseBar.visible
+            height: visible ? inUseBar.height + Theme.space.lg : 0
+            visible: page.mirrors.length > 0
 
             Card {
                 id: inUseBar
@@ -523,7 +517,6 @@ Item {
                 objectName: "profilesInUse"
                 y: Theme.space.lg
                 width: parent.width
-                visible: page.mirrors.length > 0
                 topPadding: Theme.space.xxs
                 bottomPadding: Theme.space.xxs
                 leftPadding: Theme.space.md + Theme.space.xxs
@@ -721,12 +714,10 @@ Item {
                 width: Theme.size.profileSearch
                 dense: true
                 placeholderText: qsTr("Search profiles or games")
-                Keys.onEscapePressed: clear()
             }
 
             FilterChip {
                 objectName: "allChip"
-                visible: page.filtersUseful
                 text: qsTr("All")
                 count: page.profiles.length
                 selected: page.filter === "all"
@@ -745,7 +736,6 @@ Item {
 
             FilterChip {
                 objectName: "mineChip"
-                visible: page.contributed.length > 0
                 text: qsTr("Mine")
                 count: page.profiles.length - page.contributed.length
                 selected: page.filter === "mine"
@@ -783,46 +773,55 @@ Item {
         }
     }
 
-    Column {
-        id: empty
-
-        objectName: "profilesEmpty"
-        anchors.centerIn: parent
+    Item {
+        x: Theme.size.pagePaddingH
+        y: header.y + header.height
+        width: page.listWidth - 2 * Theme.size.pagePaddingH
+        height: page.height - y - Theme.size.pagePaddingV
         visible: page.profiles.length === 0
-        spacing: Theme.space.md
 
-        Tile {
-            anchors.horizontalCenter: parent.horizontalCenter
-            huge: true
-            iconName: "layers"
-            tone: "orange"
-        }
+        Column {
+            id: empty
 
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            textFormat: Text.PlainText
-            text: qsTr("No profiles yet")
-            color: Theme.colors.textPrimary
-            font: Theme.type.sub.font
-        }
+            objectName: "profilesEmpty"
+            anchors.centerIn: parent
+            spacing: Theme.space.md
 
-        Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: Theme.space.sm
-
-            Button {
-                objectName: "firstProfile"
-                tone: "primary"
-                iconName: "plus"
-                text: qsTr("New profile")
-                onClicked: page.startNewProfile()
+            Tile {
+                anchors.horizontalCenter: parent.horizontalCenter
+                huge: true
+                iconName: "layers"
+                tone: "orange"
             }
 
-            Button {
-                tone: "ghost"
-                iconName: "import"
-                text: qsTr("Import…")
-                onClicked: page.openImport()
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                textFormat: Text.PlainText
+                text: qsTr("No profiles yet")
+                color: Theme.colors.textPrimary
+                font: Theme.type.sub.font
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+            }
+
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: Theme.space.sm
+
+                Button {
+                    objectName: "firstProfile"
+                    tone: "primary"
+                    iconName: "plus"
+                    text: qsTr("New profile")
+                    onClicked: page.startNewProfile()
+                }
+
+                Button {
+                    tone: "ghost"
+                    iconName: "import"
+                    text: qsTr("Import…")
+                    onClicked: page.openImport()
+                }
             }
         }
     }
@@ -835,12 +834,12 @@ Item {
         anchors.left: parent.left
         anchors.top: alerts.bottom
         anchors.bottom: parent.bottom
-        anchors.leftMargin: Theme.size.devicesPadH
-        width: page.listWidth - 2 * Theme.size.devicesPadH
+        anchors.leftMargin: Theme.size.pagePaddingH
+        width: page.listWidth - 2 * Theme.size.pagePaddingH
         anchors.topMargin: Theme.space.md + Theme.space.xxs
         visible: page.profiles.length > 0
         contentWidth: width
-        contentHeight: listColumn.implicitHeight + Theme.size.devicesPadV
+        contentHeight: listColumn.implicitHeight + Theme.size.pagePaddingV
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
@@ -917,7 +916,7 @@ Item {
 
                         Item {
                             width: gone.availableWidth
-                            height: Theme.size.deletedThumbHeight
+                            implicitHeight: Theme.size.deletedThumbHeight
 
                             Rectangle {
                                 id: goneThumb
@@ -1223,8 +1222,7 @@ Item {
         readonly property var users: detailPane.entry !== null ? page.usersOf(detailPane.entry.id) : []
         readonly property var others: detailPane.entry !== null ? page.mirrors.filter(mirror => mirror.profileId !== detailPane.entry.id) : []
         readonly property var stats: detailPane.entry !== null ? ProfileLibrary.stats[detailPane.entry.id] ?? ({}) : ({})
-        readonly property var editOn: detailPane.users.length > 0 ? detailPane.users[0]
-                                      : page.mirrors.length > 0 ? page.mirrors[0] : null
+        readonly property var editOn: detailPane.users.length > 0 ? detailPane.users[0] : null
         readonly property bool usable: detailPane.entry !== null && detailPane.entry.error === ""
         readonly property string draftBy: detailPane.entry !== null ? McpServer.draftProfiles[detailPane.entry.id] ?? "" : ""
 
@@ -1313,6 +1311,8 @@ Item {
                 }
 
                 LabelRow {
+                    id: applyRow
+
                     visible: page.mirrors.length > 0 && detailPane.usable
                     label: qsTr("Apply to")
 
@@ -1323,7 +1323,7 @@ Item {
                             required property var modelData
 
                             objectName: "detailUsedOn"
-                            anchors.verticalCenter: parent.verticalCenter
+                            y: (applyRow.lineHeight - height) / 2
                             tone: "accent"
                             iconName: "phone"
                             text: modelData.name
@@ -1337,7 +1337,7 @@ Item {
                             required property var modelData
 
                             objectName: "detailUseOn"
-                            anchors.verticalCenter: parent.verticalCenter
+                            y: (applyRow.lineHeight - height) / 2
                             tiny: true
                             text: qsTr("Apply to %1").arg(modelData.name)
                             onClicked: DeviceManager.useProfile(modelData.serial, detailPane.entry.id)
@@ -1403,6 +1403,8 @@ Item {
                 }
 
                 LabelRow {
+                    id: patchRow
+
                     objectName: "patchedBy"
                     visible: detailPane.usable && (detailPane.entry.patchedBy ?? []).length > 0
                     label: qsTr("Patches")
@@ -1414,7 +1416,7 @@ Item {
                             required property string modelData
                             required property int index
 
-                            anchors.verticalCenter: parent.verticalCenter
+                            y: (patchRow.lineHeight - height) / 2
                             iconName: "puzzle"
                             text: (detailPane.entry.patchCounts ?? [])[index] !== undefined
                                   ? qsTr("%1 · %n change(s)", "", (detailPane.entry.patchCounts ?? [])[index]).arg(modelData)
@@ -1706,6 +1708,7 @@ Item {
 
         objectName: "logicImportDialog"
         onConfirmed: urls => page.importChecked(urls, true)
+        onKeysChosen: urls => page.showImport(ProfileLibrary.importKeysOnly(urls))
     }
 
     CopyToMineDialog {

@@ -399,7 +399,6 @@ public:
     [[nodiscard]] bool debugReady() const noexcept { return m_debugReady; }
     [[nodiscard]] QString debugProblem() const { return m_debugProblem; }
     Q_INVOKABLE void runOnRecording(const QUrl& recording);
-    Q_INVOKABLE QUrl recordingsFolder() const;
     Q_INVOKABLE void startRecording();
     Q_INVOKABLE void stopRecording();
     Q_INVOKABLE void toggleRecording();

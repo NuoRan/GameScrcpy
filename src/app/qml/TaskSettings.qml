@@ -37,11 +37,7 @@ Item {
     onTaskIdChanged: scroll.contentY = 0
 
     function phoneTicked(serial: string): bool {
-        if (settings.task === null)
-            return false
-        if (settings.task.phones.includes(serial))
-            return true
-        return settings.task.phones.length === 0 && settings.mirrors.length === 1 && settings.mirrors[0].serial === serial
+        return settings.task !== null && settings.task.phones.includes(serial)
     }
 
     function confirmRemoval(task: var) {
@@ -301,6 +297,15 @@ Item {
             Note {
                 visible: settings.phones.length === 0
                 text: qsTr("Mirror a phone, then tick it here.")
+            }
+
+            Note {
+                objectName: "nothingTicked"
+                visible: settings.task !== null && settings.task.phones.length === 0 && settings.mirrors.length === 1
+                text: settings.mirrors.length === 1
+                      ? qsTr("Nothing is ticked: Run uses %1, the only phone that is mirroring. A schedule runs only on ticked phones.")
+                            .arg(settings.mirrors[0].name)
+                      : ""
             }
 
             GroupHead {

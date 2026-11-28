@@ -36,6 +36,9 @@ QtObject {
     final readonly property int recordingThumbWidth: 72
     final readonly property int recordingThumbHeight: 40
     final readonly property int cropHandle: 12
+    final readonly property int cropDialog: 800
+    final readonly property int cropPicture: 330
+    final readonly property int cropField: 120
     final readonly property int unsavedDialog: 460
     final readonly property int captionButton: 46
     final readonly property int searchHeight: 30
@@ -90,6 +93,12 @@ QtObject {
     final readonly property int aiWindowMinHeight: 560
     final readonly property int aiWindowList: 250
     final readonly property int aiWindowSide: 280
+    final readonly property int consoleWindowWidth: 900
+    final readonly property int consoleWindowHeight: 600
+    final readonly property int consoleWindowMinWidth: 640
+    final readonly property int consoleWindowMinHeight: 400
+    final readonly property int consoleLine: 22
+    final readonly property int consoleTag: 160
     final readonly property int aiConversationRow: 46
     final readonly property int mcpDraftDialog: 760
     final readonly property int mcpDraftThumb: 180
@@ -122,7 +131,7 @@ QtObject {
     final readonly property int themePreview: 70
     final readonly property int captureField: 260
     final readonly property int recordDot: 7
-    final readonly property int shortcutRow: 44
+    final readonly property int shortcutRow: 46
     final readonly property int settingBlockRow: 44
     final readonly property int settingsNav: 228
     final readonly property int settingsContent: 880
@@ -151,6 +160,7 @@ QtObject {
     final readonly property int helpArtWidth: 260
     final readonly property int helpArtHeight: 124
     final readonly property int helpStepNumber: 26
+    final readonly property int exampleStepNumber: 20
     final readonly property int helpStepColumn: 30
     final readonly property int helpStepLine: 18
     final readonly property int helpStepsArt: 220

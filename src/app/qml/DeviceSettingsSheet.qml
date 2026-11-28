@@ -28,7 +28,6 @@ SettingsSheet {
     }
     readonly property bool connected: live !== null && live.connected
     readonly property var unavailable: live !== null ? live.unavailableFeatures ?? [] : []
-    readonly property var chosenLink: live !== null ? (live.links ?? []).find(link => link.chosen) ?? null : null
     readonly property int longSide: facts !== null && facts.connected ? Math.max(facts.screenWidth, facts.screenHeight)
                                                                       : details.longSide ?? 0
     readonly property int shortSide: facts !== null && facts.connected ? Math.min(facts.screenWidth, facts.screenHeight)
@@ -141,8 +140,7 @@ SettingsSheet {
             width: parent.width
             visible: transportCommand.enabled
             title: qsTr("Connection")
-            note: !sheet.connected || sheet.chosenLink === null ? ""
-                  : sheet.chosenLink.wireless ? qsTr("Now over wireless debugging") : qsTr("Now over USB")
+            note: (sheet.details.routeLabel ?? "") === "" ? "" : qsTr("Now over %1").arg(sheet.details.routeLabel)
 
             SegmentedControl {
                 small: true
@@ -224,7 +222,7 @@ SettingsSheet {
             searched: false
             title: qsTr("Sound")
             description: ""
-            android: sheet.details.android ?? 0
+            places: sheet.details.soundPlaces ?? []
             phoneName: sheet.phoneName
         }
     }

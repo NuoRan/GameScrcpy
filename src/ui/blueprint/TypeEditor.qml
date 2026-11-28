@@ -9,6 +9,10 @@ import GameScrcpy.Controls
 T.Popup {
     id: editor
 
+    readonly property PopupFollower follower: PopupFollower {
+        target: editor
+    }
+
     property var model: null
     property string typeName: ""
     property string problem: ""

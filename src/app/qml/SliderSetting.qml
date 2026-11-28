@@ -45,10 +45,6 @@ SettingRow {
         return typeof mark === "number" ? mark : mark.value
     }
 
-    function markText(mark: var): string {
-        return typeof mark === "number" ? String(mark) : mark.text
-    }
-
     function textOf(stored: var): string {
         if (special !== undefined && stored === special.value)
             return special.text
@@ -103,14 +99,8 @@ SettingRow {
             automatic: row.automatic && !pressed
             value: row.automatic ? 1 : row.numbers.position(row.shownValue)
             valueText: row.withUnit(row.numbers.text(row.draggedValue))
-            ticks: row.marks.map(mark => ({
-                position: row.numbers.position(row.markValue(mark)),
-                text: row.markText(mark),
-                current: !row.automatic && row.markValue(mark) === row.shownValue
-            }))
             Accessible.name: row.title
             onValueEdited: value => row.store(row.numbers.valueAt(value))
-            onTickActivated: index => row.store(row.markValue(row.marks[index]))
             keyMapper: key => {
                 const next = row.keyed(key)
                 if (next === undefined)

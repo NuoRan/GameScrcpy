@@ -73,6 +73,11 @@ T.AbstractButton {
         picker.conversation.choice = next
     }
 
+    function showChoices() {
+        if (!choices.visible)
+            choices.open()
+    }
+
     implicitWidth: implicitContentWidth + leftPadding + rightPadding
     implicitHeight: Theme.size.buttonSmall
     horizontalPadding: Theme.space.sm
@@ -140,6 +145,10 @@ T.AbstractButton {
 
     T.Popup {
         id: choices
+
+        readonly property PopupFollower follower: PopupFollower {
+            target: choices
+        }
 
         objectName: "aiModelChoices"
         y: -height - Theme.space.xs

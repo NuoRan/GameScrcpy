@@ -14,7 +14,14 @@ SettingRow {
 
     property var labels: ({})
     property bool styles: false
-    readonly property var choices: entry ? entry.choices : []
+    property var order: []
+    readonly property var choices: {
+        const declared = entry ? entry.choices : []
+        if (order.length === 0)
+            return declared
+        return order.filter(choice => declared.indexOf(choice) >= 0)
+                    .concat(declared.filter(choice => order.indexOf(choice) < 0))
+    }
     readonly property real cell: (row.width - 2 * row.inset - 2 * Theme.space.sm - 2 * Theme.space.xxs) / 3
 
     globalText: labels[globalValue] ?? String(globalValue)

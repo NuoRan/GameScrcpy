@@ -7,7 +7,7 @@ QtObject {
     property bool toursRunning: false
     property bool wholeTourRunning: false
     property bool welcomeTourDue: false
-    property var values: ({})
+    property var values: ({ "keymap.hintOpacity": 70 })
 
     function postponeWelcomeTour() {
         welcomeTourDue = false

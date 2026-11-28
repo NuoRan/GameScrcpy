@@ -8,6 +8,16 @@ import GameScrcpy.Icons
 T.TextField {
     id: control
 
+    function wipe(): bool {
+        if (control.length === 0)
+            return false
+        control.clear()
+        control.textEdited()
+        return true
+    }
+
+    Keys.onEscapePressed: event => event.accepted = control.wipe()
+
     property string shortcut
     property bool dense: false
     property bool showFocus: false
@@ -32,6 +42,7 @@ T.TextField {
     font: control.dense ? Theme.type.small.font : Theme.type.text13.font
 
     Accessible.role: Accessible.EditableText
+    Accessible.name: control.placeholderText
     Accessible.searchEdit: true
 
     background: FieldFrame {
@@ -94,7 +105,7 @@ T.TextField {
         description: qsTr("Clear")
         focusPolicy: Qt.NoFocus
         onClicked: {
-            control.clear()
+            control.wipe()
             control.forceActiveFocus(Qt.MouseFocusReason)
         }
     }

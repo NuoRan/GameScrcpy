@@ -1,0 +1,463 @@
+import QtQuick
+import QtTest
+import GameScrcpy.Theme
+import GameScrcpy.Controls
+
+Item {
+    id: root
+
+    property bool edgeShown: false
+    property bool surfaceShown: true
+
+    width: 480
+    height: 320
+
+    AmbientBackdrop {
+        id: backdrop
+
+        anchors.fill: parent
+        seed: 1
+        pinnedTime: 0
+        frostSource: true
+    }
+
+    Rectangle {
+        id: lightHalf
+
+        width: root.width / 2
+        height: root.height
+        color: "#FFFFFF"
+    }
+
+    Rectangle {
+        id: darkHalf
+
+        x: root.width / 2
+        width: root.width / 2
+        height: root.height
+        color: "#000000"
+    }
+
+    Item {
+        id: edge
+
+        anchors.fill: parent
+        visible: root.edgeShown
+
+        Rectangle {
+            width: root.width / 2
+            height: root.height
+            color: "#FFFFFF"
+        }
+
+        Rectangle {
+            x: root.width / 2
+            width: root.width / 2
+            height: root.height
+            color: "#000000"
+        }
+    }
+
+    FrostSource {
+        item: edge
+    }
+
+    Item {
+        id: lineup
+
+        property bool listed: false
+
+        x: 400
+        y: 280
+        width: 60
+        height: 30
+
+        Rectangle {
+            id: lower
+
+            width: 10
+            height: 10
+            color: "#FF0000"
+        }
+
+        Rectangle {
+            id: upper
+
+            x: 20
+            width: 10
+            height: 10
+            color: "#0000FF"
+        }
+
+        Item {
+            id: readerHolder
+
+            x: 40
+            width: 10
+            height: 10
+
+            Item {
+                id: reader
+
+                width: 10
+                height: 10
+            }
+        }
+
+        FrostSource {
+            item: lineup.listed ? lower : null
+        }
+
+        FrostSource {
+            item: lineup.listed ? upper : null
+        }
+
+        FrostSource {
+            item: lineup.listed ? readerHolder : null
+        }
+
+        FrostSources {
+            id: readerSources
+
+            item: reader
+        }
+    }
+
+    Item {
+        id: geometry
+
+        visible: false
+
+        Item {
+            id: stage
+
+            x: 10
+            y: 20
+            width: 200
+            height: 100
+            transform: Translate {
+                id: shift
+            }
+
+            Item {
+                id: middle
+
+                x: 5
+                y: 5
+                width: 100
+                height: 50
+
+                Item {
+                    id: probe
+
+                    x: 3
+                    y: 4
+                    width: 20
+                    height: 10
+                }
+            }
+        }
+
+        Item {
+            id: elsewhere
+
+            x: 300
+            y: 200
+            width: 10
+            height: 10
+        }
+    }
+
+    MappedRect {
+        id: mapped
+
+        item: probe
+        margin: 2
+    }
+
+    MappedRect {
+        id: mappedToStage
+
+        item: probe
+        to: elsewhere
+    }
+
+    SignalSpy {
+        id: remapped
+
+        target: mapped
+        signalName: "rectChanged"
+    }
+
+    Item {
+        id: holder
+
+        x: 40
+        y: 120
+        width: 80
+        height: 80
+
+        Frosted {
+            id: following
+
+            anchors.fill: parent
+            blur: 32
+            visible: root.edgeShown
+        }
+    }
+
+    Frosted {
+        id: across
+
+        x: 200
+        y: 120
+        width: 80
+        height: 80
+        blur: 32
+        visible: false
+    }
+
+    PopupSurface {
+        id: surface
+
+        x: 80
+        y: 60
+        width: 320
+        height: 200
+        deep: false
+        visible: root.surfaceShown && !root.edgeShown
+    }
+
+    Dialog {
+        id: dialog
+
+        title: "Close the main window"
+        acceptText: ""
+        rejectText: ""
+        closable: false
+        implicitWidth: 200
+    }
+
+    SignalSpy {
+        id: opened
+
+        target: dialog
+        signalName: "opened"
+    }
+
+    TestCase {
+        id: test
+
+        name: "Frost"
+        when: windowShown
+
+        function init() {
+            failOnWarning(/.?/)
+            Theme.reducedMotion = true
+        }
+
+        function cleanup() {
+            readerHolder.z = 0
+            dialog.close()
+            tryCompare(dialog, "visible", false)
+            opened.clear()
+            remapped.clear()
+            root.edgeShown = false
+            root.surfaceShown = true
+            across.visible = false
+            holder.x = 40
+            lineup.listed = false
+            lineup.z = 0
+            lower.z = 0
+            upper.visible = true
+            probe.parent = middle
+            stage.x = 10
+            shift.x = 0
+            middle.scale = 1
+            elsewhere.x = 300
+            elsewhere.y = 200
+            Theme.reducedMotion = false
+            Theme.reducedTransparency = false
+            Theme.dark = true
+        }
+
+        function needsShaders() {
+            if (root.GraphicsInfo.api === GraphicsInfo.Software)
+                skip("the software scene graph runs no shaders; gs_frost_blur checks this on the graphics card")
+        }
+
+        function shade(image: var, x: int, y: int): real {
+            const pixel = image.pixel(x, y)
+            return (pixel.r + pixel.g + pixel.b) / 3
+        }
+
+        function expectedRect(item: Item, to: Item, margin: real): rect {
+            return item.mapToItem(to, -margin, -margin, item.width + 2 * margin, item.height + 2 * margin)
+        }
+
+        function compareRect(actual: rect, expected: rect) {
+            fuzzyCompare(actual.x, expected.x, 0.001)
+            fuzzyCompare(actual.y, expected.y, 0.001)
+            fuzzyCompare(actual.width, expected.width, 0.001)
+            fuzzyCompare(actual.height, expected.height, 0.001)
+        }
+
+        function test_theThickTintAndTheScrimAreAtLeastAsOpaqueAsTheMockups_data() {
+            return [{ tag: "dark", dark: true, thick: 0.9, scrim: 0.48 }, { tag: "light", dark: false, thick: 0.94, scrim: 0.22 }]
+        }
+
+        function test_theThickTintAndTheScrimAreAtLeastAsOpaqueAsTheMockups(data) {
+            Theme.dark = data.dark
+            verify(Theme.glass.thickClear.a >= data.thick - 1 / 255, Theme.glass.thickClear.a)
+            verify(Theme.colors.scrim.a >= data.scrim - 1 / 255, Theme.colors.scrim.a)
+        }
+
+        function test_whatIsBehindAPopupSurfaceCannotBeRead_data() {
+            return [{ tag: "dark", dark: true, solid: false }, { tag: "light", dark: false, solid: false },
+                    { tag: "dark solid", dark: true, solid: true }, { tag: "light solid", dark: false, solid: true }]
+        }
+
+        function test_whatIsBehindAPopupSurfaceCannotBeRead(data) {
+            Theme.dark = data.dark
+            Theme.reducedTransparency = data.solid
+            waitForRendering(root)
+            const image = grabImage(root)
+            const overLight = image.pixel(surface.x + 60, surface.y + surface.height / 2)
+            const overDark = image.pixel(surface.x + surface.width - 60, surface.y + surface.height / 2)
+            const apart = Math.max(Math.abs(overLight.r - overDark.r), Math.abs(overLight.g - overDark.g),
+                                   Math.abs(overLight.b - overDark.b))
+            verify(apart <= 6 / 255, "white and black behind the surface differ by " + Math.round(apart * 255))
+        }
+
+        function test_anOpenDialogDimsTheWindowBehindIt_data() {
+            return [{ tag: "dark", dark: true, under: 0.6 }, { tag: "light", dark: false, under: 0.85 }]
+        }
+
+        function test_anOpenDialogDimsTheWindowBehindIt(data) {
+            Theme.dark = data.dark
+            root.surfaceShown = false
+            waitForRendering(root)
+            const before = grabImage(root).pixel(10, 10)
+            compare(before.r, 1)
+            dialog.open()
+            opened.wait()
+            waitForRendering(root)
+            const after = grabImage(root).pixel(10, 10)
+            verify(after.r < data.under, "the page next to the dialog is not dimmed: " + Math.round(after.r * 255))
+        }
+
+        function test_aSharpEdgeBehindTheGlassIsBlurred() {
+            needsShaders()
+            root.edgeShown = true
+            across.visible = true
+            waitForRendering(root)
+            const middle = across.y + across.height / 2
+            tryVerify(() => shade(grabImage(root), across.x + across.width - 2, middle) < 0.5, 5000,
+                      "the glass never drew the dark half behind it")
+            const image = grabImage(root)
+            const nearLeft = shade(image, root.width / 2 - 4, middle)
+            const nearRight = shade(image, root.width / 2 + 4, middle)
+            verify(nearLeft - nearRight < 0.4, "the edge is still sharp: " + nearLeft + " / " + nearRight)
+            const lightSide = shade(image, across.x + 2, middle)
+            const darkSide = shade(image, across.x + across.width - 2, middle)
+            verify(lightSide > darkSide, "the glass does not keep the light side on the left: " + lightSide + " / " + darkSide)
+        }
+
+        function test_theGlassFollowsWhenAnAncestorMoves() {
+            needsShaders()
+            root.edgeShown = true
+            waitForRendering(root)
+            const overLight = shade(grabImage(root), holder.x + holder.width / 2, holder.y + holder.height / 2)
+            verify(overLight > 0.9, "over the white half the glass shows " + overLight)
+            holder.x = 330
+            waitForRendering(root)
+            const overDark = shade(grabImage(root), holder.x + holder.width / 2, holder.y + holder.height / 2)
+            verify(overDark < 0.1, "after moving over the black half the glass shows " + overDark)
+        }
+
+        function test_reducedTransparencyTurnsTheBlurOff() {
+            root.edgeShown = true
+            verify(findChild(following, "frostBlur").visible)
+            Theme.reducedTransparency = true
+            verify(!findChild(following, "frostBlur").visible)
+            verify(!findChild(following, "frostBase").visible)
+        }
+
+        function test_theGlassBlursOnlyWhatIsShownBehindItInPaintOrder() {
+            lineup.listed = true
+            let items = readerSources.items
+            verify(items.indexOf(backdrop) >= 0)
+            verify(items.indexOf(lower) >= 0)
+            verify(items.indexOf(upper) >= 0)
+            compare(items.indexOf(readerHolder), -1)
+            compare(items.indexOf(edge), -1)
+            verify(items.indexOf(backdrop) < items.indexOf(lower))
+            verify(items.indexOf(lower) < items.indexOf(upper))
+            readerHolder.z = 2
+            lower.z = 1
+            items = readerSources.items
+            verify(items.indexOf(upper) >= 0)
+            verify(items.indexOf(upper) < items.indexOf(lower))
+            readerHolder.z = 0
+            compare(readerSources.items.indexOf(lower), -1)
+            readerHolder.z = 2
+            upper.visible = false
+            compare(readerSources.items.indexOf(upper), -1)
+            root.edgeShown = true
+            verify(readerSources.items.indexOf(edge) >= 0)
+            verify(readerSources.items.indexOf(edge) < readerSources.items.indexOf(lower))
+            lineup.z = -1
+            compare(readerSources.items.indexOf(edge), -1)
+        }
+
+        function test_aMappedRectFollowsEveryAncestor() {
+            compareRect(mapped.rect, expectedRect(probe, null, 2))
+            compareRect(mappedToStage.rect, expectedRect(probe, elsewhere, 0))
+            stage.x = 50
+            verify(remapped.count > 0)
+            compareRect(mapped.rect, expectedRect(probe, null, 2))
+            compareRect(mappedToStage.rect, expectedRect(probe, elsewhere, 0))
+            remapped.clear()
+            shift.x = 7
+            verify(remapped.count > 0)
+            compareRect(mapped.rect, expectedRect(probe, null, 2))
+            remapped.clear()
+            middle.scale = 2
+            verify(remapped.count > 0)
+            compareRect(mapped.rect, expectedRect(probe, null, 2))
+            remapped.clear()
+            elsewhere.y = 210
+            compareRect(mappedToStage.rect, expectedRect(probe, elsewhere, 0))
+            probe.parent = elsewhere
+            verify(remapped.count > 0)
+            compareRect(mapped.rect, expectedRect(probe, null, 2))
+            remapped.clear()
+            elsewhere.x = 320
+            verify(remapped.count > 0)
+            compareRect(mapped.rect, expectedRect(probe, null, 2))
+            remapped.clear()
+            stage.x = 60
+            compare(remapped.count, 0)
+        }
+
+        function test_R12_aMappedRectKnowsThePartItsClippingAncestorsShow() {
+            const box = createTemporaryQmlObject('import QtQuick\nItem { x: 10; y: 20; width: 100; height: 50; clip: true; '
+                                                 + 'Item { objectName: "inner"; x: 60; y: -10; width: 80; height: 40 } }', root)
+            const inner = findChild(box, "inner")
+            const spot = createTemporaryQmlObject("import GameScrcpy.Controls\nMappedRect {}", root)
+            spot.item = inner
+            spot.to = root
+            compareRect(spot.rect, Qt.rect(70, 10, 80, 40))
+            compareRect(spot.clippedRect, Qt.rect(70, 20, 40, 30))
+            box.clip = false
+            compareRect(spot.clippedRect, Qt.rect(70, 10, 80, 40))
+            box.clip = true
+            box.x = 30
+            compareRect(spot.clippedRect, Qt.rect(90, 20, 40, 30))
+            box.width = 120
+            compareRect(spot.clippedRect, Qt.rect(90, 20, 60, 30))
+            inner.x = 200
+            compareRect(spot.clippedRect, Qt.rect(230, 20, 0, 30))
+        }
+    }
+}

@@ -112,6 +112,7 @@ Item {
     AmbientBackdrop {
         objectName: "gridAmbience"
         anchors.fill: parent
+        frostSource: true
     }
 
     TitleBar {
@@ -126,11 +127,11 @@ Item {
             id: searchField
 
             anchors.fill: parent
-            onOpened: {
-                searchField.input.focus = false
-                Commands.trigger("app.commandPalette", "")
-            }
         }
+    }
+
+    CommandPalette {
+        field: searchField
     }
 
     Item {

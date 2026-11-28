@@ -4,6 +4,7 @@ import GameScrcpy.Theme
 Item {
     property string tier: "always"
     property bool available: true
+    property bool placed: true
     property bool capsule: true
 
     implicitWidth: Theme.size.stroke + 2 * Theme.space.xs

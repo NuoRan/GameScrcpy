@@ -101,6 +101,7 @@ public:
 
     Q_INVOKABLE bool isProfileFile(const QUrl& url) const;
     Q_INVOKABLE QVariantMap importFiles(const QList<QUrl>& files, bool allowLogic = false);
+    Q_INVOKABLE QVariantMap importKeysOnly(const QList<QUrl>& files);
     Q_INVOKABLE QVariantList templates() const;
     Q_INVOKABLE QString createFromTemplate(const QString& templateId, const QString& name, const QString& app,
                                            bool portrait);
@@ -151,12 +152,17 @@ signals:
     void profileRemoved(const QString& id);
 
 private:
+    enum class LogicChoice : std::uint8_t { Ask, Keep, Drop };
+
     [[nodiscard]] ProfileEntry read(const std::filesystem::path& path, const QString& id, QByteArray& contents) const;
     void adoptComponents(const std::filesystem::path& folder);
+    QVariantMap importAll(const QList<QUrl>& files, LogicChoice choice);
     [[nodiscard]] QString importFolder(const QString& source, const QStringList& reserved,
-                                       const QStringList& reservedNames, QString& name, QString& reason);
+                                       const QStringList& reservedNames, bool keysOnly, QString& name,
+                                       QString& reason);
     [[nodiscard]] QString importPackage(const QString& source, const QStringList& reserved,
-                                        const QStringList& reservedNames, QString& name, QString& reason);
+                                        const QStringList& reservedNames, bool keysOnly, QString& name,
+                                        QString& reason);
     void describe(ProfileEntry& entry, const QByteArray& contents) const;
     [[nodiscard]] std::filesystem::path patchPath(const QString& id) const;
     void applyUserPatch(ProfileEntry& entry, QByteArray& contents) const;

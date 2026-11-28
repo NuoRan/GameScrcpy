@@ -159,8 +159,7 @@ Item {
                 textFormat: Text.PlainText
                 text: phone.title
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.sub.size
-                font.weight: Font.DemiBold
+                font: Theme.type.sub.font
                 elide: Text.ElideRight
             }
 
@@ -212,8 +211,7 @@ Item {
                             textFormat: Text.PlainText
                             text: row.modelData.text ?? ""
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.cap.size
-                            font.weight: row.hot ? Font.DemiBold : Font.Normal
+                            font: row.hot ? Theme.type.capStrong.font : Theme.type.cap.font
                             elide: Text.ElideRight
                         }
 
@@ -293,7 +291,7 @@ Item {
                     textFormat: Text.PlainText
                     text: qsTr("You are now a developer!")
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.cap.size
+                    font: Theme.type.cap.font
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                 }
@@ -330,8 +328,7 @@ Item {
                             textFormat: Text.PlainText
                             text: phone.screen === "usb" ? qsTr("Use USB for") : qsTr("Pair with device")
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
-                            font.weight: Font.DemiBold
+                            font: Theme.type.label.font
                             wrapMode: Text.Wrap
                         }
 
@@ -373,8 +370,7 @@ Item {
                                     textFormat: Text.PlainText
                                     text: choice.modelData
                                     color: choice.chosen ? Theme.colors.textPrimary : Theme.colors.textSecondary
-                                    font.pixelSize: Theme.type.cap.size
-                                    font.weight: choice.chosen ? Font.DemiBold : Font.Normal
+                                    font: choice.chosen ? Theme.type.capStrong.font : Theme.type.cap.font
                                     elide: Text.ElideRight
                                 }
                             }
@@ -386,7 +382,7 @@ Item {
                             textFormat: Text.PlainText
                             text: qsTr("Wi-Fi pairing code")
                             color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.micro.size
+                            font: Theme.type.eleven.font
                         }
 
                         Text {
@@ -395,10 +391,8 @@ Item {
                             textFormat: Text.PlainText
                             text: "482917"
                             color: Theme.colors.textPrimary
-                            font.family: Theme.type.monoFamily
-                            font.pixelSize: Theme.type.title.size
-                            font.weight: Font.DemiBold
-                            font.letterSpacing: Theme.space.xxs
+                            font: TypeFace.font(Theme.type.monoStack, Theme.type.title.size, Font.DemiBold,
+                                                Theme.space.xxs, false)
                         }
 
                         Text {
@@ -407,7 +401,7 @@ Item {
                             textFormat: Text.PlainText
                             text: qsTr("IP address & Port")
                             color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.micro.size
+                            font: Theme.type.eleven.font
                         }
 
                         Text {
@@ -416,8 +410,7 @@ Item {
                             textFormat: Text.PlainText
                             text: "192.168.1.23:41235"
                             color: Theme.colors.textSecondary
-                            font.family: Theme.type.monoFamily
-                            font.pixelSize: Theme.type.micro.size
+                            font: Theme.type.monoMicro.font
                             elide: Text.ElideRight
                         }
 
@@ -427,7 +420,7 @@ Item {
                             textFormat: Text.PlainText
                             text: qsTr("Cancel")
                             color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.cap.size
+                            font: Theme.type.cap.font
                         }
                     }
                 }
@@ -492,7 +485,7 @@ Item {
                     textFormat: Text.PlainText
                     text: qsTr("Scan the QR code on the computer")
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.cap.size
+                    font: Theme.type.cap.font
                     wrapMode: Text.Wrap
                 }
             }
@@ -528,8 +521,7 @@ Item {
                             textFormat: Text.PlainText
                             text: qsTr("Allow USB debugging?")
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
-                            font.weight: Font.DemiBold
+                            font: Theme.type.label.font
                             wrapMode: Text.Wrap
                         }
 
@@ -538,8 +530,7 @@ Item {
                             textFormat: Text.PlainText
                             text: "RSA 3A:9F:12:C4:7E:05:B1"
                             color: Theme.colors.textTertiary
-                            font.family: Theme.type.monoFamily
-                            font.pixelSize: Theme.type.micro.size
+                            font: Theme.type.monoMicro.font
                             elide: Text.ElideRight
                         }
 
@@ -577,7 +568,7 @@ Item {
                                 textFormat: Text.PlainText
                                 text: qsTr("Always allow from this computer")
                                 color: Theme.colors.textSecondary
-                                font.pixelSize: Theme.type.cap.size
+                                font: Theme.type.cap.font
                                 wrapMode: Text.Wrap
                             }
                         }
@@ -591,7 +582,7 @@ Item {
                                 textFormat: Text.PlainText
                                 text: qsTr("Cancel")
                                 color: Theme.colors.textSecondary
-                                font.pixelSize: Theme.type.cap.size
+                                font: Theme.type.cap.font
                             }
 
                             Rectangle {
@@ -609,8 +600,7 @@ Item {
                                     textFormat: Text.PlainText
                                     text: qsTr("Allow")
                                     color: Theme.colors.accentText
-                                    font.pixelSize: Theme.type.cap.size
-                                    font.weight: Font.DemiBold
+                                    font: Theme.type.capStrong.font
                                 }
                             }
                         }
@@ -668,7 +658,7 @@ Item {
                     textFormat: Text.PlainText
                     text: phone.caption
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.cap.size
+                    font: Theme.type.cap.font
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                 }

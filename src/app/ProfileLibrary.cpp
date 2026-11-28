@@ -138,19 +138,57 @@ bool hasSuffix(const QString& path, QStringView suffix)
     return path.endsWith(suffix, Qt::CaseInsensitive);
 }
 
-bool carriesLogic(const QString& source, bool folder)
+bool isLogicFolder(std::string_view name)
+{
+    return name == bp::kGlobalFolder || name == bp::kKeyFolder || name == bp::kLibraryFolder ||
+           name == "components" || name == "controls";
+}
+
+bool isLogicFile(std::string_view name)
+{
+    return name.starts_with("logic.") || name == "task.gsbp" || name == "component.gsbp";
+}
+
+bool isLogicPath(std::string_view path)
+{
+    const std::size_t slash = path.find('/');
+    return slash == std::string_view::npos ? isLogicFile(path) : isLogicFolder(path.substr(0, slash));
+}
+
+QStringList logicFilesIn(const QString& source, bool folder)
 {
     const std::filesystem::path path = toPath(source);
-    if (folder) {
-        std::error_code error;
-        return !logicEntryOf(path).empty() || std::filesystem::is_directory(path / "components", error);
+    const ext::ArchiveListing listing = folder ? ext::inspectDirectory(path, {}, unpacked()) : ext::inspectArchive(path);
+    QStringList files;
+    for (const ext::ArchiveEntry& entry : listing.files) {
+        if (isLogicPath(entry.path)) {
+            files.append(QString::fromStdString(entry.path));
+        }
     }
-    const ext::ArchiveListing listing = ext::inspectArchive(path);
-    return std::ranges::any_of(listing.files, [](const ext::ArchiveEntry& entry) {
-        return entry.path == "logic.ts" || entry.path == "logic.js" || entry.path == "logic.gsbp" ||
-               entry.path == "task.gsbp" || entry.path == "component.gsbp" ||
-               entry.path.starts_with("components/") || entry.path.starts_with("controls/");
-    });
+    return files;
+}
+
+bool dropLogic(const std::filesystem::path& folder)
+{
+    std::error_code error;
+    std::vector<std::filesystem::path> dropped;
+    for (std::filesystem::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
+        const std::string name = pathText(it->path().filename()).toStdString();
+        std::error_code kind;
+        if (it->is_directory(kind) ? isLogicFolder(name) : isLogicFile(name)) {
+            dropped.push_back(it->path());
+        }
+    }
+    if (error) {
+        return false;
+    }
+    for (const std::filesystem::path& path : dropped) {
+        std::filesystem::remove_all(path, error);
+        if (error) {
+            return false;
+        }
+    }
+    return true;
 }
 
 std::vector<std::filesystem::path> carriedComponents(const input::Profile* profile)
@@ -560,7 +598,7 @@ bool ProfileLibrary::isProfileFile(const QUrl& url) const
 }
 
 QString ProfileLibrary::importFolder(const QString& source, const QStringList& reserved,
-                                     const QStringList& reservedNames, QString& name, QString& reason)
+                                     const QStringList& reservedNames, bool keysOnly, QString& name, QString& reason)
 {
     QFile file(QDir(source).filePath(QStringLiteral("profile.json")));
     if (!file.open(QIODevice::ReadOnly)) {
@@ -574,10 +612,13 @@ QString ProfileLibrary::importFolder(const QString& source, const QStringList& r
         return {};
     }
     const std::filesystem::path from = toPath(source);
-    const ext::ArchiveListing listing = ext::inspectDirectory(from, {}, unpacked());
+    ext::ArchiveListing listing = ext::inspectDirectory(from, {}, unpacked());
     if (!listing.ok()) {
         reason = tr("The folder is too large or has files that cannot be copied.");
         return {};
+    }
+    if (keysOnly) {
+        std::erase_if(listing.files, [](const ext::ArchiveEntry& entry) { return isLogicPath(entry.path); });
     }
     const QString id = freeId(fileStem(QFileInfo(source).fileName()), reserved);
     if (!copyListed(listing, from, m_directory / toPath(id))) {
@@ -598,7 +639,7 @@ QString ProfileLibrary::importFolder(const QString& source, const QStringList& r
 }
 
 QString ProfileLibrary::importPackage(const QString& source, const QStringList& reserved,
-                                      const QStringList& reservedNames, QString& name, QString& reason)
+                                      const QStringList& reservedNames, bool keysOnly, QString& name, QString& reason)
 {
     const std::filesystem::path archive = toPath(source);
     const std::optional<std::string> json =
@@ -623,6 +664,12 @@ QString ProfileLibrary::importPackage(const QString& source, const QStringList& 
         reason = tr("The package cannot be opened.");
         return {};
     }
+    if (keysOnly && !dropLogic(staging)) {
+        std::error_code ignored;
+        std::filesystem::remove_all(staging, ignored);
+        reason = tr("The profile could not be saved.");
+        return {};
+    }
     std::filesystem::rename(staging, target, error);
     if (error) {
         std::error_code ignored;
@@ -644,6 +691,16 @@ QString ProfileLibrary::importPackage(const QString& source, const QStringList& 
 }
 
 QVariantMap ProfileLibrary::importFiles(const QList<QUrl>& files, bool allowLogic)
+{
+    return importAll(files, allowLogic ? LogicChoice::Keep : LogicChoice::Ask);
+}
+
+QVariantMap ProfileLibrary::importKeysOnly(const QList<QUrl>& files)
+{
+    return importAll(files, LogicChoice::Drop);
+}
+
+QVariantMap ProfileLibrary::importAll(const QList<QUrl>& files, LogicChoice choice)
 {
     m_busy = false;
     const QString library = QDir(folder()).canonicalPath();
@@ -673,25 +730,31 @@ QVariantMap ProfileLibrary::importFiles(const QList<QUrl>& files, bool allowLogi
                     ids.append(entry->id);
                 continue;
             }
-            const bool withLogic = carriesLogic(source, info.isDir());
-            if (!allowLogic && withLogic) {
-                logic.append(QVariantMap{{QStringLiteral("file"), info.fileName()}, {QStringLiteral("url"), url}});
+            const QStringList logicFiles = logicFilesIn(source, info.isDir());
+            const bool withLogic = !logicFiles.isEmpty();
+            if (choice == LogicChoice::Ask && withLogic) {
+                logic.append(QVariantMap{{QStringLiteral("file"), info.fileName()},
+                                         {QStringLiteral("url"), url},
+                                         {QStringLiteral("logic"), logicFiles}});
                 continue;
             }
+            const bool keysOnly = choice == LogicChoice::Drop;
             QString name;
             QString reason;
-            const QString id = info.isDir() ? importFolder(source, reserved, names, name, reason)
-                                            : importPackage(source, reserved, names, name, reason);
+            const QString id = info.isDir() ? importFolder(source, reserved, names, keysOnly, name, reason)
+                                            : importPackage(source, reserved, names, keysOnly, name, reason);
             if (id.isEmpty()) {
                 fail(reason);
                 continue;
             }
-            adoptComponents(m_directory / toPath(id));
+            if (!keysOnly) {
+                adoptComponents(m_directory / toPath(id));
+            }
             reserved.append(id);
             names.append(name);
             imported.append(name);
             ids.append(id);
-            if (withLogic) {
+            if (withLogic && !keysOnly) {
                 confirmed.append(id);
             }
             wrote = true;
@@ -934,7 +997,7 @@ QString ProfileLibrary::writeCopy(const ProfileEntry& source, const input::Profi
         }
         if (!source.readOnly()) {
             emit profileDuplicated(source.id, target);
-        } else if (carriesLogic(pathText(destination), true)) {
+        } else if (!logicFilesIn(pathText(destination), true).isEmpty()) {
             emit logicConfirmed({target});
         }
         reload();
@@ -1278,10 +1341,7 @@ std::filesystem::path ProfileLibrary::stagingFor(const ProfileEntry& entry, cons
         return staging;
     }
     for (const ext::ArchiveEntry& file : listing.files) {
-        const bool logic = file.path.starts_with("logic.") || file.path.starts_with(std::string(bp::kGlobalFolder) + "/") ||
-                           file.path.starts_with(std::string(bp::kKeyFolder) + "/") ||
-                           file.path.starts_with(std::string(bp::kLibraryFolder) + "/") ||
-                           file.path.starts_with("components/") || file.path.starts_with("controls/");
+        const bool logic = isLogicPath(file.path);
         if (file.path == "profile.json" || (!withLogic && logic) || (!withVision && file.path.starts_with("res/"))) {
             continue;
         }

@@ -25,9 +25,7 @@ Rectangle {
             textFormat: Text.PlainText
             text: marker.number
             color: Theme.colors.textOnAccent
-            font.pixelSize: Theme.type.cap.size
-            font.weight: Font.Bold
-            font.features: ({ "tnum": 1 })
+            font: Theme.type.capBold.figures
         }
     }
 }

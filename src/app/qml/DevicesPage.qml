@@ -64,6 +64,37 @@ Item {
         toolDialog.showFiles(serial)
     }
 
+    function showSync(serial: string) {
+        page.syncSerial = serial
+        syncDialog.show()
+    }
+
+    function showUnavailable(): bool {
+        for (let at = 0; at < cards.count; ++at) {
+            const card = cards.itemAt(at) as DeviceCard
+            if (card !== null && card.showUnavailable())
+                return true
+        }
+        return false
+    }
+
+    function firstCapture(): string {
+        for (let at = 0; at < cards.count; ++at) {
+            const card = cards.itemAt(at) as DeviceCard
+            if (card !== null && card.isCapture)
+                return card.serial
+        }
+        return ""
+    }
+
+    function showCaptureAssign(serial: string): bool {
+        if (!captureSheet.show(serial))
+            return false
+        captureSheet.close()
+        assignDialog.show(serial, captureSheet.capture)
+        return true
+    }
+
     function startPairing() {
         toolDialog.close()
         page.pairingWanted = true
@@ -75,8 +106,6 @@ Item {
             return
         page.pairingWanted = false
         addPanel.open()
-        if (addPanel.wireless !== null)
-            addPanel.wireless.focusPairing()
     }
 
     function showNetwork() {
@@ -748,6 +777,9 @@ Item {
         id: addPanel
 
         readonly property WirelessSection wireless: addLoader.item as WirelessSection
+        readonly property PopupFollower follower: PopupFollower {
+            target: addPanel
+        }
 
         objectName: "addDevicePanel"
         x: page.width - Theme.size.addPanelRight - width
@@ -769,6 +801,8 @@ Item {
             contentHeight: panelColumn.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             clip: true
+            Accessible.role: Accessible.Dialog
+            Accessible.name: qsTr("Add a phone")
 
             T.ScrollBar.vertical: ScrollBar {}
 

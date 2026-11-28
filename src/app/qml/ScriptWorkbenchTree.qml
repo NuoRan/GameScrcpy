@@ -43,7 +43,7 @@ Item {
     }
 
     function inkOf(entry: var): color {
-        if (entry.folder)
+        if (entry.folder || entry.onDisk === false)
             return Theme.colors.textTertiary
         return entry.kind === "code" ? Theme.colors.bpText : Theme.colors.textSecondary
     }
@@ -84,6 +84,7 @@ Item {
         fileMenu.path = entry.path
         fileMenu.label = entry.name
         fileMenu.kindIcon = tree.iconOf(entry)
+        fileMenu.onDisk = entry.onDisk !== false
         fileMenu.popup(x, y)
     }
 
@@ -251,9 +252,13 @@ Item {
             iconName: tree.iconOf(row.modelData)
             iconColor: tree.inkOf(row.modelData)
             text: row.renamingHere ? "" : row.modelData.name
+            note: row.modelData.default === true ? qsTr("Default") : ""
+            markerSlot: row.modelData.keyFile === true
+            marker: row.modelData.modified === true ? Theme.colors.accentText : "transparent"
             focusPolicy: Qt.NoFocus
             Accessible.role: row.modelData.folder ? Accessible.TreeItem : Accessible.ListItem
             Accessible.name: row.modelData.name
+            Accessible.description: row.modelData.modified === true ? qsTr("Changed") : row.note
             onClicked: {
                 tree.renaming = ""
                 files.forceActiveFocus()
@@ -392,6 +397,7 @@ Item {
         property string path: ""
         property string label: ""
         property string kindIcon: "doc"
+        property bool onDisk: true
 
         onClosed: {
             if (tree.renaming !== "")
@@ -409,6 +415,7 @@ Item {
             objectName: "fileMenuRename"
             iconName: "pencil"
             text: qsTr("Rename")
+            enabled: fileMenu.onDisk
             onTriggered: tree.startRename(fileMenu.path, fileMenu.label)
         }
 
@@ -416,6 +423,7 @@ Item {
             objectName: "fileMenuDelete"
             iconName: "trash"
             text: qsTr("Delete…")
+            enabled: fileMenu.onDisk
             onTriggered: tree.startDeleting(fileMenu.path, fileMenu.label)
         }
 
@@ -426,6 +434,7 @@ Item {
             objectName: "fileMenuReveal"
             iconName: "folder"
             text: qsTr("Show in folder")
+            enabled: fileMenu.onDisk
             onTriggered: tree.bench.revealFile(fileMenu.path)
         }
 

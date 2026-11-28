@@ -59,8 +59,7 @@ Column {
                     textFormat: Text.PlainText
                     text: entry.modelData.title ?? ""
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Theme.type.label.weight
+                    font: Theme.type.label.font
                 }
 
                 InfoButton {

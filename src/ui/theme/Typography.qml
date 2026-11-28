@@ -23,38 +23,38 @@ QtObject {
 
     final readonly property TextStyle display: TextStyle { stack: type.displayStack; size: 28; lineHeight: 34; weight: Font.DemiBold; tracking: -0.28 }
     final readonly property TextStyle title: TextStyle { stack: type.displayStack; size: 20; lineHeight: 26; weight: Font.DemiBold }
-    final readonly property TextStyle sub: TextStyle { stack: type.textStack; size: 16; lineHeight: 22; weight: Font.Medium }
+    final readonly property TextStyle sub: TextStyle { stack: type.textStack; size: 16; lineHeight: 22; weight: Font.DemiBold }
     final readonly property TextStyle head: TextStyle { stack: type.textStack; size: 15; lineHeight: 20; weight: Font.DemiBold }
     final readonly property TextStyle body: TextStyle { stack: type.textStack; size: 14; lineHeight: 20 }
     final readonly property TextStyle bodyBold: TextStyle { stack: type.textStack; size: 14; lineHeight: 20; weight: Font.Bold }
     final readonly property TextStyle lead: TextStyle { stack: type.textStack; size: 15; lineHeight: 25 }
-    final readonly property TextStyle label: TextStyle { stack: type.textStack; size: 13; lineHeight: 18; weight: Font.Medium }
-    final readonly property TextStyle labelLarge: TextStyle { stack: type.textStack; size: 14; lineHeight: 18; weight: Font.Medium }
+    final readonly property TextStyle label: TextStyle { stack: type.textStack; size: 13; lineHeight: 18; weight: Font.DemiBold }
+    final readonly property TextStyle labelLarge: TextStyle { stack: type.textStack; size: 14; lineHeight: 18; weight: Font.DemiBold }
     final readonly property TextStyle text13: TextStyle { stack: type.textStack; size: 13; lineHeight: 18 }
     final readonly property TextStyle strong13: TextStyle { stack: type.textStack; size: 13; lineHeight: 18; weight: Font.DemiBold }
     final readonly property TextStyle strong13Line: TextStyle { stack: type.textStack; size: 13; lineHeight: 20; weight: Font.DemiBold }
     final readonly property TextStyle small: TextStyle { stack: type.textStack; size: 12.5; lineHeight: 18 }
     final readonly property TextStyle smallLine: TextStyle { stack: type.textStack; size: 12.5; lineHeight: 20 }
     final readonly property TextStyle smallBold: TextStyle { stack: type.textStack; size: 12.5; lineHeight: 20; weight: Font.Bold }
-    final readonly property TextStyle smallMedium: TextStyle { stack: type.textStack; size: 12.5; lineHeight: 18; weight: Font.Medium }
+    final readonly property TextStyle smallMedium: TextStyle { stack: type.textStack; size: 12.5; lineHeight: 18; weight: Font.DemiBold }
     final readonly property TextStyle smallStrong: TextStyle { stack: type.textStack; size: 12.5; lineHeight: 16; weight: Font.DemiBold }
     final readonly property TextStyle cap: TextStyle { stack: type.textStack; size: 12; lineHeight: 16 }
     final readonly property TextStyle capLine: TextStyle { stack: type.textStack; size: 12; lineHeight: 20 }
     final readonly property TextStyle capBoldLine: TextStyle { stack: type.textStack; size: 12; lineHeight: 20; weight: Font.Bold }
-    final readonly property TextStyle capMedium: TextStyle { stack: type.textStack; size: 12; lineHeight: 16; weight: Font.Medium }
+    final readonly property TextStyle capMedium: TextStyle { stack: type.textStack; size: 12; lineHeight: 16; weight: Font.DemiBold }
     final readonly property TextStyle capStrong: TextStyle { stack: type.textStack; size: 12; lineHeight: 16; weight: Font.DemiBold }
     final readonly property TextStyle capBold: TextStyle { stack: type.textStack; size: 12; lineHeight: 16; weight: Font.Bold }
     final readonly property TextStyle tiny: TextStyle { stack: type.textStack; size: 11.5; lineHeight: 14 }
-    final readonly property TextStyle tinyMedium: TextStyle { stack: type.textStack; size: 11.5; lineHeight: 14; weight: Font.Medium }
+    final readonly property TextStyle tinyMedium: TextStyle { stack: type.textStack; size: 11.5; lineHeight: 14; weight: Font.DemiBold }
     final readonly property TextStyle tinyStrong: TextStyle { stack: type.textStack; size: 11.5; lineHeight: 16; weight: Font.DemiBold }
     final readonly property TextStyle micro: TextStyle { stack: type.textStack; size: 11; lineHeight: 14; weight: Font.DemiBold; tracking: 0.22 }
     final readonly property TextStyle docLabel: TextStyle { stack: type.textStack; size: 11; lineHeight: 14; weight: Font.DemiBold; tracking: 0.33 }
     final readonly property TextStyle eleven: TextStyle { stack: type.textStack; size: 11; lineHeight: 14 }
-    final readonly property TextStyle elevenMedium: TextStyle { stack: type.textStack; size: 11; lineHeight: 14; weight: Font.Medium }
+    final readonly property TextStyle elevenMedium: TextStyle { stack: type.textStack; size: 11; lineHeight: 14; weight: Font.DemiBold }
     final readonly property TextStyle mark: TextStyle { stack: type.textStack; size: 10.5; lineHeight: 14 }
     final readonly property TextStyle markStrong: TextStyle { stack: type.textStack; size: 10.5; lineHeight: 18; weight: Font.DemiBold }
     final readonly property TextStyle badge: TextStyle { stack: type.textStack; size: 10; lineHeight: 16; weight: Font.Bold }
-    final readonly property TextStyle rowTitle: TextStyle { stack: type.textStack; size: 13.5; lineHeight: 19; weight: Font.Medium }
+    final readonly property TextStyle rowTitle: TextStyle { stack: type.textStack; size: 13.5; lineHeight: 19; weight: Font.DemiBold }
     final readonly property TextStyle cardTitle: TextStyle { stack: type.textStack; size: 13.5; lineHeight: 19; weight: Font.DemiBold }
     final readonly property TextStyle groupTitle: TextStyle { stack: type.textStack; size: 14; lineHeight: 20; weight: Font.DemiBold }
     final readonly property TextStyle dialogTitle: TextStyle { stack: type.textStack; size: 17; lineHeight: 22; weight: Font.DemiBold }
@@ -63,6 +63,7 @@ QtObject {
     final readonly property TextStyle mono: TextStyle { stack: type.monoStack; size: 12.5; lineHeight: 18 }
     final readonly property TextStyle monoLine: TextStyle { stack: type.monoStack; size: 12.5; lineHeight: 20 }
     final readonly property TextStyle monoSmall: TextStyle { stack: type.monoStack; size: 11.5; lineHeight: 16 }
+    final readonly property TextStyle monoMicro: TextStyle { stack: type.monoStack; size: 11; lineHeight: 14 }
     final readonly property TextStyle monoKey: TextStyle { stack: type.monoStack; size: 12; lineHeight: 12; weight: Font.DemiBold }
     final readonly property TextStyle monoKeyLarge: TextStyle { stack: type.monoStack; size: 13; lineHeight: 13; weight: Font.DemiBold }
     final readonly property TextStyle codeBox: TextStyle { stack: type.monoStack; size: 12; lineHeight: 19 }

@@ -102,6 +102,14 @@ Item {
 
     readonly property var pieces: row.children
 
+    function arrange(order: var) {
+        for (const piece of row.children) {
+            if (piece.placed !== undefined)
+                piece.placed = order.includes(piece)
+        }
+        ChildOrder.arrange(order)
+    }
+
     function widthOf(mode: string): real {
         const level = mode === "tight" ? 2 : mode === "compact" ? 1 : 0
         let total = 0
@@ -111,7 +119,7 @@ Item {
             const hiddenFrom = need === "compact" ? 1 : need === "tight" ? 2 : 3
             if (level >= hiddenFrom)
                 continue
-            if (piece.available === false)
+            if (piece.placed === false || piece.available === false)
                 continue
             const sized = mode === "tight" ? piece.tightWidth : piece.fullWidth
             const width = sized !== undefined ? sized : piece.implicitWidth > 0 ? piece.implicitWidth : piece.width

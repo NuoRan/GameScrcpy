@@ -49,6 +49,7 @@ QtObject {
     final readonly property color onPictureWarn: "#FFC44D"
     final readonly property color onPictureBad: "#FF8589"
     final readonly property color pictureDim: "#59000000"
+    final readonly property color popoverDim: "#80000000"
     final readonly property color noPicture: "#0B0C10"
     final readonly property color noPictureCard: "#08FFFFFF"
     final readonly property color noPictureEdge: "#1FFFFFFF"

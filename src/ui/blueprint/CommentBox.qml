@@ -77,8 +77,7 @@ Item {
         text: box.info.title ?? ""
         elide: Text.ElideRight
         color: box.tint === "neutral" ? Theme.colors.textTertiary : Theme.colors.textSecondary
-        font.pixelSize: Theme.type.cap.size
-        font.weight: Font.DemiBold
+        font: Theme.type.capStrong.font
     }
 
     MouseArea {

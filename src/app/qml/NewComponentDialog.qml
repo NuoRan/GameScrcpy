@@ -94,7 +94,7 @@ Dialog {
                   : qsTr("It works like “%1”, and its logic has a place for what else to do. Its logic opens next, so you can fill it in.")
                         .arg(dialog.chosen.text)
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.body.size
+            font: Theme.type.body.font
             wrapMode: Text.Wrap
         }
 
@@ -118,8 +118,7 @@ Dialog {
                 textFormat: Text.PlainText
                 text: qsTr("Made with")
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
-                font.weight: Theme.type.label.weight
+                font: Theme.type.label.font
             }
 
             SegmentedControl {
@@ -142,8 +141,7 @@ Dialog {
                 textFormat: Text.PlainText
                 text: qsTr("Based on")
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
-                font.weight: Theme.type.label.weight
+                font: Theme.type.label.font
             }
 
             Select {

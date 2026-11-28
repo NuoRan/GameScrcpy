@@ -91,7 +91,6 @@ Item {
             width: Theme.size.appSearch
             placeholderText: qsTr("Search apps")
             onTextChanged: AppCatalog.query = text
-            Keys.onEscapePressed: clear()
         }
 
         Repeater {

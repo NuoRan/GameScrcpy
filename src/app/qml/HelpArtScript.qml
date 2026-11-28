@@ -89,8 +89,7 @@ Item {
                     textFormat: Text.PlainText
                     text: step.title
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.label.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.label.font
                 }
             }
 
@@ -99,8 +98,7 @@ Item {
                 textFormat: Text.PlainText
                 text: step.detail
                 color: Theme.colors.textSecondary
-                font.family: Theme.type.monoFamily
-                font.pixelSize: Theme.type.cap.size
+                font: Theme.type.codeBox.font
                 elide: Text.ElideRight
             }
 
@@ -368,7 +366,7 @@ Item {
                     textFormat: Text.PlainText
                     text: qsTr("Not true by timeoutMs: the action is done again, at most retry times. If it never comes true, a TimeoutError names the line.")
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.cap.size + 0.5
+                    font: Theme.type.small.font
                     lineHeight: 19
                     lineHeightMode: Text.FixedHeight
                     wrapMode: Text.Wrap
@@ -444,8 +442,7 @@ Item {
                                     textFormat: Text.PlainText
                                     text: liveSegment.modelData
                                     color: liveSegment.index === 1 ? Theme.colors.textPrimary : Theme.colors.textTertiary
-                                    font.pixelSize: Theme.type.micro.size
-                                    font.weight: liveSegment.index === 1 ? Font.DemiBold : Font.Normal
+                                    font: liveSegment.index === 1 ? Theme.type.elevenMedium.font : Theme.type.eleven.font
                                 }
                             }
                         }
@@ -481,7 +478,7 @@ Item {
                             textFormat: Text.PlainText
                             text: qsTr("Test find")
                             color: art.stage === "test" ? Theme.colors.textOnAccent : Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.micro.size
+                            font: Theme.type.eleven.font
                         }
                     }
                 }
@@ -545,7 +542,7 @@ Item {
                             textFormat: Text.PlainText
                             text: qsTr("Found · 0.97 · 12 ms")
                             color: Theme.colors.textOnAccent
-                            font.pixelSize: Theme.type.micro.size
+                            font: Theme.type.eleven.font
                         }
                     }
                 }
@@ -580,7 +577,7 @@ Item {
                             textFormat: Text.PlainText
                             text: qsTr("Frozen")
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.micro.size
+                            font: Theme.type.eleven.font
                         }
                     }
                 }
@@ -651,7 +648,7 @@ Item {
                         textFormat: Text.PlainText
                         text: qsTr("Template")
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.micro.size
+                        font: Theme.type.eleven.font
                     }
 
                     Rectangle {
@@ -668,7 +665,7 @@ Item {
                             textFormat: Text.PlainText
                             text: art.stage === "freeze" || art.stage === "draw" ? "" : qsTr("Start button")
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.cap.size
+                            font: Theme.type.cap.font
                         }
                     }
 
@@ -676,7 +673,7 @@ Item {
                         textFormat: Text.PlainText
                         text: qsTr("Similarity")
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.micro.size
+                        font: Theme.type.eleven.font
                     }
 
                     Item {
@@ -712,7 +709,7 @@ Item {
                         textFormat: Text.PlainText
                         text: qsTr("Compare")
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.micro.size
+                        font: Theme.type.eleven.font
                     }
 
                     Row {

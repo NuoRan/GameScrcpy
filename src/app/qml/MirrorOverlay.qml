@@ -37,6 +37,9 @@ Item {
     property int reservedTop: 0
     readonly property string toolbarMode: AppSettings.values["display.toolbar"]
     readonly property bool cameraGlow: AppSettings.values["display.cameraGlow"]
+    readonly property bool toolbarPopupOpen: floatingToolbar.menuOpen || capsuleMenu.visible
+    readonly property bool popupOpen: toolbarPopupOpen || pictureMenu.menuOpen || startPanel.visible || aiCorner.open
+                                      || scriptPrompt.visible
     property bool closeChosen: false
     readonly property real captionsWidth: fullScreen ? 0 : titleBarItem.captionsWidth
     readonly property real titleStatusWidth: titleBarItem.menuButton.visible
@@ -89,6 +92,7 @@ Item {
     readonly property int logicHeight: editingTop + Theme.size.workbenchCenterHeight + Theme.size.workbenchBottom
                                        + 3 * Theme.size.workbenchGap
     property rect pictureRect
+    property Item pictureItem: null
     property bool firstRun: !AppSettings.mirrorToolbarHintShown
     readonly property string capsuleMode: AppSettings.values["display.statusCapsule"]
     readonly property bool capsuleShown: capsuleMode === "always"
@@ -142,8 +146,22 @@ Item {
     }
 
     function dismissTransient(): bool {
-        if (volumePanel.visible) {
-            volumePanel.close()
+        if (overlay.toolbarPopupOpen) {
+            for (const each of [keymapMenu, rotateMenu, turnMenu, captureTurnMenu, volumePanel, moreMenu, tasksMenu,
+                                panelsMenu, widgetLibrary, toolbarPanel, capsuleMenu])
+                each.close()
+            return true
+        }
+        if (pictureMenu.menuOpen) {
+            pictureMenu.close()
+            return true
+        }
+        if (aiCorner.open) {
+            aiCorner.open = false
+            return true
+        }
+        if (scriptPrompt.visible) {
+            scriptPrompt.dismiss()
             return true
         }
         if (tour.shown) {
@@ -168,7 +186,10 @@ Item {
     }
 
     function importStart(game: string, files: var, allowLogic: bool) {
-        const result = ProfileLibrary.importFiles(files, allowLogic)
+        overlay.importDone(game, ProfileLibrary.importFiles(files, allowLogic))
+    }
+
+    function importDone(game: string, result: var) {
         if (result.failed.length > 0) {
             toast(qsTr("Could not import %1: %2").arg(result.failed[0].file).arg(result.failed[0].reason),
                   "triangle-alert")
@@ -455,9 +476,6 @@ Item {
     })
 
     function arrangeWidgets() {
-        const row = keymapButton.parent
-        if (row === null)
-            return
         const order = [syncCapsule, syncSeparator]
         let previous = -1
         let used = 0
@@ -474,23 +492,86 @@ Item {
         }
         for (let at = used; at < widgetSeparators.length; ++at)
             widgetSeparators[at].before = ""
+        order.push(moreSeparator)
         if (overlay.fullScreen && !overlay.widgets.includes("fullScreen"))
             order.push(fullScreenButton)
-        order.push(moreSeparator)
         if (!overlay.toolbarPinned)
             order.push(pinButton)
         order.push(moreButton)
-        for (const item of row.children.slice()) {
-            if (item !== extensionButtons && !order.includes(item))
-                item.parent = widgetParking
-        }
-        for (const item of order) {
-            item.parent = widgetParking
-            item.parent = row
-        }
+        floatingToolbar.arrange(order)
     }
 
     onWidgetsChanged: Qt.callLater(overlay.arrangeWidgets)
+
+    Connections {
+        target: MirrorRequests
+
+        function onWidgetLibraryWanted(serial: string) {
+            if (serial !== overlay.serial || overlay.Window.window === null)
+                return
+            if (overlay.Window.window.visibility === Window.Minimized)
+                overlay.Window.window.showNormal()
+            overlay.Window.window.raise()
+            overlay.Window.window.requestActivate()
+            if (overlay.editing || overlay.mini)
+                return
+            floatingToolbar.reveal()
+            widgetLibrary.open()
+        }
+    }
+
+    property bool screenStaged: false
+    readonly property bool screenWanted: !overlay.screenStaged && overlay.serial !== ""
+                                         && MirrorRequests.screenSerial === overlay.serial
+                                         && (overlay.pictureRect.width > 0 || overlay.noPicture)
+
+    onScreenWantedChanged: {
+        if (overlay.screenWanted)
+            Qt.callLater(overlay.stageScreen)
+    }
+
+    function stageScreen() {
+        if (overlay.screenStaged || MirrorRequests.screenAnnounced)
+            return
+        overlay.screenStaged = true
+        const screen = MirrorRequests.screen
+        floatingToolbar.reveal()
+        if (screen === "M1.2") {
+            widgetLibrary.open()
+        } else if (screen === "M1.7") {
+            volumePanel.open()
+        } else if (screen === "M1.8") {
+            if (!hintsCommand.checked)
+                hintsCommand.trigger()
+            recordCommand.trigger()
+            latencyCommand.trigger()
+            if (MirrorRequests.words !== "")
+                scriptPrompt.open("0", { kind: "confirm", question: MirrorRequests.words })
+        } else if (screen === "M1.9") {
+            keymapMenu.open()
+        } else if (screen === "DL1.2") {
+            recordingDialog.show(Recordings.describe(Recordings.location + "/" + MirrorRequests.words,
+                                                     overlay.serial))
+        } else if (screen === "DL1.3") {
+            recordingsDialog.show(overlay.serial)
+        }
+        MirrorRequests.announceScreen(overlay, screen)
+    }
+
+    readonly property bool unsavedWanted: MirrorRequests.screen === "DL1.12" && overlay.keymapItem !== null
+                                          && !MirrorRequests.screenAnnounced
+
+    onUnsavedWantedChanged: {
+        if (!overlay.unsavedWanted)
+            return
+        const rows = overlay.editor.keys
+        if (rows.length > 0) {
+            overlay.editor.select([rows[0].id])
+            overlay.editor.moveSelection(0.03, 0)
+        }
+        overlay.confirmClose()
+        MirrorRequests.announceScreen(overlay, "DL1.12")
+    }
 
     function revealToolbar() {
         if (!editing)
@@ -585,12 +666,8 @@ Item {
         overlay.arrangeWidgets()
         if (toolbarPinned)
             floatingToolbar.reveal()
-    }
-
-    Item {
-        id: widgetParking
-
-        visible: false
+        if (overlay.screenWanted)
+            Qt.callLater(overlay.stageScreen)
     }
 
     QtObject {
@@ -649,6 +726,11 @@ Item {
         width: parent ? parent.width : 0
         height: parent ? parent.height : 0
         visible: overlay.editing || overlay.noPicture
+        frostSource: true
+    }
+
+    FrostSource {
+        item: overlay.pictureItem
     }
 
     Timer {
@@ -953,7 +1035,7 @@ Item {
         live: overlay.liveControls
         aiming: overlay.aimingControls
         picture: overlay.pictureRect
-        shown: overlay.hintsShown && !overlay.mini && overlay.playing
+        shown: overlay.hintsShown && !overlay.mini && overlay.playing && !floatingToolbar.menuOpen
         restingOpacity: overlay.hintOpacityForced >= 0 ? overlay.hintOpacityForced
                                                         : AppSettings.values["keymap.hintOpacity"] / 100
         revealed: overlay.hintsRevealed
@@ -975,6 +1057,8 @@ Item {
     }
 
     UiContextMenu {
+        id: pictureMenu
+
         x: overlay.pictureRect.x
         y: overlay.pictureRect.y
         width: overlay.pictureRect.width
@@ -1070,6 +1154,25 @@ Item {
         }
     }
 
+    Rectangle {
+        objectName: "pictureDim"
+        x: overlay.pictureRect.x
+        y: overlay.pictureRect.y
+        width: overlay.pictureRect.width
+        height: overlay.pictureRect.height
+        color: Theme.glass.popoverDim
+        opacity: floatingToolbar.menuOpen && floatingToolbar.visible && !overlay.noPicture ? 1 : 0
+        visible: opacity > 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Theme.motion.snappy
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.motion.standard
+            }
+        }
+    }
+
     UiSidePanel {
         id: extensionSide
 
@@ -1101,8 +1204,9 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         serial: overlay.serial
-        shown: !overlay.mini && (overlay.editing || overlay.toolbarPinned
-                                 || ((floatingToolbar.shown || overlay.titleFixed) && !overlay.fullScreen))
+        shown: !overlay.mini && (overlay.editing || (!overlay.fullScreen && (overlay.toolbarPinned
+                                                                             || floatingToolbar.shown
+                                                                             || overlay.titleFixed)))
         fullScreen: overlay.fullScreen
         menuShown: !overlay.editing && !overlay.captureCard
         iconName: overlay.captureCard ? "monplay" : "phone"
@@ -1142,6 +1246,7 @@ Item {
         readonly property bool menuOpen: keymapMenu.visible || rotateMenu.visible || turnMenu.visible
                                          || captureTurnMenu.visible || volumePanel.visible || moreMenu.visible
                                          || tasksMenu.visible || panelsMenu.visible || widgetLibrary.visible
+                                         || toolbarPanel.visible
         pinned: overlay.toolbarPinned || menuOpen || tour.running
 
         T.AbstractButton {
@@ -1150,6 +1255,7 @@ Item {
             objectName: "syncCapsule"
             anchors.verticalCenter: parent.verticalCenter
             readonly property bool available: overlay.syncRole === "master"
+            property bool placed: true
             visible: available
             implicitWidth: syncRow.implicitWidth + 2 * Theme.space.sm
             implicitHeight: Theme.size.capsuleButton
@@ -1232,6 +1338,7 @@ Item {
             readonly property bool iconOnly: floatingToolbar.tight
             readonly property real fullWidth: profileRow.implicitWidth + 2 * Theme.size.profileWidgetPadding
             readonly property real tightWidth: Theme.size.capsuleButton
+            property bool placed: true
 
             objectName: "profileWidget"
             anchors.verticalCenter: parent.verticalCenter
@@ -1413,9 +1520,27 @@ Item {
             }
         }
 
-        CommandButton { id: backButton; commandState: backCommand; fallbackIcon: "back" }
-        CommandButton { id: homeButton; commandState: homeCommand; fallbackIcon: "home" }
-        CommandButton { id: appSwitchButton; commandState: appSwitchCommand; fallbackIcon: "recents" }
+        CommandButton {
+            id: backButton
+
+            commandState: backCommand
+            fallbackIcon: "back"
+            visible: overlay.shownAt("back", false, false)
+        }
+        CommandButton {
+            id: homeButton
+
+            commandState: homeCommand
+            fallbackIcon: "home"
+            visible: overlay.shownAt("home", false, false)
+        }
+        CommandButton {
+            id: appSwitchButton
+
+            commandState: appSwitchCommand
+            fallbackIcon: "recents"
+            visible: overlay.shownAt("appSwitch", false, false)
+        }
 
         ToolbarButton {
             id: rotateButton
@@ -1774,7 +1899,12 @@ Item {
             WidgetLibrary {
                 id: widgetLibrary
 
-                x: Theme.size.capsulePadding - moreButton.mapToItem(floatingToolbar, 0, 0).x
+                readonly property MappedRect anchorSpot: MappedRect {
+                    item: moreButton
+                    to: floatingToolbar
+                }
+
+                x: Theme.size.capsulePadding - widgetLibrary.anchorSpot.rect.x
                 y: moreButton.height + overlay.capsuleDrop
                 catalog: overlay.widgetCatalog
                 groups: overlay.widgetGroups
@@ -2140,6 +2270,8 @@ Item {
 
             objectName: "pinButton"
             capsule: true
+            tier: "tight"
+            visible: !overlay.toolbarPinned && overlay.shownAt("pin", floatingToolbar.compact, floatingToolbar.tight)
             iconName: "pin"
             text: qsTr("Pin the toolbar above the picture")
             onClicked: AppSettings.setValue("display.toolbar", "pinned")
@@ -2356,6 +2488,7 @@ Item {
 
         objectName: "logicImportDialog"
         onConfirmed: urls => overlay.importStart(logicImport.game, urls, true)
+        onKeysChosen: urls => overlay.importDone(logicImport.game, ProfileLibrary.importKeysOnly(urls))
     }
 
     RecordingDialog {

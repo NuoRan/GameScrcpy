@@ -93,7 +93,7 @@ Dialog {
                 textFormat: Text.PlainText
                 text: dialog.description
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.body.size
+                font: Theme.type.body.font
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.StaticText
                 Accessible.name: text
@@ -105,7 +105,7 @@ Dialog {
                 textFormat: Text.PlainText
                 text: qsTr("This bundle can't be installed.")
                 color: Theme.colors.dangerText
-                font.pixelSize: Theme.type.body.size
+                font: Theme.type.body.font
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.AlertMessage
                 Accessible.name: text
@@ -121,8 +121,7 @@ Dialog {
                     textFormat: Text.PlainText
                     text: qsTr("Installing all of these also allows what they ask for:")
                     color: Theme.colors.textTertiary
-                    font.pixelSize: Theme.type.cap.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.capStrong.font
                     wrapMode: Text.Wrap
                     Accessible.role: Accessible.Heading
                     Accessible.name: text
@@ -164,8 +163,7 @@ Dialog {
                                 textFormat: Text.PlainText
                                 text: entry.modelData.name ?? ""
                                 color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.label.size
-                                font.weight: Theme.type.label.weight
+                                font: Theme.type.label.font
                                 elide: Text.ElideRight
                                 Accessible.role: Accessible.StaticText
                                 Accessible.name: text
@@ -178,7 +176,7 @@ Dialog {
                                 textFormat: Text.PlainText
                                 text: entry.modelData.version ?? ""
                                 color: Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.cap.size
+                                font: Theme.type.cap.font
                                 Accessible.role: Accessible.StaticText
                                 Accessible.name: text
                             }
@@ -198,7 +196,7 @@ Dialog {
                             text: qsTr("Asks for: %1").arg(entry.permissions.map(permission => permission.title)
                                                                  .join(qsTr(", ", "list separator")))
                             color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.cap.size
+                            font: Theme.type.cap.font
                             wrapMode: Text.Wrap
                             Accessible.role: Accessible.StaticText
                             Accessible.name: text
@@ -211,7 +209,7 @@ Dialog {
                             text: qsTr("Needs: %1").arg(entry.dependencies.map(dependency => dependency.id)
                                                               .join(qsTr(", ", "list separator")))
                             color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.cap.size
+                            font: Theme.type.cap.font
                             wrapMode: Text.Wrap
                             Accessible.role: Accessible.StaticText
                             Accessible.name: text
@@ -223,7 +221,7 @@ Dialog {
                             textFormat: Text.PlainText
                             text: qsTr("Stays off after installing")
                             color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.cap.size
+                            font: Theme.type.cap.font
                             wrapMode: Text.Wrap
                             Accessible.role: Accessible.StaticText
                             Accessible.name: text
@@ -238,7 +236,7 @@ Dialog {
                             color: (entry.security.author === "valid" || entry.restricted)
                                    && (entry.security.warnings ?? []).length === 0
                                    ? Theme.colors.textSecondary : Theme.colors.warningText
-                            font.pixelSize: Theme.type.cap.size
+                            font: Theme.type.cap.font
                             wrapMode: Text.Wrap
                             Accessible.role: Accessible.StaticText
                             Accessible.name: text
@@ -251,7 +249,7 @@ Dialog {
                             textFormat: Text.PlainText
                             text: qsTr("Not installed, for your safety: %1").arg(entry.security.reason ?? "")
                             color: Theme.colors.dangerText
-                            font.pixelSize: Theme.type.cap.size
+                            font: Theme.type.cap.font
                             wrapMode: Text.Wrap
                             Accessible.role: Accessible.AlertMessage
                             Accessible.name: text
@@ -272,7 +270,7 @@ Dialog {
                 text: ExtensionHost.installing ? qsTr("Another installation is in progress.")
                                                : qsTr("Finish finding the problem extension first.")
                 color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.cap.size
+                font: Theme.type.cap.font
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.StaticText
                 Accessible.name: text

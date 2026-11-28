@@ -42,8 +42,7 @@ Item {
             textFormat: Text.PlainText
             text: qsTr("Entry")
             color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.label.size
-            font.weight: Font.Medium
+            font: Theme.type.label.font
         }
 
         SegmentedControl {
@@ -72,7 +71,7 @@ Item {
             wrapMode: Text.Wrap
             text: TaskLibrary.entryClashText()
             color: Theme.colors.warningText
-            font.pixelSize: Theme.type.cap.size
+            font: Theme.type.cap.font
         }
     }
 }

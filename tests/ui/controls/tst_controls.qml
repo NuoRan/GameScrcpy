@@ -71,6 +71,12 @@ Item {
             stepSize: 1
         }
         Button {
+            id: ghostButton
+
+            text: "Sync"
+            tone: "ghost"
+        }
+        Button {
             id: tipButton
 
             iconName: "settings-2"
@@ -212,6 +218,7 @@ Item {
         id: actionToast
 
         duration: 200
+        actionDuration: 600
         text: "Disconnected"
         actionText: "Reconnect"
     }
@@ -439,6 +446,27 @@ Item {
             verify(field.implicitHeight > Theme.size.field)
         }
 
+        function test_R12_aFieldErrorIsWrittenInTheDangerTextColor() {
+            field.errorText = "Not an address"
+            const message = findChild(field, "fieldError")
+            verify(message !== null)
+            verify(message.visible)
+            compare(message.color, Theme.colors.dangerText)
+            field.errorText = ""
+        }
+
+        function test_R12_aGhostButtonIsEdgedOnlyInTheLightTheme() {
+            const savedDark = Theme.dark
+            Theme.dark = false
+            verify(findChild(ghostButton, "edgeRing").visible)
+            verify(findChild(ghostButton, "edgeShadow").visible)
+            compare(findChild(ghostButton, "face").color, Qt.color("transparent"))
+            Theme.dark = true
+            verify(!findChild(ghostButton, "edgeRing").visible)
+            verify(!findChild(ghostButton, "edgeShadow").visible)
+            Theme.dark = savedDark
+        }
+
         function test_codeFieldTakesDigitsAndCompletes() {
             mouseClick(code)
             verify(code.activeFocus)
@@ -467,6 +495,38 @@ Item {
             mouseClick(clear)
             compare(search.text, "")
             verify(!clear.visible)
+        }
+
+        function test_searchFieldEscapeEmptiesItAndReportsTheEdit() {
+            const field = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\nSearchField { property string query: "bitrate"; text: query; onTextEdited: query = text }', root)
+            field.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Escape)
+            compare(field.text, "")
+            compare(field.query, "")
+        }
+
+        function test_searchFieldEscapeOnEmptyTextIsLeftToTheWindow() {
+            const outer = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\nItem { property int escapes: 0; Keys.onEscapePressed: escapes++; property alias field: inner; SearchField { id: inner } }', root)
+            outer.field.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Escape)
+            compare(outer.escapes, 1)
+        }
+
+        function test_dangerDialogFocusesCancelEveryTimeItOpens() {
+            const box = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\nDialog { danger: true; acceptText: "Delete"; TextField { objectName: "inside" } }', root)
+            for (let round = 0; round < 2; ++round) {
+                box.open()
+                tryVerify(() => box.opened)
+                if (round === 1)
+                    findChild(box, "inside").forceActiveFocus(Qt.TabFocusReason)
+                box.close()
+                tryVerify(() => !box.visible)
+                box.open()
+                tryVerify(() => box.opened)
+                tryVerify(() => findChild(box, "reject").activeFocus, 1000, "the cancel button lost the focus on reopening")
+                box.close()
+                tryVerify(() => !box.visible)
+            }
         }
 
         function test_selectOpensAndPicksWithKeys() {
@@ -592,6 +652,25 @@ Item {
             compare(opened.currentIndex, 2)
             keyClick(Qt.Key_Up)
             compare(opened.currentIndex, 2)
+            opened.close()
+            tryVerify(() => !opened.visible)
+        }
+
+        function test_aMenuOpenedWithTheMouseHighlightsNothingUntilHoveredOrMovedWithKeys() {
+            const opened = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nMenu { MenuItem { text: "First" } MenuItem { text: "Second" } }', root)
+            opened.open()
+            tryVerify(() => opened.opened)
+            compare(opened.currentIndex, 0)
+            compare(opened.itemAt(0).background.color.a, 0)
+            compare(opened.itemAt(1).background.color.a, 0)
+            keyClick(Qt.Key_Down)
+            compare(opened.currentIndex, 1)
+            verify(opened.itemAt(1).background.color.a > 0)
+            compare(opened.itemAt(0).background.color.a, 0)
+            mouseMove(opened.itemAt(0), 10, 5)
+            tryVerify(() => opened.itemAt(0).background.color.a > 0)
+            compare(opened.itemAt(1).background.color.a, 0)
             opened.close()
             tryVerify(() => !opened.visible)
         }
@@ -1881,7 +1960,7 @@ Item {
             compare(Theme.toneInk("nothing"), Theme.colors.textSecondary)
         }
 
-        function test_toastClosesByItselfUnlessItHasAnAction() {
+        function test_toastWithAnActionStaysForItsOwnLongerTime() {
             quickToast.show("Saved", "ok")
             tryVerify(() => quickToast.opened)
             tryVerify(() => !quickToast.visible)
@@ -1889,9 +1968,17 @@ Item {
             tryVerify(() => actionToast.opened)
             wait(actionToast.duration * 2)
             verify(actionToast.visible)
+            tryVerify(() => !actionToast.visible)
+            actionToast.open()
+            tryVerify(() => actionToast.opened)
             mouseClick(findChild(actionToast.contentItem, "action"))
             compare(toastActions.count, 1)
             tryVerify(() => !actionToast.visible)
+        }
+
+        function test_toastsWithAnActionStayAsLongAsAnUndo() {
+            const made = createTemporaryQmlObject('import GameScrcpy.Controls\nToast { actionText: "Undo" }', root)
+            compare(made.actionDuration, Theme.motion.undoStay)
         }
 
         function test_R11_aDialogRegistersItselfWhileItIsOpen() {
@@ -2166,12 +2253,17 @@ Item {
             compare(tabRow.children[0].Accessible.selected, false)
             compare(tabRow.children[1].Accessible.selected, true)
             verify(tabRow.children[1].Accessible.selectable)
+            compare(tabRow.children[0].Accessible.checked, false)
+            compare(tabRow.children[1].Accessible.checked, true)
 
             const segmentRow = segmented.contentItem.children[1]
             segmented.currentIndex = 2
             compare(segmentRow.children[0].Accessible.selected, false)
             compare(segmentRow.children[2].Accessible.selected, true)
             verify(segmentRow.children[2].Accessible.selectable)
+            compare(segmentRow.children[2].Accessible.role, Accessible.RadioButton)
+            compare(segmentRow.children[0].Accessible.checked, false)
+            compare(segmentRow.children[2].Accessible.checked, true)
             segmented.currentIndex = 0
             tabs.currentIndex = 0
         }

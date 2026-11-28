@@ -1172,6 +1172,17 @@ if(GS_BUILD_APP)
                 "AmbientBackdrop::test_theShaderPaintsWhatTheAlgorithmWorksOut")
     set_tests_properties(gs_backdrop_shader PROPERTIES TIMEOUT 300 RESOURCE_LOCK gpu_window
         ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    add_test(NAME gs_frost_blur
+        COMMAND gs_controls_tests -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}"
+                "Frost::test_aSharpEdgeBehindTheGlassIsBlurred" "Frost::test_theGlassFollowsWhenAnAncestorMoves"
+                "Frost::test_whatIsBehindAPopupSurfaceCannotBeRead")
+    set_tests_properties(gs_frost_blur PROPERTIES TIMEOUT 300 RESOURCE_LOCK gpu_window
+        ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    add_test(NAME gs_soft_shadow
+        COMMAND gs_controls_tests -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}"
+                "SoftShadow::test_aSmallBoxCastsTheShadowAGaussianBlurOfItWould")
+    set_tests_properties(gs_soft_shadow PROPERTIES TIMEOUT 300 RESOURCE_LOCK gpu_window
+        ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
     add_executable(gs_tour_tests ui/tours/ToursTests.cpp ui/tours/tst_tour_overlay.qml
                                  ui/tours/tst_tour_menu.qml)
@@ -1189,7 +1200,8 @@ if(GS_BUILD_APP)
         COMMAND gs_tour_tests -platform offscreen -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}")
     set_tests_properties(gs_tour_tests PROPERTIES TIMEOUT 900 ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
-    add_executable(gs_keymap_tests ui/keymap/KeymapTests.cpp ui/keymap/tst_keymap_library.qml)
+    add_executable(gs_keymap_tests ui/keymap/KeymapTests.cpp ui/keymap/tst_keymap_library.qml
+                                   ui/keymap/tst_keymap_profile_settings.qml)
     target_link_libraries(gs_keymap_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin
@@ -1233,7 +1245,11 @@ if(GS_BUILD_APP)
                                    ui/app/tst_video_display.qml
                                    ui/app/tst_component_settings.qml ui/app/tst_tasks_page.qml ui/app/tst_extension_page.qml
                                    ui/app/tst_speech_settings.qml ui/app/tst_device_facts.qml ui/app/tst_scroll_reveal.qml
-                                   ui/app/tst_ai_window.qml ui/app/tst_bento_layout.qml ui/app/tst_tray_menu.qml)
+                                   ui/app/tst_ai_window.qml ui/app/tst_bento_layout.qml ui/app/tst_tray_menu.qml
+                                   ui/app/tst_command_palette.qml ui/app/tst_logic_import.qml
+                                   ui/app/tst_adb_console.qml ui/app/tst_task_runs.qml ui/app/tst_start_panel.qml
+                                   ui/app/tst_help_home.qml ui/app/tst_profiles_page.qml
+                                   ui/app/tst_wireless_section.qml ui/app/tst_rename_profile.qml)
     target_link_libraries(gs_app_ui_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin

@@ -9,6 +9,11 @@ Item {
     id: area
 
     property var groups: []
+    readonly property bool menuOpen: menu.visible
+
+    function close() {
+        menu.close()
+    }
 
     function fill() {
         while (menu.count > 0) {
@@ -61,8 +66,7 @@ Item {
                 anchors.bottom: parent.bottom
                 textFormat: Text.PlainText
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.cap.size
-                font.weight: Font.DemiBold
+                font: Theme.type.capStrong.font
             }
         }
     }

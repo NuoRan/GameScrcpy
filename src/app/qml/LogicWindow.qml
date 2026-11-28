@@ -68,6 +68,7 @@ Window {
         objectName: "logicAmbience"
         z: -1
         anchors.fill: parent
+        frostSource: true
     }
 
     WindowChrome {
@@ -230,6 +231,8 @@ Window {
                     iconName: "activity"
                     text: qsTr("Debug")
                     selected: root.bench.debugging
+                    enabled: root.bench.debugReady
+                    Accessible.description: root.bench.runNote
                     onClicked: root.bench.debug(!root.bench.debugging)
                 }
 
@@ -377,22 +380,30 @@ Window {
 
         readonly property var steps: [
             { key: "reading", text: qsTr("Reading the files") },
-            { key: "compiling", text: qsTr("Compiling the blueprints") },
-            { key: "connecting", text: (root.progress.phone ?? "") !== "" ? qsTr("Connecting to %1").arg(root.progress.phone)
-                                                                         : qsTr("Connecting to the phone") }
+            { key: "compiling", text: qsTr("Compiling the blueprints") }
         ]
         readonly property int at: Math.max(0, (root.progress.index ?? 1) - 1)
 
         objectName: "logicLoading"
         anchors.centerIn: logicLoader
-        width: Theme.size.openingCard
-        height: openingColumn.implicitHeight
+        width: Theme.size.openingCard + 2 * Theme.space.lg
+        height: openingColumn.implicitHeight + 2 * Theme.space.lg
         visible: root.opening
+        Accessible.role: Accessible.ProgressBar
+        Accessible.name: openingTitle.text
+
+        GlassPanel {
+            objectName: "logicLoadingFace"
+            anchors.fill: parent
+            level: GlassPanel.Thick
+        }
 
         Column {
             id: openingColumn
 
-            width: parent.width
+            x: Theme.space.lg
+            y: Theme.space.lg
+            width: parent.width - 2 * Theme.space.lg
             spacing: Theme.space.md
 
             Item {
@@ -471,6 +482,9 @@ Window {
                             color: openingStep.done ? Theme.colors.successText
                                    : openingStep.now ? Theme.colors.textPrimary : Theme.colors.textDisabled
                             font: Theme.type.small.font
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: text
+                            Accessible.description: openingStep.done ? qsTr("Done") : openingStep.now ? qsTr("In progress") : ""
                         }
                     }
                 }

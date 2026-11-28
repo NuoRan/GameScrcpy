@@ -31,3 +31,9 @@ QFont TypeFace::font(const QStringList& families, double pixels, int weight, dou
 {
     return make(families, pixels, weight, tracking, tabular);
 }
+
+QFont TypeFace::slanted(QFont upright) const
+{
+    upright.setItalic(true);
+    return upright;
+}

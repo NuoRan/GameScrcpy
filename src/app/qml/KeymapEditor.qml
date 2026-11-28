@@ -333,6 +333,71 @@ Item {
             keymapEditor.focusCanvas()
     }
 
+    property bool screenStaged: false
+    readonly property bool screenWanted: !keymapEditor.screenStaged && keymapEditor.editor !== null
+                                         && /^(E1\.[2-7]|L1\.([2-9]|1[0-2]))$/.test(MirrorRequests.screen)
+
+    function stageScreen() {
+        if (keymapEditor.screenStaged || MirrorRequests.screenAnnounced || keymapEditor.editor === null)
+            return
+        keymapEditor.screenStaged = true
+        const screen = MirrorRequests.screen
+        const editor = keymapEditor.editor
+        const rows = keymapEditor.keyRows
+        const bound = rows.filter(row => row.keys !== "")
+        if (screen.startsWith("L1.")) {
+            if (screen === "L1.12") {
+                const own = keymapEditor.customLibrary[0] ?? null
+                if (own !== null)
+                    keymapEditor.openComponent(own.ref)
+                MirrorRequests.announceScreen(keymapEditor, screen)
+                return
+            }
+            keymapEditor.showView(true)
+            if (screen === "L1.2" && keymapEditor.logicBench !== null && bound.length > 0) {
+                const index = keymapEditor.logicBench.openKeyFile(bound[0].id)
+                if (index >= 0)
+                    keymapEditor.logicBench.current = index
+            }
+            return
+        }
+        switch (screen) {
+        case "E1.2":
+            if (bound.length > 0)
+                editor.select([bound[0].id])
+            break
+        case "E1.3":
+            if (editor.conflictCount > 0)
+                editor.selectConflicts()
+            else
+                editor.select(rows.slice(0, 3).map(row => row.id))
+            break
+        case "E1.4": {
+            const turbo = keymapEditor.library[0].items.find(item => item.kind === "turbo")
+            keymapEditor.dropComponent(turbo, Qt.point(canvas.width * 0.61, canvas.height * 0.38))
+            break
+        }
+        case "E1.5":
+            editor.setTrying(true)
+            break
+        case "E1.7":
+            keymapEditor.browsePage = 1
+            moreMenu.open()
+            break
+        }
+        MirrorRequests.announceScreen(keymapEditor, screen)
+    }
+
+    onScreenWantedChanged: {
+        if (keymapEditor.screenWanted)
+            Qt.callLater(keymapEditor.stageScreen)
+    }
+
+    Component.onCompleted: {
+        if (keymapEditor.screenWanted)
+            Qt.callLater(keymapEditor.stageScreen)
+    }
+
     function pasteKeys() {
         if (keymapEditor.editor === null || !keymapEditor.editor.canPaste())
             return
@@ -1294,6 +1359,7 @@ Item {
         height: Math.max(0, parent.height - keymapEditor.barTop)
         bodyShown: !keymapEditor.logicShown
         islands: true
+        centerFace: false
         leftOpen: keymapEditor.libraryShown
         leftSize: Theme.size.workbenchLeft
         sidebarWidth: keymapEditor.trying ? 0 : Theme.size.workbenchRight
@@ -1628,6 +1694,7 @@ Item {
                     iconName: "activity"
                     text: qsTr("Debug")
                     selected: keymapEditor.logicBench !== null && keymapEditor.logicBench.debugging
+                    enabled: keymapEditor.logicBench !== null && keymapEditor.logicBench.debugReady
                     onClicked: keymapEditor.logicBench.debug(!keymapEditor.logicBench.debugging)
                 }
 
@@ -1638,7 +1705,7 @@ Item {
                         required property var modelData
 
                         objectName: "applyAloneTo"
-                        anchors.verticalCenter: parent.verticalCenter
+                        y: (actionsRow.height - height) / 2
                         small: true
                         iconName: "play"
                         text: qsTr("Apply to %1").arg(modelData.name)
@@ -1765,6 +1832,7 @@ Item {
                         id: saveAsDialog
 
                         serial: keymapEditor.serial
+                        session: keymapEditor.alone
                     }
 
                     RenameProfileDialog {
@@ -2168,8 +2236,14 @@ Item {
                                 value: profileColumn.entry !== null ? profileColumn.entry.name : ""
                                 Accessible.name: qsTr("Name")
                                 onEdited: entered => {
-                                    if (entered.trim() !== "" && !ProfileLibrary.rename(profileColumn.entry.id, entered.trim()))
-                                        errorText = qsTr("Could not rename the profile")
+                                    if (entered.trim() === "")
+                                        return
+                                    if (ProfileLibrary.rename(profileColumn.entry.id, entered.trim())) {
+                                        errorText = ""
+                                        return
+                                    }
+                                    const problem = ProfileLibrary.lastRenameProblem()
+                                    errorText = problem !== "" ? problem : qsTr("Could not rename the profile")
                                 }
                             }
                         }
@@ -2189,6 +2263,20 @@ Item {
                                     if (!ProfileLibrary.setApp(profileColumn.entry.id, entered.trim()))
                                         errorText = qsTr("Could not link the game")
                                 }
+                            }
+                        }
+
+                        SettingField {
+                            label: qsTr("Orientation")
+
+                            SegmentedControl {
+                                objectName: "profileOrientation"
+                                small: true
+                                enabled: keymapEditor.editor !== null && !keymapEditor.readOnly
+                                model: [qsTr("Landscape"), qsTr("Portrait")]
+                                currentIndex: keymapEditor.editor !== null && keymapEditor.editor.portrait ? 1 : 0
+                                Accessible.name: qsTr("Orientation")
+                                onActivated: index => keymapEditor.editor.setPortrait(index === 1)
                             }
                         }
 
@@ -2226,7 +2314,7 @@ Item {
                                     to: 100
                                     stepSize: 5
                                     showValue: false
-                                    value: AppSettings.values["keymap.hintOpacity"] ?? 70
+                                    value: AppSettings.values["keymap.hintOpacity"]
                                     Accessible.name: qsTr("Key hint opacity")
                                     onMoved: AppSettings.setValue("keymap.hintOpacity", Math.round(value))
                                 }
@@ -2388,6 +2476,23 @@ Item {
         font: Theme.type.capMedium.font
     }
 
+    Item {
+        objectName: "logicBackdrop"
+        x: logicLoader.x
+        y: logicLoader.y
+        width: logicLoader.width
+        height: logicLoader.height
+        visible: keymapEditor.logicShown
+        clip: true
+
+        AmbientBackdrop {
+            x: -parent.x
+            y: -parent.y
+            width: keymapEditor.width
+            height: keymapEditor.height
+        }
+    }
+
     Loader {
         id: logicLoader
 
@@ -2414,6 +2519,8 @@ Item {
         text: qsTr("Reading the logic…")
         color: Theme.colors.textTertiary
         font: Theme.type.body.font
+        Accessible.role: Accessible.StaticText
+        Accessible.name: text
     }
 
     Connections {

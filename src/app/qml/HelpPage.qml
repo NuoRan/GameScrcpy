@@ -28,29 +28,58 @@ Item {
     readonly property var nav: {
         const contents = HelpLibrary.contents
         if (page.searching)
-            return contents
-        const list = [{ kind: "home" }]
+            return [{ kind: "home" }].concat(contents)
+        const guides = []
+        const later = []
+        const reference = []
+        let guideLabel = ""
+        let label = ""
+        let faq = null
+        let tours = false
         let namespaces = 0
-        let moreAt = -1
         for (const entry of contents) {
-            if (entry.kind === "reference" && entry.slug !== "api") {
-                if (entry.namespace === true)
-                    namespaces += 1
-                if (page.apiOpen || page.inReference)
-                    list.push(entry)
-                moreAt = list.length
+            if (entry.kind === "group") {
+                label = entry.label ?? ""
+                if (guideLabel === "")
+                    guideLabel = label
                 continue
             }
-            list.push(entry)
-            if (entry.kind === "reference")
-                moreAt = list.length
-            if (entry.kind === "article" && entry.slug === page.current) {
+            if (entry.kind === "reference") {
+                if (entry.namespace === true)
+                    namespaces += 1
+                if (entry.slug === "api" || page.apiOpen || page.inReference)
+                    reference.push(entry)
+                continue
+            }
+            if (entry.slug === "faq") {
+                faq = entry
+                continue
+            }
+            if (entry.slug === "tours") {
+                tours = true
+                continue
+            }
+            const target = label === guideLabel ? guides : later
+            if (target === later && (later.length === 0 || later[later.length - 1].group !== label))
+                later.push({ kind: "group", label: label, group: label })
+            target.push(Object.assign({ group: label }, entry))
+            if (entry.slug === page.current) {
                 for (const part of page.shown.sections ?? [])
-                    list.push({ kind: "toc", anchor: part.anchor, title: part.title })
+                    target.push({ kind: "toc", anchor: part.anchor, title: part.title, group: label })
             }
         }
+        const list = [{ kind: "home" }]
+        if (guides.length > 0)
+            list.push({ kind: "group", label: guideLabel })
+        list.push(...guides)
+        if (faq !== null)
+            list.push(faq)
+        if (tours)
+            list.push({ kind: "tours", slug: "tours" })
+        list.push(...reference)
         if (namespaces > 0 && !page.apiOpen && !page.inReference)
-            list.splice(moreAt, 0, { kind: "more", count: namespaces })
+            list.push({ kind: "more", count: namespaces })
+        list.push(...later)
         return list
     }
 
@@ -229,7 +258,6 @@ Item {
             dense: true
             placeholderText: qsTr("Search help")
             text: HelpLibrary.query
-            Keys.onEscapePressed: HelpLibrary.query = ""
             onTextEdited: HelpLibrary.query = text
             onAccepted: {
                 const first = HelpLibrary.contents.find(entry => entry.slug !== undefined || entry.of !== undefined)
@@ -302,6 +330,19 @@ Item {
                         tileTone: modelData.tile !== undefined && modelData.tile !== "" ? modelData.tile : "slate"
                         current: modelData.slug === page.current
                         onClicked: page.open(modelData.slug)
+                    }
+                }
+                DelegateChoice {
+                    roleValue: "tours"
+
+                    ListRow {
+                        objectName: "helpTours"
+                        width: ListView.view.width
+                        sideNav: true
+                        iconName: "navigation"
+                        text: qsTr("Tours")
+                        current: page.current === "tours"
+                        onClicked: page.open("tours")
                     }
                 }
                 DelegateChoice {

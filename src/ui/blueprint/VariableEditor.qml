@@ -321,6 +321,10 @@ Item {
                 T.Popup {
                     id: kindPopup
 
+                    readonly property PopupFollower follower: PopupFollower {
+                        target: kindPopup
+                    }
+
                     objectName: "bpVarTypePopup"
                     property int current: 0
                     x: 0

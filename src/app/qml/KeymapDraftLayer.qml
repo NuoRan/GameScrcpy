@@ -72,8 +72,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 color: Theme.colors.keyHintText
-                font.pixelSize: Theme.type.cap.size
-                font.weight: Font.DemiBold
+                font: Theme.type.capStrong.font
             }
 
             MouseArea {
@@ -131,7 +130,7 @@ Item {
                         textFormat: Text.PlainText
                         text: draft.modelData.name !== "" ? draft.modelData.name : draft.modelData.type
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.cap.size
+                        font: Theme.type.cap.font
                     }
 
                     Row {

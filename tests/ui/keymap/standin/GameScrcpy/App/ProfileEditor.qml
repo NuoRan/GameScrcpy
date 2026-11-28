@@ -1,6 +1,9 @@
 import QtQuick
 
 QtObject {
+    signal logicActionWanted(string action)
+    signal deleteAsked(int uses)
+
     property var logic: null
     property bool trying: false
     property bool preview: false
@@ -14,6 +17,18 @@ QtObject {
     property int contentRevision: 0
     property int selectionRevision: 0
     property int suggestionRevision: 0
+    property bool portrait: false
+    property bool gamepadPassthrough: false
+    property bool canUndo: false
+    property bool canRedo: false
+    property int conflictCount: 0
+
+    function setPortrait(on) {
+        if (portrait === on)
+            return false
+        portrait = on
+        return true
+    }
 
     function markers(width, height) {
         return []

@@ -45,6 +45,13 @@
         </translation>
     </message>
     <message numerus="yes">
+        <source>Deleted %n conversation(s)</source>
+        <translation>
+            <numerusform>Deleted %n conversation</numerusform>
+            <numerusform>Deleted %n conversations</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>Every conversation is kept on this computer. The newest %n are listed here; Show all opens the rest in a separate window. Pick one up again or delete them.</source>
         <translation>
             <numerusform>Every conversation is kept on this computer. The newest %n is listed here; Show all opens the rest in a separate window. Pick one up again or delete them.</numerusform>
@@ -132,6 +139,13 @@
         <translation>
             <numerusform>%n saved</numerusform>
             <numerusform>%n saved</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Deleted %n conversation(s)</source>
+        <translation>
+            <numerusform>Deleted %n conversation</numerusform>
+            <numerusform>Deleted %n conversations</numerusform>
         </translation>
     </message>
 </context>
@@ -906,6 +920,23 @@
     </message>
 </context>
 <context>
+    <name>RecordingPicker</name>
+    <message numerus="yes">
+        <source>%n recording(s)</source>
+        <translation>
+            <numerusform>%n recording</numerusform>
+            <numerusform>%n recordings</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n operation(s)</source>
+        <translation>
+            <numerusform>%n operation</numerusform>
+            <numerusform>%n operations</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>Recordings</name>
     <message numerus="yes">
         <source>The capture and the encoder together dropped %n frame(s) from the recording</source>
@@ -971,6 +1002,23 @@
     </message>
 </context>
 <context>
+    <name>ScriptWorkbenchSidebar</name>
+    <message numerus="yes">
+        <source>Changed · %n more block(s) than the default</source>
+        <translation>
+            <numerusform>Changed · %n more block than the default</numerusform>
+            <numerusform>Changed · %n more blocks than the default</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Changed · %n fewer block(s) than the default</source>
+        <translation>
+            <numerusform>Changed · %n fewer block than the default</numerusform>
+            <numerusform>Changed · %n fewer blocks than the default</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>SettingRow</name>
     <message numerus="yes">
         <source>%n phones set their own</source>
@@ -994,6 +1042,16 @@
         <translation>
             <numerusform>“%1” · %n result</numerusform>
             <numerusform>“%1” · %n results</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>TaskExampleDialog</name>
+    <message numerus="yes">
+        <source>Example · %n step(s)</source>
+        <translation>
+            <numerusform>Example · %n step</numerusform>
+            <numerusform>Example · %n steps</numerusform>
         </translation>
     </message>
 </context>

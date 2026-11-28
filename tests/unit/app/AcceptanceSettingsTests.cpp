@@ -160,7 +160,7 @@ TEST_CASE("INP-006: key hints can be turned off and their resting opacity set fr
     {
         AppSettings settings(directory.path());
         CHECK(settings.effective({}).keymap.hints);
-        CHECK(settings.effective({}).keymap.hintOpacity == 60);
+        CHECK(settings.effective({}).keymap.hintOpacity == 70);
         CHECK(settings.setValue(QStringLiteral("keymap.hintOpacity"), 35));
         CHECK_FALSE(settings.setValue(QStringLiteral("keymap.hintOpacity"), 5));
         CHECK_FALSE(settings.setValue(QStringLiteral("keymap.hintOpacity"), 101));

@@ -7,30 +7,22 @@ import GameScrcpy.App
 SettingRow {
     id: row
 
-    property int android: 0
+    property var places: []
     property string phoneName
     readonly property string bothPath: "audio.phoneSound"
     readonly property bool bothOwn: deviceValues !== undefined && deviceValues[bothPath] !== undefined
     readonly property bool bothGlobal: AppSettings.values[bothPath] === true
     readonly property bool both: bothOwn ? deviceValues[bothPath] === true : bothGlobal
-    readonly property var places: ["computer", "both", "phone"]
+    readonly property var order: ["computer", "both", "phone"]
     readonly property var placeNames: ({ computer: qsTr("Computer"), both: qsTr("Computer and phone"), phone: qsTr("Phone") })
-    readonly property var needs: ({ computer: 11, both: 13, phone: 0 })
     readonly property string place: placeOf(value === true, both)
 
     function placeOf(sound: bool, alsoPhone: bool): string {
         return !sound ? "phone" : alsoPhone ? "both" : "computer"
     }
 
-    function possible(option: string): bool {
-        return android === 0 || android >= needs[option]
-    }
-
-    function reasonOf(option: string): string {
-        if (possible(option))
-            return ""
-        return phoneName !== "" ? qsTr("%1: needs Android %2 or later").arg(phoneName).arg(needs[option])
-                                : qsTr("Needs Android %1 or later").arg(needs[option])
+    function stateOf(option: string): var {
+        return places.find(each => each.id === option) ?? { id: option, enabled: true, reason: "" }
     }
 
     function write(values: var): bool {
@@ -38,7 +30,7 @@ SettingRow {
     }
 
     function choose(option: string) {
-        if (option === place || !possible(option))
+        if (option === place || !stateOf(option).enabled)
             return
         write({ [path]: option !== "phone", [bothPath]: option === "both" })
     }
@@ -60,11 +52,13 @@ SettingRow {
     SegmentedControl {
         objectName: "soundPlaceSegments"
         small: true
-        model: row.places.map(option => ({ text: row.placeNames[option], enabled: row.possible(option),
-                                          reason: row.reasonOf(option) }))
-        currentIndex: row.places.indexOf(row.place)
+        model: row.order.map(option => {
+            const state = row.stateOf(option)
+            return { text: row.placeNames[option], enabled: state.enabled !== false, reason: state.reason ?? "" }
+        })
+        currentIndex: row.order.indexOf(row.place)
         Accessible.name: row.placeNames[row.place]
         Accessible.description: row.title
-        onActivated: index => row.choose(row.places[index])
+        onActivated: index => row.choose(row.order[index])
     }
 }

@@ -40,8 +40,7 @@ Column {
                     textFormat: Text.PlainText
                     text: table.columns[header.index] ?? ""
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.cap.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.capStrong.font
                     elide: Text.ElideRight
                     Accessible.role: Accessible.ColumnHeader
                     Accessible.name: text
@@ -85,7 +84,7 @@ Column {
                         textFormat: Text.PlainText
                         text: line.cells[cell.index] ?? ""
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.label.size
+                        font: Theme.type.text13.font
                         elide: Text.ElideRight
                         Accessible.role: Accessible.Cell
                         Accessible.name: text

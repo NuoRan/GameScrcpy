@@ -191,6 +191,13 @@ Card {
         clipboard.deselect()
     }
 
+    function showUnavailable(): bool {
+        if (card.unavailableFeatures.length === 0)
+            return false
+        summaryLine.showUnavailable()
+        return true
+    }
+
     property var fpsTrend: []
     property var delayTrend: []
     property var bitrateTrend: []
@@ -240,6 +247,7 @@ Card {
 
         Stat {
             Layout.fillWidth: true
+            Layout.fillHeight: true
             Layout.preferredWidth: 0
             value: card.delayValue
             unit: qsTr("ms")
@@ -249,6 +257,7 @@ Card {
         }
         Stat {
             Layout.fillWidth: true
+            Layout.fillHeight: true
             Layout.preferredWidth: 0
             value: Math.round(card.stats.fps ?? 0).toString()
             unit: qsTr("fps")
@@ -258,6 +267,7 @@ Card {
         }
         Stat {
             Layout.fillWidth: true
+            Layout.fillHeight: true
             Layout.preferredWidth: 0
             value: (card.stats.megabits ?? 0).toFixed(1)
             unit: qsTr("Mb/s")
@@ -386,6 +396,8 @@ Card {
         lineHeightMode: Text.FixedHeight
         lineHeight: nameText.look.lineHeight
         elide: Text.ElideRight
+        Accessible.role: Accessible.Heading
+        Accessible.name: card.name
 
         HoverHandler {
             id: nameHover
@@ -401,6 +413,11 @@ Card {
         id: line
 
         property bool tertiary: false
+
+        function showUnavailable() {
+            if (!info.shown)
+                info.toggle()
+        }
 
         objectName: "deviceSummary"
         spacing: Theme.space.xs
@@ -673,6 +690,7 @@ Card {
             objectName: "deviceMore"
             iconName: "dots"
             toolTip: qsTr("More")
+            Accessible.name: qsTr("More for %1").arg(card.name)
             onClicked: more.popup(moreButton, moreButton.width - more.width, moreButton.height + Theme.space.xs)
         }
     }
@@ -703,7 +721,7 @@ Card {
                 Layout.rightMargin: Theme.space.lg
                 Layout.topMargin: Theme.space.md + Theme.space.xxs
                 Layout.bottomMargin: Theme.space.md + Theme.space.xxs
-                spacing: Theme.space.md
+                spacing: 0
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -733,10 +751,12 @@ Card {
 
                 StatsRow {
                     Layout.fillWidth: true
+                    Layout.topMargin: Theme.space.md
                     visible: card.hasStats
                 }
 
                 RowLayout {
+                    Layout.topMargin: Theme.space.md
                     visible: !card.hasStats && card.isPhone && transportCommand.enabled
                     spacing: Theme.space.md - Theme.space.xxs
 
@@ -756,6 +776,7 @@ Card {
 
                 Actions {
                     Layout.fillWidth: true
+                    Layout.topMargin: Theme.space.md
                     labels: true
                 }
             }
@@ -782,7 +803,7 @@ Card {
                 Layout.rightMargin: Theme.space.xl
                 Layout.topMargin: Theme.space.lg + Theme.space.xxs
                 Layout.bottomMargin: Theme.space.lg + Theme.space.xxs
-                spacing: Theme.space.md + Theme.space.xxs
+                spacing: 0
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -813,10 +834,12 @@ Card {
 
                 StatsRow {
                     Layout.fillWidth: true
+                    Layout.topMargin: Theme.space.md + Theme.space.xxs
                     visible: card.hasStats
                 }
 
                 RowLayout {
+                    Layout.topMargin: Theme.space.md + Theme.space.xxs
                     spacing: Theme.space.md - Theme.space.xxs
 
                     Text {
@@ -847,6 +870,7 @@ Card {
 
                 Actions {
                     Layout.fillWidth: true
+                    Layout.topMargin: Theme.space.md + Theme.space.xxs
                     labels: true
                 }
             }
@@ -857,7 +881,7 @@ Card {
 
             visible: !card.featured && !card.wide && !card.row
             anchors.fill: parent
-            spacing: Theme.space.md - Theme.space.xxs
+            spacing: 0
 
             RowLayout {
                 Layout.fillWidth: true
@@ -908,15 +932,20 @@ Card {
             }
 
             SummaryLine {
+                id: summaryLine
+
                 Layout.fillWidth: true
+                Layout.topMargin: Theme.space.md - Theme.space.xxs
             }
 
             TransportChoice {
+                Layout.topMargin: Theme.space.md - Theme.space.xxs
                 visible: transportCommand.enabled && card.isPhone && !card.staging
             }
 
             ConnectionStepper {
                 objectName: "deviceStages"
+                Layout.topMargin: Theme.space.md - Theme.space.xxs
                 visible: card.staging
                 current: card.stageStep >= 0 ? card.stageStep : card.stage
                 failed: card.stageStep >= 0 ? card.connectionStage.failed === true : card.failed
@@ -933,6 +962,7 @@ Card {
 
             Actions {
                 Layout.fillWidth: true
+                Layout.topMargin: Theme.space.md - Theme.space.xxs
             }
         }
 

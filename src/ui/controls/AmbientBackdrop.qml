@@ -13,6 +13,7 @@ Item {
     property bool solid: Theme.reducedTransparency
     property string style: Theme.style
     property bool dark: Theme.dark
+    property bool frostSource: false
 
     readonly property bool still: Theme.reducedMotion || BackdropClock.fixed || pinnedTime >= 0
     readonly property real stillTime: pinnedTime >= 0 ? pinnedTime : BackdropClock.fixed ? BackdropClock.fixedTime : 0
@@ -50,6 +51,10 @@ Item {
     }
 
     clip: true
+
+    FrostSource {
+        item: backdrop.frostSource ? backdrop : null
+    }
 
     Rectangle {
         objectName: "solidBackdrop"

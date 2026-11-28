@@ -283,7 +283,7 @@ QtObject {
     function controlGraph(): var {
         const nodes = [
             block("cfDown", "event", "event", "keyboard", "按下时", 40, 60, [], [exec("exec", "")], { badge: "按下" }),
-            block("cfDefault", "action", "action", "pointer", "默认动作", 250, 60, [exec("exec", "")], [exec("exec", "")],
+            block("cfDefault", "action", "action", "pointer", "照常动作", 250, 60, [exec("exec", "")], [exec("exec", "")],
                   { fixed: true }),
             block("cfPress", "action", "action", "pointer", "开火 · 按下", 470, 60, [exec("exec", "")], [exec("exec", "")]),
             block("cfUp", "event", "event", "keyboard", "松开时", 40, 200, [], [exec("exec", "")], { badge: "松开" })

@@ -9,6 +9,10 @@ import GameScrcpy.Controls
 T.Popup {
     id: picker
 
+    readonly property PopupFollower follower: PopupFollower {
+        target: picker
+    }
+
     property var catalog: null
     property string fromNode: ""
     property string fromPin: ""

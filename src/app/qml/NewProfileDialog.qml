@@ -56,9 +56,9 @@ Dialog {
     readonly property real tileWidth: (dialog.middleWidth - 2 * Theme.space.sm) / 3
     readonly property string runningOn: mirrors.filter(mirror => game !== "" && mirror.app === game)
                                                .map(mirror => mirror.name).join(qsTr(", ", "list separator"))
-    readonly property string problem: dialog.failure !== "" ? dialog.failure
-                                      : dialog.source === "ai" && AiProfileDraft.state === "failed"
-                                        ? AiProfileDraft.problem : ""
+    readonly property bool draftFailed: dialog.source === "ai" && AiProfileDraft.state === "failed"
+    readonly property bool setupShown: (!AiProfileDraft.ready || dialog.draftFailed) && !dialog.drafted
+    readonly property string problem: dialog.failure
 
     signal created(string id, bool editing)
     signal usedOn(string id, string serial, string name, string previous)
@@ -148,8 +148,8 @@ Dialog {
 
     function draft() {
         dialog.failure = ""
-        if (!AiProfileDraft.ready && !AiProfileDraft.configure(dialog.chosenService, addressField.text, keyField.text,
-                                                               modelField.text)) {
+        if (dialog.setupShown && !AiProfileDraft.configure(dialog.chosenService, addressField.text, keyField.text,
+                                                           modelField.text)) {
             dialog.failure = qsTr("Fill in the service, the API key and the model.")
             return
         }
@@ -541,17 +541,27 @@ Dialog {
                 InlineAlert {
                     objectName: "aiDraftSetupNote"
                     width: parent.width
-                    visible: !AiProfileDraft.ready && !dialog.drafted
+                    visible: !AiProfileDraft.ready && !dialog.drafted && !dialog.draftFailed
                     tone: "info"
                     compact: true
                     iconName: "sparkles"
                     title: qsTr("Set up an AI model")
                 }
 
+                InlineAlert {
+                    objectName: "aiDraftFailure"
+                    width: parent.width
+                    visible: dialog.draftFailed
+                    tone: "bad"
+                    compact: true
+                    title: qsTr("The draft could not be made")
+                    detail: AiProfileDraft.problem
+                }
+
                 Card {
                     objectName: "aiDraftSetup"
                     width: parent.width
-                    visible: !AiProfileDraft.ready && !dialog.drafted
+                    visible: dialog.setupShown
                     padding: Theme.space.md + Theme.space.xxs
 
                     Grid {

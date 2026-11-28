@@ -181,6 +181,10 @@ FocusScope {
     T.Popup {
         id: choices
 
+        readonly property PopupFollower follower: PopupFollower {
+            target: choices
+        }
+
         y: control.height + Theme.space.xs
         width: control.width
         implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding

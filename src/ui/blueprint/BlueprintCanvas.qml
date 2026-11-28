@@ -93,6 +93,10 @@ FocusScope {
     signal bookmarkSetRequested(int number)
     signal bookmarkJumpRequested(int number)
 
+    function showPicker(fractionX: real, fractionY: real) {
+        internal.openPicker(Qt.point(viewport.width * fractionX, viewport.height * fractionY), "", "", "")
+    }
+
     function pulse(node: string, wire: string) {
         const item = internal.itemOf(node)
         if (item)
@@ -2418,7 +2422,7 @@ FocusScope {
     TextMetrics {
         id: choiceMeasure
 
-        font.pixelSize: Theme.type.label.size
+        font: Theme.type.text13.font
     }
 
     T.Popup {
@@ -2428,6 +2432,9 @@ FocusScope {
         property string pin: ""
         property var raw: null
         property var choices: []
+        readonly property PopupFollower follower: PopupFollower {
+            target: choiceMenu
+        }
 
         objectName: "bpChoices"
         width: Theme.size.menuWidth
@@ -2474,7 +2481,7 @@ FocusScope {
                             text: option.modelData.text ?? ""
                             elide: Text.ElideRight
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
+                            font: Theme.type.text13.font
                         }
 
                         Icon {

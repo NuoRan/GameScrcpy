@@ -145,8 +145,7 @@ Item {
                 textFormat: Text.PlainText
                 text: qsTr("Mirroring")
                 color: Theme.colors.textOnAccent
-                font.pixelSize: Theme.type.cap.size
-                font.weight: Font.DemiBold
+                font: Theme.type.capStrong.font
             }
         }
 
@@ -193,8 +192,7 @@ Item {
                         textFormat: Text.PlainText
                         text: keycap.modelData
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.cap.size
-                        font.weight: Font.DemiBold
+                        font: Theme.type.capStrong.font
                     }
                 }
             }
@@ -248,8 +246,7 @@ Item {
                     textFormat: Text.PlainText
                     text: qsTr("Press F")
                     color: Theme.colors.bpEventInk
-                    font.pixelSize: Theme.type.micro.size
-                    font.weight: Theme.type.micro.weight
+                    font: Theme.type.micro.font
                 }
             }
 
@@ -267,8 +264,7 @@ Item {
                     textFormat: Text.PlainText
                     text: qsTr("Find a picture")
                     color: Theme.colors.bpVisionInk
-                    font.pixelSize: Theme.type.micro.size
-                    font.weight: Theme.type.micro.weight
+                    font: Theme.type.micro.font
                 }
             }
         }
@@ -359,7 +355,7 @@ Item {
                             textFormat: Text.PlainText
                             text: stepRow.modelData
                             color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.cap.size
+                            font: Theme.type.cap.font
                             elide: Text.ElideRight
                         }
                     }

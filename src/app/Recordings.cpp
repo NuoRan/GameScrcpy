@@ -493,6 +493,7 @@ QVariantMap describeFolder(const QFileInfo& info, const QJsonObject& recorded, c
     QVariantMap entry;
     entry.insert(QStringLiteral("serial"), serial);
     entry.insert(QStringLiteral("folder"), QDir::toNativeSeparators(folder));
+    entry.insert(QStringLiteral("url"), QUrl::fromLocalFile(folder));
     entry.insert(QStringLiteral("name"), info.completeBaseName());
     entry.insert(QStringLiteral("phone"), recorded.contains(QStringLiteral("phone"))
                                               ? recorded.value(QStringLiteral("phone")).toString()

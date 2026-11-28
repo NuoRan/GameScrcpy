@@ -3,6 +3,8 @@ pragma Singleton
 import QtQuick
 
 QtObject {
+    signal toggleRequested()
+
     property var recent: []
     property var calls: []
     property string current: ""
@@ -45,6 +47,17 @@ QtObject {
     function clearAll() {
         calls = calls.concat([{ call: "clearAll" }])
         return clearProblem
+    }
+
+    function clearAllWithUndo() {
+        calls = calls.concat([{ call: "clearAllWithUndo" }])
+        problem = clearProblem
+        return clearProblem === "" ? ({ undo: "chats-1", count: recent.length, ids: [] }) : ({})
+    }
+
+    function undoClearAll(undoId) {
+        calls = calls.concat([{ call: "undoClearAll", undo: undoId }])
+        return ""
     }
 
     function send(text, context) {

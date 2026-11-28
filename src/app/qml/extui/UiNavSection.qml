@@ -37,8 +37,7 @@ Column {
         textFormat: Text.PlainText
         text: qsTr("Extensions")
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.micro.size
-        font.weight: Theme.type.micro.weight
+        font: Theme.type.micro.font
         elide: Text.ElideRight
     }
 

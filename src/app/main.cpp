@@ -304,6 +304,18 @@ private:
     static inline std::vector<Problem> s_problems;
 };
 
+struct SmokeGate {
+    bool hubShown = false;
+    bool logicChecked = false;
+
+    void settle() const
+    {
+        if (hubShown && logicChecked) {
+            QCoreApplication::exit(SmokeWatch::problems() == 0 ? EXIT_SUCCESS : EXIT_FAILURE);
+        }
+    }
+};
+
 void applyDefaultFont()
 {
     QFont font = QGuiApplication::font();
@@ -492,6 +504,11 @@ int main(int argc, char* argv[])
                                            u"Open the component gallery on the given mockup screen, such as SY2.1."_s,
                                            u"screen"_s);
     parser.addOption(galleryScreen);
+    const QCommandLineOption mockupScreen(u"screen"_s,
+                                          u"Open the main window on the given mockup screen, such as P1.1, for "
+                                          u"comparing with the mockups."_s,
+                                          u"screen"_s);
+    parser.addOption(mockupScreen);
     const QCommandLineOption dumpItems(u"dump-items"_s,
                                        u"Write the item tree of a window to a JSON file in the given folder when "
                                        u"Ctrl+Shift+F12 is pressed in it."_s,
@@ -576,6 +593,7 @@ int main(int argc, char* argv[])
         }
     });
     std::optional<SmokeWatch> smokeWatch;
+    const auto smokeGate = std::make_shared<SmokeGate>();
     if (parser.isSet(smokeTest)) {
         smokeWatch.emplace();
     }
@@ -1068,6 +1086,8 @@ int main(int argc, char* argv[])
     }
     if (parser.isSet(gallery)) {
         engine.setInitialProperties({{u"screenId"_s, parser.value(galleryScreen)}});
+    } else if (parser.isSet(mockupScreen)) {
+        engine.setInitialProperties({{u"screenId"_s, parser.value(mockupScreen)}});
     }
     if (parser.isSet(dumpItems)) {
         app.installEventFilter(new gs::app::ItemDump(parser.value(dumpItems), &app));
@@ -1084,9 +1104,10 @@ int main(int argc, char* argv[])
                      "shows the window before it reads DeviceManager.startsInTray");
         }
         if (parser.isSet(smokeTest)) {
-            QObject::connect(hub, &QQuickWindow::frameSwapped, &app,
-                             [] { QCoreApplication::exit(SmokeWatch::problems() == 0 ? EXIT_SUCCESS : EXIT_FAILURE); },
-                             Qt::QueuedConnection);
+            QObject::connect(hub, &QQuickWindow::frameSwapped, &app, [smokeGate] {
+                smokeGate->hubShown = true;
+                smokeGate->settle();
+            }, Qt::QueuedConnection);
         }
         auto first = std::make_shared<QMetaObject::Connection>();
         *first = QObject::connect(hub, &QQuickWindow::frameSwapped, &app, [first, &help] {
@@ -1133,17 +1154,35 @@ int main(int argc, char* argv[])
     if (parser.isSet(smokeTest)) {
         if (const QString problem = devices.openLogic(u"smoke-logic"_s); !problem.isEmpty()) {
             qWarning("the logic window is not created: %s", qUtf8Printable(problem));
+            smokeGate->logicChecked = true;
         } else {
-            const auto benchShown = [] {
-                for (QWindow* top : QGuiApplication::topLevelWindows()) {
-                    if (top->property("bench").value<QObject*>() != nullptr) {
-                        return true;
-                    }
+            QQuickWindow* logicWindow = nullptr;
+            for (QWindow* top : QGuiApplication::topLevelWindows()) {
+                if (top->property("bench").value<QObject*>() != nullptr) {
+                    logicWindow = qobject_cast<QQuickWindow*>(top);
+                    break;
                 }
-                return false;
-            };
-            if (!benchShown()) {
+            }
+            if (logicWindow == nullptr) {
                 qWarning("the logic window is not created: the workbench did not make a window");
+                smokeGate->logicChecked = true;
+            } else {
+                QObject::connect(logicWindow, &QQuickWindow::frameSwapped, &app, [logicWindow, smokeGate] {
+                    if (smokeGate->logicChecked) {
+                        return;
+                    }
+                    auto* logic = logicWindow->property("logic").value<QObject*>();
+                    auto* bench = logicWindow->property("bench").value<QObject*>();
+                    if (logic == nullptr || bench == nullptr || bench->property("count").toInt() == 0) {
+                        return;
+                    }
+                    smokeGate->logicChecked = true;
+                    if (!logic->property("blueprint").toBool()) {
+                        qWarning("the logic window shows %s as text instead of on the canvas",
+                                 qUtf8Printable(bench->property("currentPath").toString()));
+                    }
+                    smokeGate->settle();
+                }, Qt::QueuedConnection);
             }
         }
         for (const QString& name : {u"VisionWorkbenchWindow"_s, u"GridOverlay"_s}) {
@@ -1151,6 +1190,11 @@ int main(int argc, char* argv[])
             if (component.isError()) {
                 qWarning("%s not created: %s", qUtf8Printable(name), qUtf8Printable(component.errorString()));
             }
+        }
+        if (!engine.rootObjects().isEmpty() &&
+            !QMetaObject::invokeMethod(engine.rootObjects().constFirst(), "showHelp", Qt::QueuedConnection,
+                                       Q_ARG(QString, u"scripts"_s))) {
+            qWarning("the help page cannot be opened at a topic");
         }
         if (engine.rootObjects().isEmpty() || qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst()) == nullptr) {
             SmokeWatch::report();

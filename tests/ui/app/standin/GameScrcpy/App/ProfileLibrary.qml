@@ -7,6 +7,21 @@ QtObject {
     property var allTemplates: []
     property var calls: []
     property var usage: ({})
+    property var stats: ({})
+    property string renameProblem: ""
+
+    function lastWriteBusy() {
+        return false
+    }
+
+    function rename(id, name) {
+        calls = calls.concat([{ call: "rename", id: id, name: name }])
+        return renameProblem === ""
+    }
+
+    function lastRenameProblem() {
+        return renameProblem
+    }
 
     function templates() {
         return allTemplates
