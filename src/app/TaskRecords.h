@@ -225,7 +225,6 @@ public:
 
     [[nodiscard]] TaskRecordsClear keepRuns(const QString& task);
     [[nodiscard]] QString restoreRuns(const TaskRecordsClear& kept);
-    [[nodiscard]] quint64 holdClearedRuns(TaskRecordsClear kept);
     [[nodiscard]] QString restoreClearedRunsAt(quint64 serial);
 
     void migrateLegacy(const QVariantList& history);
@@ -248,6 +247,7 @@ private:
     void reload();
     void publish();
     void setProblem(QString text);
+    [[nodiscard]] quint64 holdClearedRuns(TaskRecordsClear kept);
     [[nodiscard]] Summary* find(const QString& runId);
     [[nodiscard]] const Summary* find(const QString& runId) const;
 
