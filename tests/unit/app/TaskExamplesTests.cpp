@@ -271,11 +271,9 @@ TEST_CASE("ADR-0105: the examples shelf lists the four example tasks with their 
     CHECK(find->params[1].value.toDouble() == 5000.0);
     REQUIRE(find->params[1].min.has_value());
     CHECK(*find->params[1].min == 100.0);
-    CHECK(find->steps.size() == 3);
-    CHECK_FALSE(find->materials.isEmpty());
-    REQUIRE(find->paramHints.size() == 2);
-    CHECK(find->paramHints.front().name == QStringLiteral("picture"));
-    CHECK_FALSE(find->paramHints.front().hint.isEmpty());
+    CHECK(find->steps.size() == 4);
+    CHECK(find->materials.size() == 1);
+    CHECK(find->paramHints.isEmpty());
 
     const TaskExample* wait = library.findExample(QStringLiteral("examples/wait-then-tap"));
     REQUIRE(wait != nullptr);
