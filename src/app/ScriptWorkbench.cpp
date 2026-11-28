@@ -889,11 +889,17 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
             m_checkLimit.stop();
             m_checkNotice = tr("Problems are not checked: gs.exe did not start");
             emit checkingChanged();
+            noteOpening();
         }
     });
     connect(&m_types, &QProcess::finished, this, [this] {
         scheduleCheck();
         noteOpening();
+    });
+    connect(&m_types, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            noteOpening();
+        }
     });
     connect(&m_replay, &QProcess::finished, this, &ScriptWorkbench::replayFinished);
     connect(&m_replay, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
@@ -993,15 +999,8 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
 
 void ScriptWorkbench::prepare()
 {
-    m_opening.insert(QStringLiteral("step"), m_hasLogic ? QStringLiteral("reading") : QString());
-    m_opening.insert(QStringLiteral("index"), m_hasLogic ? 1 : 3);
-    m_opening.insert(QStringLiteral("count"), 3);
-    m_opening.insert(QStringLiteral("done"), !m_hasLogic);
-    m_opening.insert(QStringLiteral("noPhone"), false);
-    m_opening.insert(QStringLiteral("phone"), QString());
-    m_opening.insert(QStringLiteral("name"), m_name);
-    m_openingComplete = !m_hasLogic;
-    emit openingChanged();
+    m_openingPrepared = true;
+    noteOpening();
     QMetaObject::invokeMethod(this, &ScriptWorkbench::readLogic, Qt::QueuedConnection);
 }
 
@@ -1018,50 +1017,22 @@ void ScriptWorkbench::readLogic()
 void ScriptWorkbench::noteOpening()
 {
     if (m_openingComplete) {
+        refreshDebugReady();
         return;
     }
     const bool compiling = checking() || m_types.state() != QProcess::NotRunning;
-    std::vector<OpeningPhone> phones;
-    phones.reserve(m_phoneStates.size());
-    for (const LogicPhone& phone : m_phoneStates) {
-        phones.push_back({.name = phone.name,
-                          .folder = phone.folder,
-                          .started = phone.started,
-                          .running = phone.running,
-                          .halted = phone.halted,
-                          .error = !phone.error.isEmpty()});
+    const OpeningState state = openingStateOf(m_hasLogic, m_readDone, compiling);
+    QVariantMap progress = openingProgressOf(state, m_name);
+    if (progress != m_opening) {
+        m_opening = std::move(progress);
+        emit openingChanged();
     }
-    const bool expectsPhone = openingExpectsPhone(!m_task.isEmpty(), !m_component.isEmpty());
-    const QString linkedPhone = openingLinkedPhone(phones, m_folder, expectsPhone);
-    const bool linked = !linkedPhone.isEmpty();
-    const bool waitForPhone = expectsPhone && openingWaitsForPhone(phones, m_folder);
-    const OpeningState state = openingStateOf(m_hasLogic, m_readDone, compiling, linked, linkedPhone, expectsPhone,
-                                              waitForPhone);
-    const QString step = openingStepName(state.step);
-    const QString phone = state.phone;
-    const bool done = state.done;
-    const int index = state.done ? 3 : static_cast<int>(state.step);
-    const bool noPhone = state.noPhone;
-    if (m_opening.value(QStringLiteral("step")).toString() == step &&
-        m_opening.value(QStringLiteral("done")).toBool() == done &&
-        m_opening.value(QStringLiteral("noPhone")).toBool() == noPhone &&
-        m_opening.value(QStringLiteral("phone")).toString() == phone &&
-        m_opening.value(QStringLiteral("name")).toString() == m_name) {
-        return;
-    }
-    m_opening.insert(QStringLiteral("step"), step);
-    m_opening.insert(QStringLiteral("index"), index);
-    m_opening.insert(QStringLiteral("count"), 3);
-    m_opening.insert(QStringLiteral("done"), done);
-    m_opening.insert(QStringLiteral("noPhone"), noPhone);
-    m_opening.insert(QStringLiteral("phone"), phone);
-    m_opening.insert(QStringLiteral("name"), m_name);
-    emit openingChanged();
-    if (done) {
+    if (state.done) {
         m_openingComplete = true;
         qInfo("logic window for %s: open after %lld ms", qUtf8Printable(m_folder),
               static_cast<long long>(m_openClock.isValid() ? m_openClock.elapsed() : -1));
     }
+    refreshDebugReady();
 }
 
 ScriptWorkbench::~ScriptWorkbench()
@@ -1756,6 +1727,10 @@ int ScriptWorkbench::adopt(ScriptDocument* document, const QString& clean)
     connect(document, &ScriptDocument::dirtyChanged, this, &ScriptWorkbench::dirtyChanged);
     m_documents.append(document);
     emit documentsChanged();
+    m_readDone = true;
+    if (!m_openingPrepared) {
+        noteOpening();
+    }
     watch();
     setCurrent(m_documents.size() - 1);
     return m_current;
@@ -2150,9 +2125,11 @@ void ScriptWorkbench::debug(bool on)
     if (on == m_debugging) {
         return;
     }
-    if (on && (!m_canRun || !m_task.isEmpty())) {
-        emit notify(m_task.isEmpty() ? m_runNote : tr("Tasks are debugged from their logic once they are running"),
-                    QStringLiteral("warn"));
+    if (on && !debugReadyOf(m_openingComplete, m_canRun, !m_task.isEmpty(), m_debugging)) {
+        if (m_openingComplete) {
+            emit notify(m_task.isEmpty() ? m_runNote : tr("Tasks are debugged from their logic once they are running"),
+                        QStringLiteral("warn"));
+        }
         return;
     }
     if (on) {
@@ -2178,6 +2155,7 @@ void ScriptWorkbench::debug(bool on)
         stopDebugRecord();
     }
     emit debugChanged();
+    refreshDebugReady();
 }
 
 void ScriptWorkbench::stopDebugRecord()
@@ -2850,6 +2828,7 @@ void ScriptWorkbench::startCheck()
     if (!QFileInfo::exists(program)) {
         m_checkNotice = tr("Problems are not checked: gs.exe is missing next to GameScrcpy");
         emit checkingChanged();
+        noteOpening();
         return;
     }
     m_checkAgain = false;
@@ -3056,7 +3035,11 @@ void ScriptWorkbench::showReferences(const QString& name)
 void ScriptWorkbench::startTypes()
 {
     const QString program = tool();
-    if (m_types.state() != QProcess::NotRunning || !QFileInfo::exists(program)) {
+    if (m_types.state() != QProcess::NotRunning) {
+        return;
+    }
+    if (!QFileInfo::exists(program)) {
+        noteOpening();
         return;
     }
     m_types.setWorkingDirectory(m_folder);
@@ -3129,6 +3112,17 @@ void ScriptWorkbench::refreshRun()
     m_logicState = state;
     m_lastError = error;
     emit runChanged();
+    refreshDebugReady();
+}
+
+void ScriptWorkbench::refreshDebugReady()
+{
+    const bool ready = debugReadyOf(m_openingComplete, m_canRun, !m_task.isEmpty(), m_debugging);
+    if (ready == m_debugReady) {
+        return;
+    }
+    m_debugReady = ready;
+    emit debugChanged();
 }
 
 void ScriptWorkbench::refreshThumbnail()
@@ -3252,13 +3246,8 @@ void ScriptWorkbench::refreshLive()
 
 void ScriptWorkbench::setComponent(const QString& ref, bool locked)
 {
-    const bool changed = ref != m_component;
     m_component = ref;
     m_locked = locked;
-    if (changed) {
-        m_openingComplete = false;
-        noteOpening();
-    }
     emit componentChanged();
 }
 
@@ -3284,9 +3273,7 @@ void ScriptWorkbench::setTask(const QString& id)
         return;
     }
     m_task = id;
-    m_openingComplete = false;
     refreshRun();
-    noteOpening();
     emit runChanged();
 }
 

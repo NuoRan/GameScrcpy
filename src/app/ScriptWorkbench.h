@@ -266,6 +266,7 @@ class ScriptWorkbench final : public QObject
     Q_PROPERTY(QUrl recordingStill READ recordingStill NOTIFY recordingStillChanged FINAL)
     Q_PROPERTY(gs::app::RecordingListModel* recordings READ recordings NOTIFY recordListChanged FINAL)
     Q_PROPERTY(bool debugging READ debugging NOTIFY debugChanged FINAL)
+    Q_PROPERTY(bool debugReady READ debugReady NOTIFY debugChanged FINAL)
     Q_PROPERTY(QString debugProblem READ debugProblem NOTIFY debugChanged FINAL)
     Q_PROPERTY(gs::app::DebugRecord* debugRecord READ debugRecord CONSTANT FINAL)
     Q_PROPERTY(QUrl debugRecordsFolder READ debugRecordsFolder CONSTANT FINAL)
@@ -395,6 +396,7 @@ public:
     [[nodiscard]] DebugRecord* debugRecord() noexcept { return &m_record; }
     [[nodiscard]] QUrl debugRecordsFolder() const;
     [[nodiscard]] bool debugging() const noexcept { return m_debugging; }
+    [[nodiscard]] bool debugReady() const noexcept { return m_debugReady; }
     [[nodiscard]] QString debugProblem() const { return m_debugProblem; }
     Q_INVOKABLE void runOnRecording(const QUrl& recording);
     Q_INVOKABLE QUrl recordingsFolder() const;
@@ -474,6 +476,7 @@ private:
     void refreshPhones();
     void readLogic();
     void noteOpening();
+    void refreshDebugReady();
     void refreshRun();
     void refreshThumbnail();
     void followRecording();
@@ -540,6 +543,7 @@ private:
     QVariantList m_phoneList;
     QString m_phone;
     bool m_debugging = false;
+    bool m_debugReady = false;
     QString m_debugProblem;
     bool m_frameBusy = false;
     std::uint64_t m_lastFrame = 0;
@@ -566,6 +570,7 @@ private:
     QVariantMap m_opening;
     QVariantMap m_progress;
     bool m_readDone = false;
+    bool m_openingPrepared = false;
     bool m_openingComplete = false;
     std::array<QColor, kScriptTokenKinds> m_colors;
 };
