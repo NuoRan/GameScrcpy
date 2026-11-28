@@ -17,8 +17,8 @@ Window {
     readonly property bool componentMode: root.bench.component !== ""
     readonly property bool taskMode: root.bench.task !== ""
     readonly property var progress: root.bench.opening ?? ({})
-    readonly property bool opening: logicLoader.status !== Loader.Ready
-                                    || ((root.progress.step ?? "") !== "" && root.progress.done !== true)
+    readonly property bool reading: logicLoader.status !== Loader.Ready
+                                    || ((root.progress.step ?? "") === "reading" && root.progress.done !== true)
 
     objectName: "logicWindow"
     width: Theme.size.editWindowWidth
@@ -137,7 +137,7 @@ Window {
                     objectName: "saveState"
                     anchors.verticalCenter: parent.verticalCenter
                     textFormat: Text.PlainText
-                    text: root.opening ? qsTr("Reading…")
+                    text: root.reading ? qsTr("Reading…")
                           : root.bench.locked ? qsTr("Read only")
                           : root.bench.dirtyCount > 0 ? qsTr("Not saved") : qsTr("Saved")
                     color: Theme.colors.textTertiary
@@ -388,7 +388,7 @@ Window {
         anchors.centerIn: logicLoader
         width: Theme.size.openingCard + 2 * Theme.space.lg
         height: openingColumn.implicitHeight + 2 * Theme.space.lg
-        visible: root.opening
+        visible: root.reading
         Accessible.role: Accessible.ProgressBar
         Accessible.name: openingTitle.text
 

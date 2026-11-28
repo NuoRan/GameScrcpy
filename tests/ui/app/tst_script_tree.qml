@@ -94,6 +94,22 @@ Item {
             compare(findChild(root.tree, "fileMenu").visible, false)
         }
 
+        function test_R12_aRightClickInTheBlankBelowTheFilesOpensTheNewFileMenu() {
+            const list = findChild(root.tree, "fileTree")
+            const last = list.itemAtIndex(1)
+            verify(last !== null)
+            const belowY = last.y + last.height + 8 - list.contentY
+            verify(belowY < list.height)
+            mouseClick(list, list.width / 2, belowY, Qt.RightButton)
+            tryCompare(findChild(root.tree, "newFileMenu"), "visible", true)
+            compare(findChild(root.tree, "fileMenu").visible, false)
+            findChild(root.tree, "newFileMenu").close()
+            tryCompare(findChild(root.tree, "newFileMenu"), "visible", false)
+            mouseClick(list, list.width / 2, list.height - 12, Qt.RightButton)
+            tryCompare(findChild(root.tree, "newFileMenu"), "visible", true)
+            compare(findChild(root.tree, "fileMenu").visible, false)
+        }
+
         function test_R10_F2RenamesTheCurrentFile() {
             const list = findChild(root.tree, "fileTree")
             const row = list.itemAtIndex(0)
