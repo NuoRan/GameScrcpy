@@ -1,6 +1,7 @@
 #pragma once
 
 #include "MirrorInputItem.h"
+#include "PopupWatch.h"
 #include "ProfileEditor.h"
 #include "Settings.h"
 #include "WindowFit.h"
@@ -60,6 +61,7 @@ public:
     void setFilters(std::vector<render::VideoFilter> filters);
     [[nodiscard]] const std::vector<render::FilterStatus>& filterStatus() const;
     void attachOverlay(QQmlEngine& engine);
+    void watchPopup(QObject& overlay);
     void setFullScreen(bool on);
     [[nodiscard]] bool fullScreen() const noexcept { return m_fullScreen; }
     [[nodiscard]] bool handleEscape();
@@ -72,6 +74,7 @@ public:
     [[nodiscard]] bool editing() const noexcept { return m_editor != nullptr; }
     [[nodiscard]] bool trying() const noexcept { return m_editor != nullptr && m_editor->trying(); }
     [[nodiscard]] bool playing() const noexcept { return m_playing; }
+    [[nodiscard]] bool popupOpen() const;
     void setPictureFrozen(bool frozen);
     void zoomPicture(qreal zoom, QPointF anchor);
     void scrollPicture(QPointF delta);
@@ -161,6 +164,7 @@ signals:
     void mouseButtonsChanged(int buttons);
     void textInputFinished();
     void playingChanged();
+    void popupOpenChanged();
     void phoneCursorChanged(const gs::protocol::CursorState& cursor);
     void phoneHintsChanged(const gs::protocol::KeyHintLayout& layout);
     void phoneHintStateChanged(const gs::protocol::KeyHintState& state);
@@ -221,6 +225,7 @@ private:
     DiagnosticsOverlay* m_diagnostics;
     MirrorInputItem* m_pointer;
     QPointer<QQuickItem> m_overlay;
+    PopupWatch m_popup;
     qreal m_aspect = 0;
     bool m_fullScreen = false;
     bool m_toolbarPinned = false;

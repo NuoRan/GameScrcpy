@@ -5,6 +5,7 @@
 #include "DiagnosticsOverlay.h"
 #include "KeyHintModel.h"
 #include "PictureZoom.h"
+#include "PopupWatch.h"
 #include "ProfileEditor.h"
 #include "ScriptWorkbench.h"
 #include "SettingsPerDevice.h"
@@ -368,6 +369,7 @@ void MirrorWindow::attachOverlay(QQmlEngine& engine)
     overlay->setProperty("cropEditing", m_cropEditing);
     overlay->setProperty("extensionNotice", m_extensionNotice);
     m_overlay = overlay;
+    watchPopup(*overlay);
     connect(overlay, SIGNAL(pinnedBarHeightChanged()), this, SLOT(followPinnedBar()));
     connect(overlay, SIGNAL(editingMetricsChanged()), this, SLOT(followEditingMetrics()));
     connect(overlay, SIGNAL(pictureFocusWanted()), this, SLOT(focusPicture()));
@@ -375,6 +377,16 @@ void MirrorWindow::attachOverlay(QQmlEngine& engine)
     followPinnedBar();
     setProfile(m_profile, m_lockKey, m_profileId, m_profileName);
     followPhoneHints();
+}
+
+bool MirrorWindow::popupOpen() const
+{
+    return m_popup.open();
+}
+
+void MirrorWindow::watchPopup(QObject& overlay)
+{
+    m_popup.watch(&overlay, this, [this] { emit popupOpenChanged(); });
 }
 
 void MirrorWindow::setTypingFollowsPhone(bool on)
