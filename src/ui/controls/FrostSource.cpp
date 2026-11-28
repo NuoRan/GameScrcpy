@@ -136,7 +136,7 @@ void FrostSources::rewatch()
 {
     dropLinks(m_links);
     if (m_item != nullptr) {
-        m_links << connect(m_item, &QQuickItem::windowChanged, this, &FrostSources::refresh);
+        m_links << connect(m_item, &QQuickItem::windowChanged, this, &FrostSources::follow);
         m_links << connect(m_item, &QObject::destroyed, this, [this] {
             emit itemChanged();
             rewatch();
@@ -149,12 +149,22 @@ void FrostSources::rewatch()
             }
         }
     }
+    m_window = m_item != nullptr ? m_item->window() : nullptr;
+    refresh();
+}
+
+void FrostSources::follow()
+{
+    m_window = m_item != nullptr ? m_item->window() : nullptr;
     refresh();
 }
 
 void FrostSources::refresh()
 {
-    QQuickWindow* const window = m_item != nullptr ? m_item->window() : nullptr;
+    if ((m_item != nullptr ? m_item->window() : nullptr) != m_window) {
+        return;
+    }
+    QQuickWindow* const window = m_window;
     std::vector<std::pair<PaintPath, QQuickItem*>> shown;
     if (window != nullptr) {
         const PaintPath reader = paintPathOf(m_item);

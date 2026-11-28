@@ -62,8 +62,10 @@ signals:
 
 private:
     void rewatch();
+    void follow();
 
     QPointer<QQuickItem> m_item;
+    QPointer<QQuickWindow> m_window;
     QList<QObject*> m_items;
     QList<QMetaObject::Connection> m_links;
 };
