@@ -232,7 +232,7 @@ Window {
                     text: qsTr("Debug")
                     selected: root.bench.debugging
                     enabled: root.bench.debugReady
-                    Accessible.description: root.bench.runNote
+                    note: root.bench.runNote
                     onClicked: root.bench.debug(!root.bench.debugging)
                 }
 
