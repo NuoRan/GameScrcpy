@@ -36,6 +36,9 @@ QtObject {
     final readonly property int recordingThumbWidth: 72
     final readonly property int recordingThumbHeight: 40
     final readonly property int cropHandle: 12
+    final readonly property int cropDialog: 800
+    final readonly property int cropPicture: 330
+    final readonly property int cropField: 120
     final readonly property int unsavedDialog: 460
     final readonly property int captionButton: 46
     final readonly property int searchHeight: 30

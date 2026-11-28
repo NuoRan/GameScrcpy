@@ -42,6 +42,7 @@ qt_add_qml_module(GameScrcpy
         qml/CaptureAssignDialog.qml
         qml/CaptureCardSheet.qml
         qml/CaptureCropEditor.qml
+        qml/CropFrame.qml
         qml/CommandMenuItem.qml
         qml/BisectBar.qml
         qml/BundleDialog.qml

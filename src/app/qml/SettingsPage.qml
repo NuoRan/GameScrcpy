@@ -223,19 +223,24 @@ Item {
         return own !== undefined ? own : AppSettings.values[path]
     }
 
+    readonly property size naturalScreen: {
+        const chosen = Number(settingOf("video.displayId") ?? 0)
+        const display = (phone.displays ?? []).find(entry => Number(entry.id) === chosen) ?? null
+        if (display === null)
+            return Qt.size(0, 0)
+        const sideways = (Number(display.rotation) & 1) !== 0
+        return Qt.size(Number(sideways ? display.height : display.width), Number(sideways ? display.width : display.height))
+    }
+
     readonly property string cropProblem: {
         const width = Number(settingOf("video.cropWidth") ?? 0)
         const height = Number(settingOf("video.cropHeight") ?? 0)
-        const chosen = Number(settingOf("video.displayId") ?? 0)
-        const display = (phone.displays ?? []).find(entry => Number(entry.id) === chosen) ?? null
-        if (display === null || width <= 0 || height <= 0)
+        if (naturalScreen.width <= 0 || naturalScreen.height <= 0 || width <= 0 || height <= 0)
             return ""
-        const sideways = (Number(display.rotation) & 1) !== 0
-        const naturalWidth = Number(sideways ? display.height : display.width)
-        const naturalHeight = Number(sideways ? display.width : display.height)
-        const fits = Number(settingOf("video.cropX") ?? 0) + width <= naturalWidth
-                     && Number(settingOf("video.cropY") ?? 0) + height <= naturalHeight
-        return fits ? "" : qsTr("The crop is larger than the %1 × %2 display.").arg(naturalWidth).arg(naturalHeight)
+        const fits = Number(settingOf("video.cropX") ?? 0) + width <= naturalScreen.width
+                     && Number(settingOf("video.cropY") ?? 0) + height <= naturalScreen.height
+        return fits ? "" : qsTr("The crop is larger than the %1 × %2 display.").arg(naturalScreen.width)
+                                                                               .arg(naturalScreen.height)
     }
 
     function aligned(length: real, limit: int): int {
@@ -775,14 +780,34 @@ Item {
                 Dialog {
                     id: cropDialog
 
+                    function commitArea(area: rect) {
+                        const screen = page.naturalScreen
+                        const left = Math.round(area.x * screen.width)
+                        const top = Math.round(area.y * screen.height)
+                        const width = Math.min(Math.round(area.width * screen.width), screen.width - left)
+                        const height = Math.min(Math.round(area.height * screen.height), screen.height - top)
+                        const whole = left === 0 && top === 0 && width === screen.width && height === screen.height
+                        cropX.commit(whole ? 0 : left)
+                        cropY.commit(whole ? 0 : top)
+                        cropWidth.commit(whole ? 0 : width)
+                        cropHeight.commit(whole ? 0 : height)
+                        cropFrame.area = Qt.binding(() => cropPicture.stored)
+                    }
+
                     objectName: "videoCropDialog"
+                    implicitWidth: Theme.size.cropDialog
                     iconName: "crop"
                     tone: "teal"
-                    title: qsTr("Only part of the screen")
-                    subtitle: qsTr("In pixels of the phone screen; 0 sends the whole screen")
+                    title: qsTr("Choose the part of the screen")
+                    subtitle: cropPicture.visible
+                              ? [SettingsCatalog.scopeDeviceName,
+                                 qsTr("%1 × %2").arg(page.naturalScreen.width).arg(page.naturalScreen.height)]
+                                    .filter(text => text !== "").join(" · ")
+                              : qsTr("In pixels of the phone screen; 0 sends the whole screen")
                     acceptText: qsTr("Done")
                     rejectText: ""
-                    alternativeText: cropRow.cropped ? qsTr("Whole screen") : ""
+                    alternativeText: cropRow.cropped ? qsTr("Restore the whole picture") : ""
+                    alternativeIcon: "reset"
                     onAlternativeChosen: {
                         for (const row of [cropX, cropY, cropWidth, cropHeight])
                             row.commit(0)
@@ -790,42 +815,120 @@ Item {
 
                     Column {
                         width: parent.width
+                        spacing: Theme.space.md
 
-                        NumberSetting {
-                            id: cropX
+                        Item {
+                            id: cropPicture
 
-                            objectName: "videoCropX"
-                            path: "video.cropX"
-                            unit: "px"
-                            searched: false
-                        }
-                        NumberSetting {
-                            id: cropY
+                            readonly property size screen: page.naturalScreen
+                            readonly property real fit: visible ? Math.min(width / screen.width, height / screen.height) : 0
+                            readonly property rect picture: Qt.rect((width - screen.width * fit) / 2,
+                                                                    (height - screen.height * fit) / 2,
+                                                                    screen.width * fit, screen.height * fit)
+                            readonly property rect stored: cropRow.cropped && screen.width > 0 && screen.height > 0
+                                                           ? Qt.rect((cropX.value ?? 0) / screen.width,
+                                                                     (cropY.value ?? 0) / screen.height,
+                                                                     cropWidth.value / screen.width,
+                                                                     cropHeight.value / screen.height)
+                                                           : Qt.rect(0, 0, 1, 1)
 
-                            objectName: "videoCropY"
-                            path: "video.cropY"
-                            unit: "px"
-                            searched: false
-                        }
-                        NumberSetting {
-                            id: cropWidth
+                            objectName: "cropPicture"
+                            visible: screen.width > 0 && screen.height > 0
+                            width: parent.width
+                            height: Theme.size.cropPicture
 
-                            objectName: "videoCropWidth"
-                            path: "video.cropWidth"
-                            unit: "px"
-                            searched: false
-                        }
-                        NumberSetting {
-                            id: cropHeight
-
-                            objectName: "videoCropHeight"
-                            path: "video.cropHeight"
-                            unit: "px"
-                            searched: false
-                            below: ProblemLine {
-                                objectName: "cropDialogProblem"
-                                text: page.cropProblem
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Theme.radius.thumb
+                                color: Theme.colors.videoBackdrop
                             }
+
+                            Rectangle {
+                                x: cropPicture.picture.x
+                                y: cropPicture.picture.y
+                                width: cropPicture.picture.width
+                                height: cropPicture.picture.height
+                                color: Theme.colors.bgElevated
+                                border.width: Theme.size.stroke
+                                border.color: Theme.colors.strokeDefault
+                            }
+
+                            CropFrame {
+                                id: cropFrame
+
+                                objectName: "cropFrame"
+                                anchors.fill: parent
+                                picture: cropPicture.picture
+                                area: cropPicture.stored
+                                onReleased: cropDialog.commitArea(cropFrame.area)
+                            }
+                        }
+
+                        Row {
+                            spacing: Theme.space.sm
+
+                            NumberSetting {
+                                id: cropX
+
+                                objectName: "videoCropX"
+                                path: "video.cropX"
+                                width: Theme.size.cropField
+                                fieldWidth: Theme.size.cropField
+                                headless: true
+                                compact: true
+                                divider: false
+                                prefix: qsTr("Left")
+                                unit: "px"
+                                searched: false
+                            }
+                            NumberSetting {
+                                id: cropY
+
+                                objectName: "videoCropY"
+                                path: "video.cropY"
+                                width: Theme.size.cropField
+                                fieldWidth: Theme.size.cropField
+                                headless: true
+                                compact: true
+                                divider: false
+                                prefix: qsTr("Top")
+                                unit: "px"
+                                searched: false
+                            }
+                            NumberSetting {
+                                id: cropWidth
+
+                                objectName: "videoCropWidth"
+                                path: "video.cropWidth"
+                                width: Theme.size.cropField
+                                fieldWidth: Theme.size.cropField
+                                headless: true
+                                compact: true
+                                divider: false
+                                prefix: qsTr("Width")
+                                unit: "px"
+                                searched: false
+                            }
+                            NumberSetting {
+                                id: cropHeight
+
+                                objectName: "videoCropHeight"
+                                path: "video.cropHeight"
+                                width: Theme.size.cropField
+                                fieldWidth: Theme.size.cropField
+                                headless: true
+                                compact: true
+                                divider: false
+                                prefix: qsTr("Height")
+                                unit: "px"
+                                searched: false
+                            }
+                        }
+
+                        ProblemLine {
+                            objectName: "cropDialogProblem"
+                            width: parent.width
+                            text: page.cropProblem
                         }
                     }
                 }
