@@ -2312,14 +2312,6 @@ void ScriptWorkbench::runOnRecording(const QUrl& recording)
     emit replayChanged();
 }
 
-QUrl ScriptWorkbench::recordingsFolder() const
-{
-    const AppSettings* settings = AppSettings::instance();
-    const QString root = settings != nullptr ? recordingsLocation(*settings) : defaultRecordingsLocation();
-    QDir().mkpath(root);
-    return QUrl::fromLocalFile(root);
-}
-
 bool ScriptWorkbench::recording() const
 {
     return !m_phone.isEmpty() && m_devices.recordingOf(m_phone);

@@ -100,7 +100,11 @@ Item {
         id: recordingPicker
 
         objectName: "sideRecordingPicker"
+        recordings: sidebar.bench.recordings
+        logicName: sidebar.bench.name
+        recordable: sidebar.bench.canRecord && !sidebar.bench.recording
         onRecordingChosen: file => sidebar.bench.runOnRecording(file)
+        onRecordWanted: sidebar.bench.toggleRecording()
     }
 
     Item {
@@ -236,7 +240,7 @@ Item {
                     iconName: "flask"
                     text: qsTr("Run on a recording…")
                     enabled: sidebar.bench.hasLogic && sidebar.bench.task === "" && !sidebar.bench.replaying
-                    onClicked: recordingPicker.ask(sidebar.bench.recordingsFolder())
+                    onClicked: recordingPicker.ask()
                 }
 
                 Button {

@@ -135,6 +135,7 @@ TEST_CASE("ADR-0106: the recordings list shows this phone's recordings newest fi
     REQUIRE(list.size() == 2);
     const QVariantMap first = list[0].toMap();
     CHECK(first.value(QStringLiteral("folder")).toString() == QDir::toNativeSeparators(newest));
+    CHECK(first.value(QStringLiteral("url")).toUrl() == QUrl::fromLocalFile(newest));
     CHECK(first.value(QStringLiteral("name")).toString() == QStringLiteral("Pixel 8 2026-11-07 10.00.00"));
     CHECK(first.value(QStringLiteral("serial")).toString() == QStringLiteral("S1"));
     CHECK(first.value(QStringLiteral("profileId")).toString() == QStringLiteral("shooter"));
