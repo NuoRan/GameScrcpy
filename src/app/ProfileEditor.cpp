@@ -19,6 +19,7 @@
 
 #include <QDir>
 #include <QSizeF>
+#include <QVariantList>
 #include <QVariantMap>
 
 #include <algorithm>
@@ -1121,6 +1122,35 @@ QVariantList ProfileEditor::keyList() const
         }
     }
     return ordered;
+}
+
+QVariantList ProfileEditor::keyLogicFiles() const
+{
+    QVariantList rows;
+    if (!m_logicBlocked.isEmpty() || m_logicFolder.isEmpty()) {
+        return rows;
+    }
+    for (const ScriptFile& file : keyFileRows(m_logicFolder, profile())) {
+        rows.append(QVariantMap{{QStringLiteral("file"), file.path},
+                                {QStringLiteral("control"), file.control},
+                                {QStringLiteral("default"), file.keyDefault},
+                                {QStringLiteral("unreadable"), file.unreadable},
+                                {QStringLiteral("onDisk"), file.onDisk}});
+    }
+    return rows;
+}
+
+bool ProfileEditor::openLogicFolder() const
+{
+    return logicFolderReady() && openFolderInManager(m_logicFolder);
+}
+
+bool ProfileEditor::openLogicExternally() const
+{
+    if (!logicFolderReady()) {
+        return false;
+    }
+    return openInExternalEditor(m_logicFolder, logicEntryIn(m_logicFolder));
 }
 
 QString ProfileEditor::addControl(const QString& type, double x, double y)

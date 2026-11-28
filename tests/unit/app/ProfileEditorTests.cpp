@@ -2370,3 +2370,76 @@ TEST_CASE("R12: the picture orientation of a profile is changed in its settings,
     CHECK_FALSE(editor.setPortrait(true));
     CHECK(editor.portrait());
 }
+
+TEST_CASE("R12: the profile editor names each key's logic file without opening or making any folder")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const QString folder = dir.path();
+    const char* profileJson =
+        R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Demo"},"controls":[
+            {"id":"fire","name":"Fire","type":"hold","inputs":{"press":"KeyF"}}]})";
+    writeAll(folder, QStringLiteral("profile.json"), QByteArray(profileJson));
+
+    ProfileEditor editor(loaded(profileJson), kScreen);
+    int ensured = 0;
+    editor.setLogic(folder, QString(), [&ensured](QString& problem) {
+        ++ensured;
+        problem.clear();
+        return QString();
+    });
+
+    const QVariantList rows = editor.keyLogicFiles();
+    REQUIRE(rows.size() == 1);
+    const QVariantMap row = rows.front().toMap();
+    CHECK(row.value(QStringLiteral("control")).toString() == QStringLiteral("fire"));
+    CHECK(row.value(QStringLiteral("file")).toString() == QStringLiteral("按键/F Fire.gsbp"));
+    CHECK(row.value(QStringLiteral("default")).toBool());
+    CHECK_FALSE(row.value(QStringLiteral("onDisk")).toBool());
+    CHECK_FALSE(row.value(QStringLiteral("unreadable")).toBool());
+    CHECK(ensured == 0);
+
+    ProfileEditor fresh(loaded(profileJson), kScreen);
+    fresh.setLogic(QString(), QString(), [&ensured](QString&) {
+        ++ensured;
+        return QString();
+    });
+    CHECK(fresh.keyLogicFiles().isEmpty());
+    CHECK(ensured == 0);
+
+    fresh.setLogic(folder, QStringLiteral("read only"), [](QString&) { return QString(); });
+    CHECK(fresh.keyLogicFiles().isEmpty());
+}
+
+TEST_CASE("R12: opening the logic folder or an external editor needs only the profile folder, never the workbench")
+{
+    ProfileEditor editor(loaded(R"({"format":"gamescrcpy.profile","version":3,
+        "meta":{"name":"Shooter"},"controls":[]})"),
+                         kScreen);
+    int ensured = 0;
+    editor.setLogic(QString(), QString(), [&ensured](QString&) {
+        ++ensured;
+        return QString();
+    });
+    CHECK_FALSE(editor.logicFolderReady());
+    CHECK_FALSE(editor.openLogicFolder());
+    CHECK_FALSE(editor.openLogicExternally());
+    CHECK(ensured == 0);
+
+    editor.setLogic(QStringLiteral("C:/not opened from here"), QStringLiteral("blocked"),
+                    [&ensured](QString&) {
+                        ++ensured;
+                        return QString();
+                    });
+    CHECK_FALSE(editor.logicFolderReady());
+    CHECK_FALSE(editor.openLogicFolder());
+    CHECK_FALSE(editor.openLogicExternally());
+    CHECK(ensured == 0);
+
+    editor.setLogic(QStringLiteral("C:/not opened from here"), QString(), [&ensured](QString&) {
+        ++ensured;
+        return QString();
+    });
+    CHECK(editor.logicFolderReady());
+    CHECK(ensured == 0);
+}

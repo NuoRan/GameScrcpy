@@ -48,6 +48,7 @@ class ProfileEditor : public QObject
     Q_PROPERTY(QStringList selection READ selection NOTIFY selectionChanged FINAL)
     Q_PROPERTY(bool trying READ trying NOTIFY tryingChanged FINAL)
     Q_PROPERTY(QString logicBlocked READ logicBlocked NOTIFY logicChanged FINAL)
+    Q_PROPERTY(bool logicFolderReady READ logicFolderReady NOTIFY logicChanged FINAL)
     Q_PROPERTY(bool logicShown READ logicShown NOTIFY logicShownChanged FINAL)
     Q_PROPERTY(QObject* logic READ logic NOTIFY logicShownChanged FINAL)
     Q_PROPERTY(QString visionBlocked READ visionBlocked NOTIFY visionChanged FINAL)
@@ -88,6 +89,7 @@ public:
     void markSaved();
     void setLogic(QString folder, QString blocked, LogicFolder ensure);
     [[nodiscard]] QString logicBlocked() const { return m_logicBlocked; }
+    [[nodiscard]] bool logicFolderReady() const noexcept { return m_logicBlocked.isEmpty() && !m_logicFolder.isEmpty(); }
     [[nodiscard]] QVariantMap unsavedSummary() const;
     [[nodiscard]] QVariantMap saveUnsavedLogicInto(const QString& folder) const;
     [[nodiscard]] QVariantMap saveUnsavedVisionInto(const QString& folder) const;
@@ -124,6 +126,9 @@ public:
 
     Q_INVOKABLE QVariantList markers(double width, double height) const;
     Q_INVOKABLE QVariantList keyList() const;
+    Q_INVOKABLE QVariantList keyLogicFiles() const;
+    Q_INVOKABLE bool openLogicFolder() const;
+    Q_INVOKABLE bool openLogicExternally() const;
     Q_INVOKABLE QString addControl(const QString& type, double x, double y);
     Q_INVOKABLE QVariantMap addComponent(const QString& kind, double x, double y);
     Q_INVOKABLE bool bindInput(const QString& id, const QString& slot, const QString& input);

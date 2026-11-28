@@ -75,6 +75,20 @@ struct ControlRewrite {
     int changed = 0;
 };
 
+struct BlueprintUse {
+    QString file;
+    QString type;
+    QString name;
+    int line = 0;
+    int column = 0;
+    QString lineText;
+};
+
+struct BlueprintUseSearch {
+    std::vector<BlueprintUse> found;
+    QStringList unread;
+};
+
 using OpenTexts = std::map<QString, QByteArray>;
 
 [[nodiscard]] std::optional<std::string> literalValue(std::string_view literal);
@@ -94,6 +108,10 @@ using OpenTexts = std::map<QString, QByteArray>;
                                                     std::string_view id);
 [[nodiscard]] ControlUseSearch findControlUses(const std::filesystem::path& folder, std::string_view id,
                                                 const OpenTexts& open = {});
+[[nodiscard]] std::vector<BlueprintUse> blueprintUsesIn(std::string_view json, const QString& file,
+                                                        std::string_view target);
+[[nodiscard]] BlueprintUseSearch findBlueprintUses(const std::filesystem::path& folder, std::string_view target,
+                                                   const OpenTexts& open = {});
 [[nodiscard]] ControlRewrite renameControlUses(std::string_view source, std::string_view from, std::string_view to);
 [[nodiscard]] ControlRewrite removeControlUses(std::string_view source, std::string_view id);
 [[nodiscard]] bool listedPath(const QStringList& paths, const QString& path);

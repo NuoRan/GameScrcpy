@@ -28,7 +28,6 @@
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QDateTime>
-#include <QDesktopServices>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -45,7 +44,6 @@
 #include <QQuickTextDocument>
 #include <QQuickWindow>
 #include <QRegularExpression>
-#include <QStandardPaths>
 #include <QSizeF>
 #include <QStringDecoder>
 #include <QTextBlock>
@@ -505,6 +503,7 @@ void ScriptDocument::replaceText(const QString& text)
         cursor.beginEditBlock();
         cursor.select(QTextCursor::Document);
         cursor.insertText(text);
+        applyEditorLineHeight(*m_edit);
         cursor.endEditBlock();
     }
     m_text = text;
@@ -589,7 +588,9 @@ void ScriptDocument::attach(QQuickTextDocument* document)
     }
     m_edit = text;
     text->setPlainText(m_text);
+    applyEditorLineHeight(*text);
     text->setModified(false);
+    text->clearUndoRedoStacks();
     if (script()) {
         m_highlighter = new ScriptHighlighter(text);
         m_highlighter->setColors(m_bench.colors());
@@ -2596,7 +2597,7 @@ void ScriptWorkbench::addConsoleLine(const QString& text, log::Level level)
 
 void ScriptWorkbench::openFolder() const
 {
-    QDesktopServices::openUrl(QUrl::fromLocalFile(m_folder));
+    openFolderInManager(m_folder);
 }
 
 void ScriptWorkbench::openExternal() const
@@ -2605,17 +2606,7 @@ void ScriptWorkbench::openExternal() const
     if (path.isEmpty()) {
         path = logicEntryIn(m_folder);
     }
-    const QString file = path.isEmpty() ? QString() : QDir(m_folder).filePath(path);
-    if (const QString code = QStandardPaths::findExecutable(QStringLiteral("code")); !code.isEmpty()) {
-        QStringList arguments{QDir::toNativeSeparators(m_folder)};
-        if (!file.isEmpty()) {
-            arguments << QStringLiteral("--goto") << QDir::toNativeSeparators(file);
-        }
-        if (QProcess::startDetached(code, arguments, m_folder)) {
-            return;
-        }
-    }
-    QDesktopServices::openUrl(QUrl::fromLocalFile(file.isEmpty() ? m_folder : file));
+    openInExternalEditor(m_folder, path);
 }
 
 void ScriptWorkbench::clearConsole()
@@ -2947,6 +2938,33 @@ void ScriptDocument::findReferences(int position)
     if (const std::optional<ReferenceTarget> target = referenceTargetAt(m_text, position)) {
         m_bench.showReferences(target->text);
     }
+}
+
+QVariantMap ScriptDocument::blueprintReferences() const
+{
+    if (!script() || m_recorded) {
+        return {};
+    }
+    const BlueprintUseSearch search = findBlueprintUses(toPath(m_folder), m_path.toStdString());
+    QStringList files;
+    QVariantList uses;
+    for (const BlueprintUse& use : search.found) {
+        if (!files.contains(use.file)) {
+            files.append(use.file);
+        }
+        if (uses.size() < kMostShownReferences) {
+            uses.append(QVariantMap{{QStringLiteral("file"), use.file},
+                                    {QStringLiteral("line"), use.line},
+                                    {QStringLiteral("type"), use.type},
+                                    {QStringLiteral("name"), use.name}});
+        }
+    }
+    const auto count = static_cast<int>(search.found.size());
+    return {{QStringLiteral("count"), count},
+            {QStringLiteral("files"), files},
+            {QStringLiteral("unread"), search.unread},
+            {QStringLiteral("uses"), uses},
+            {QStringLiteral("more"), count - static_cast<int>(uses.size())}};
 }
 
 QStringList ScriptWorkbench::unsavedFiles() const

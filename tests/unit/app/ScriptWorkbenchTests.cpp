@@ -29,6 +29,8 @@
 #include <QString>
 #include <QStringList>
 #include <QTemporaryDir>
+#include <QTextBlock>
+#include <QTextCursor>
 #include <QTextDocument>
 #include <QTranslator>
 #include <QVariantMap>
@@ -1728,6 +1730,33 @@ TEST_CASE("R12: a key file that cannot be read says so instead of counting as ch
     CHECK(pendingKeyFiles(dir.path(), loaded.profile).empty());
 }
 
+TEST_CASE("R12: the key rows the profile editor asks for come from the same walk as the workbench file table")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    put(dir.filePath(QStringLiteral("profile.json")), QByteArrayLiteral(
+        R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Demo"},"controls":[
+            {"id":"fire","name":"Fire","type":"hold","inputs":{"press":"KeyF"}},
+            {"id":"view","name":"Look","type":"camera","inputs":{"turnLeft":"MouseMove"}}]})"));
+    const gs::input::LoadResult loaded =
+        gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
+    REQUIRE(loaded.ok());
+    const QString written = writeKeyDefault(dir.path(), loaded.profile, QStringLiteral("fire"));
+
+    const std::vector<ScriptFile> rows = keyFileRows(dir.path(), loaded.profile);
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0].path == written);
+    CHECK(rows[0].control == QStringLiteral("fire"));
+    CHECK(rows[0].keyDefault);
+    CHECK(rows[0].onDisk);
+    CHECK_FALSE(rows[0].unreadable);
+    CHECK(rows[1].control == QStringLiteral("view"));
+    CHECK(rows[1].path.startsWith(QStringLiteral("按键/")));
+    CHECK(rows[1].path != written);
+    CHECK(rows[1].keyDefault);
+    CHECK_FALSE(rows[1].onDisk);
+}
+
 TEST_CASE("R12: the control a key default belongs to comes from the open document first, then from the file name, then from the disk")
 {
     QTemporaryDir dir;
@@ -2022,4 +2051,28 @@ TEST_CASE("R10: an exported symbol is found on the line that declares it")
     CHECK(hidden.column == 1);
     CHECK(symbolPlace(text, QStringLiteral("absent")).line == 1);
     CHECK(symbolPlace(text, QString()).line == 1);
+}
+
+TEST_CASE("R12: the script editor lays every code line out at the mockup's fixed line height")
+{
+    QTextDocument text;
+    text.setPlainText("one\ntwo\nthree");
+    applyEditorLineHeight(text);
+    for (QTextBlock block = text.begin(); block.isValid(); block = block.next()) {
+        CHECK(block.blockFormat().lineHeight() == 21.0);
+        CHECK(block.blockFormat().lineHeightType() == QTextBlockFormat::FixedHeight);
+    }
+    QTextCursor tail(&text);
+    tail.movePosition(QTextCursor::End);
+    tail.insertBlock();
+    CHECK(tail.blockFormat().lineHeight() == 21.0);
+    CHECK(tail.blockFormat().lineHeightType() == QTextBlockFormat::FixedHeight);
+    text.setPlainText("four\nfive");
+    for (QTextBlock block = text.begin(); block.isValid(); block = block.next()) {
+        CHECK(block.blockFormat().lineHeight() == 0.0);
+    }
+    applyEditorLineHeight(text);
+    for (QTextBlock block = text.begin(); block.isValid(); block = block.next()) {
+        CHECK(block.blockFormat().lineHeight() == 21.0);
+    }
 }

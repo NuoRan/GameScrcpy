@@ -18,6 +18,7 @@
 #include <QByteArray>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -27,10 +28,14 @@
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QJsonValue>
+#include <QProcess>
 #include <QRegularExpression>
+#include <QStandardPaths>
 #include <QStringList>
+#include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QUrl>
 
 #include <algorithm>
 #include <array>
@@ -53,6 +58,7 @@ constexpr std::size_t kMostTaskJsonBytes = std::size_t{1} << 16;
 constexpr qint64 kMostKeyFileBytes = qint64{1} << 22;
 constexpr int kMostTreeDepth = 12;
 constexpr qsizetype kMostWatchedFolders = 256;
+constexpr qreal kCodeLineHeight = 21.0;
 constexpr std::string_view kBom = "\xEF\xBB\xBF";
 
 constexpr auto kCodeSuffixes = std::to_array<std::u16string_view>({u"ts", u"mts", u"cts", u"js", u"mjs", u"cjs"});
@@ -256,6 +262,26 @@ QString logicEntryIn(const QString& folder)
     return {};
 }
 
+bool openFolderInManager(const QString& folder)
+{
+    return QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+}
+
+bool openInExternalEditor(const QString& folder, const QString& file)
+{
+    const QString target = file.isEmpty() ? QString() : QDir(folder).filePath(file);
+    if (const QString code = QStandardPaths::findExecutable(QStringLiteral("code")); !code.isEmpty()) {
+        QStringList arguments{QDir::toNativeSeparators(folder)};
+        if (!target.isEmpty()) {
+            arguments << QStringLiteral("--goto") << QDir::toNativeSeparators(target);
+        }
+        if (QProcess::startDetached(code, arguments, folder)) {
+            return true;
+        }
+    }
+    return QDesktopServices::openUrl(QUrl::fromLocalFile(target.isEmpty() ? folder : target));
+}
+
 SourcePlace symbolPlace(const QString& text, const QString& symbol)
 {
     SourcePlace place;
@@ -276,6 +302,19 @@ SourcePlace symbolPlace(const QString& text, const QString& symbol)
         break;
     }
     return place;
+}
+
+void applyEditorLineHeight(QTextDocument& text)
+{
+    QTextBlockFormat format;
+    format.setLineHeight(kCodeLineHeight, QTextBlockFormat::FixedHeight);
+    QTextCursor cursor(&text);
+    cursor.beginEditBlock();
+    for (QTextBlock block = text.begin(); block.isValid(); block = block.next()) {
+        cursor.setPosition(block.position());
+        cursor.setBlockFormat(format);
+    }
+    cursor.endEditBlock();
 }
 
 bool recordingFolderReady(const QString& folder)
@@ -854,6 +893,19 @@ void markKeyFiles(ScriptTree& tree, const QString& folder, const input::Profile&
         return file.name.compare(keyFolder, Qt::CaseInsensitive) > 0;
     };
     tree.files.insert(std::ranges::find_if(tree.files, comesAfter), rows.begin(), rows.end());
+}
+
+std::vector<ScriptFile> keyFileRows(const QString& folder, const input::Profile& profile)
+{
+    ScriptTree tree = scriptTree(folder, {});
+    markKeyFiles(tree, folder, profile, {});
+    std::vector<ScriptFile> rows;
+    for (const ScriptFile& file : tree.files) {
+        if (file.keyFile) {
+            rows.push_back(file);
+        }
+    }
+    return rows;
 }
 
 namespace {

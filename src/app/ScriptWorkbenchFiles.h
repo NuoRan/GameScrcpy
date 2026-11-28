@@ -18,6 +18,8 @@
 #include <memory>
 #include <vector>
 
+class QTextDocument;
+
 namespace gs::bp {
 class Api;
 struct Context;
@@ -63,6 +65,8 @@ inline std::vector<ScriptFile> scriptFiles(const QString& folder, const QSet<QSt
 [[nodiscard]] QString logicEntryIn(const QString& folder);
 [[nodiscard]] bool controlBlueprintsIn(const QString& folder);
 [[nodiscard]] bool recordingFolderReady(const QString& folder);
+bool openFolderInManager(const QString& folder);
+bool openInExternalEditor(const QString& folder, const QString& file);
 
 struct SourcePlace {
     int line = 1;
@@ -70,6 +74,8 @@ struct SourcePlace {
 };
 
 [[nodiscard]] SourcePlace symbolPlace(const QString& text, const QString& symbol);
+
+void applyEditorLineHeight(QTextDocument& text);
 
 struct ScriptProblem {
     QString file;
@@ -180,6 +186,7 @@ struct PendingKeyFile {
 
 [[nodiscard]] std::vector<PendingKeyFile> pendingKeyFiles(const QString& folder, const input::Profile& profile);
 void markKeyFiles(ScriptTree& tree, const QString& folder, const input::Profile& profile, const QSet<QString>& collapsed);
+[[nodiscard]] std::vector<ScriptFile> keyFileRows(const QString& folder, const input::Profile& profile);
 
 [[nodiscard]] QString keyControlIn(const QString& folder, const QString& path, const QString& documentControl,
                                    const input::Profile& profile, const gs::bp::Context& environment);
