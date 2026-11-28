@@ -417,55 +417,18 @@ Item {
         onActiveFocusChanged: if (activeFocus && grid.currentIndex < 0)
                                   grid.currentIndex = 0
 
-        function columnsFor(): int {
-            return Math.max(1, Math.round(grid.width / grid.cellWidth))
-        }
-
-        function moveCurrent(by: int) {
-            if (grid.count === 0)
+        function currentActivate(event: KeyEvent) {
+            event.accepted = true
+            if (event.isAutoRepeat)
                 return
-            const next = Math.min(grid.count - 1, Math.max(0, grid.currentIndex + by))
-            if (next !== grid.currentIndex) {
-                grid.currentIndex = next
-                grid.positionViewAtIndex(next, GridView.Contain)
-            }
-        }
-
-        function currentActivate() {
             const item = grid.currentItem as AppTile
             if (item !== null)
                 item.activate()
         }
 
-        Keys.onLeftPressed: event => {
-            grid.moveCurrent(-1)
-            event.accepted = true
-        }
-        Keys.onRightPressed: event => {
-            grid.moveCurrent(1)
-            event.accepted = true
-        }
-        Keys.onUpPressed: event => {
-            grid.moveCurrent(-grid.columnsFor())
-            event.accepted = true
-        }
-        Keys.onDownPressed: event => {
-            grid.moveCurrent(grid.columnsFor())
-            event.accepted = true
-        }
-        Keys.onReturnPressed: event => {
-            grid.currentActivate()
-            event.accepted = true
-        }
-        Keys.onEnterPressed: event => {
-            grid.currentActivate()
-            event.accepted = true
-        }
-        Keys.onSpacePressed: event => {
-            if (!event.isAutoRepeat)
-                grid.currentActivate()
-            event.accepted = true
-        }
+        Keys.onReturnPressed: event => grid.currentActivate(event)
+        Keys.onEnterPressed: event => grid.currentActivate(event)
+        Keys.onSpacePressed: event => grid.currentActivate(event)
 
         delegate: AppTile {}
 

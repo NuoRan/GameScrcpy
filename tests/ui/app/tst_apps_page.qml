@@ -122,13 +122,16 @@ Item {
             return { packageName: "demo.app" + index, label: "App " + index, iconUrl: "", appEnabled: true, checked: false }
         }
 
-        function test_R12_theAppGridIsOneTabStopAndArrowKeysMoveBetweenTiles() {
+        function showApps(count: int): var {
             AppCatalog.ready = true
             AppCatalog.problem = ""
             AppCatalog.selecting = false
             AppCatalog.current = ""
             AppCatalog.currentApp = ({ enabled: true })
-            AppCatalog.apps = [appEntry(0), appEntry(1), appEntry(2), appEntry(3), appEntry(4), appEntry(5)]
+            const list = []
+            for (let i = 0; i < count; ++i)
+                list.push(test.appEntry(i))
+            AppCatalog.apps = list
             AppCatalog.calls = []
 
             const grid = findChild(test.page, "appGrid")
@@ -137,40 +140,68 @@ Item {
             grid.forceActiveFocus()
             tryVerify(() => grid.activeFocus)
             tryVerify(() => grid.currentItem !== null)
-            verify(grid.currentIndex >= 0)
-            const columns = Math.max(1, Math.round(grid.width / grid.cellWidth))
-            const start = grid.currentIndex
+            compare(grid.currentIndex, 0)
+            return grid
+        }
 
-            keyPress(Qt.Key_Right)
-            compare(grid.currentIndex, Math.min(grid.count - 1, start + 1))
-            keyPress(Qt.Key_Down)
-            compare(grid.currentIndex, Math.min(grid.count - 1, start + 1 + columns))
-            keyPress(Qt.Key_Left)
-            compare(grid.currentIndex, Math.min(grid.count - 1, start + columns))
-            keyPress(Qt.Key_Up)
-            compare(grid.currentIndex, start)
+        function test_R12_arrowKeysMoveToTheNeighbouringTileAsItIsLaidOut() {
+            const grid = test.showApps(40)
+            const x0 = grid.currentItem.x
+            const y0 = grid.currentItem.y
+
+            keyClick(Qt.Key_Right)
+            fuzzyCompare(grid.currentItem.x, x0 + grid.cellWidth, 0.5)
+            fuzzyCompare(grid.currentItem.y, y0, 0.5)
+            keyClick(Qt.Key_Down)
+            fuzzyCompare(grid.currentItem.x, x0 + grid.cellWidth, 0.5)
+            fuzzyCompare(grid.currentItem.y, y0 + grid.cellHeight, 0.5)
+            keyClick(Qt.Key_Left)
+            fuzzyCompare(grid.currentItem.x, x0, 0.5)
+            fuzzyCompare(grid.currentItem.y, y0 + grid.cellHeight, 0.5)
+            keyClick(Qt.Key_Up)
+            compare(grid.currentIndex, 0)
 
             const ring = findChild(grid.currentItem, "appTileFocus")
             verify(ring !== null)
             verify(ring.visible)
+            AppCatalog.apps = []
+        }
 
-            AppCatalog.calls = []
-            keyPress(Qt.Key_Return)
+        function test_R12_movingDownTheAppGridKeepsTheCurrentTileInView() {
+            const grid = test.showApps(120)
+            verify(grid.contentHeight > grid.height)
+            const rows = Math.round(grid.contentHeight / grid.cellHeight)
+            verify(rows > 1)
+            for (let i = 1; i < rows; ++i) {
+                keyClick(Qt.Key_Down)
+                tryVerify(() => {
+                    const top = grid.currentItem.mapToItem(grid, 0, 0).y
+                    return top >= -0.5 && top + grid.cellHeight <= grid.height + 0.5
+                })
+            }
+            fuzzyCompare(grid.currentItem.y, grid.cellHeight * (rows - 1), 0.5)
+            AppCatalog.apps = []
+        }
+
+        function test_R12_theCurrentAppTileActivatesFromTheKeyboard() {
+            const grid = test.showApps(6)
+
+            keyClick(Qt.Key_Return)
             compare(AppCatalog.calls.length, 1)
             compare(AppCatalog.calls[0].call, "launch")
-            compare(AppCatalog.calls[0].package, AppCatalog.apps[start].packageName)
+            compare(AppCatalog.calls[0].package, "demo.app0")
 
-            keyPress(Qt.Key_Space)
+            keyClick(Qt.Key_Space)
             compare(AppCatalog.calls.length, 2)
             compare(AppCatalog.calls[1].call, "launch")
-            compare(AppCatalog.calls[1].package, AppCatalog.apps[start].packageName)
+            compare(AppCatalog.calls[1].package, "demo.app0")
 
             AppCatalog.calls = []
             AppCatalog.selecting = true
-            keyPress(Qt.Key_Return)
+            keyClick(Qt.Key_Enter)
             compare(AppCatalog.calls.length, 1)
             compare(AppCatalog.calls[0].call, "toggleChecked")
-            compare(AppCatalog.calls[0].package, AppCatalog.apps[start].packageName)
+            compare(AppCatalog.calls[0].package, "demo.app0")
             AppCatalog.selecting = false
             AppCatalog.apps = []
         }
