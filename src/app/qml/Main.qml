@@ -1269,7 +1269,7 @@ Window {
 
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: parent.top
+            anchors.bottom: parent.bottom
             anchors.margins: Theme.space.lg
         }
 
@@ -1278,7 +1278,7 @@ Window {
 
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: settingsSaveBar.visible ? settingsSaveBar.bottom : parent.top
+            anchors.top: parent.top
             anchors.margins: Theme.space.lg
         }
 
@@ -1287,9 +1287,8 @@ Window {
 
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            anchors.top: bisectBar.visible ? bisectBar.bottom
-                        : settingsSaveBar.visible ? settingsSaveBar.bottom : parent.top
+            anchors.bottom: settingsSaveBar.visible ? settingsSaveBar.top : parent.bottom
+            anchors.top: bisectBar.visible ? bisectBar.bottom : parent.top
             currentIndex: rail.currentIndex
 
             DevicesPage {
