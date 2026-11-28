@@ -457,50 +457,36 @@ void localizeProblem(ScriptProblem& problem)
     }
 }
 
-bool openingExpectsPhone(bool task, bool component)
-{
-    return !task && !component;
-}
-
-bool openingPhoneCanStart(const OpeningPhone& phone)
-{
-    return !phone.halted && !phone.error;
-}
-
-bool openingWaitsForPhone(const std::vector<OpeningPhone>& phones, const QString& folder)
-{
-    return std::ranges::any_of(phones, [&folder](const OpeningPhone& phone) {
-        return sameFolder(phone.folder, folder) && openingPhoneCanStart(phone);
-    });
-}
-
-QString openingLinkedPhone(const std::vector<OpeningPhone>& phones, const QString& folder, bool sameFolderOnly)
-{
-    const auto found = std::ranges::find_if(phones, [&folder, sameFolderOnly](const OpeningPhone& phone) {
-        return phone.started && (!sameFolderOnly || sameFolder(phone.folder, folder));
-    });
-    return found == phones.end() ? QString() : found->name;
-}
-
-OpeningState openingStateOf(bool hasLogic, bool readDone, bool compiling, bool linked, const QString& phoneName,
-                            bool expectsPhone, bool waitForPhone)
+OpeningState openingStateOf(bool hasLogic, bool readDone, bool compiling)
 {
     if (!hasLogic) {
         return {};
     }
     if (!readDone) {
-        return {.step = OpeningStep::Reading, .phone = {}, .done = false, .noPhone = false};
+        return {.step = OpeningStep::Reading, .done = false};
     }
     if (compiling) {
-        return {.step = OpeningStep::Compiling, .phone = {}, .done = false, .noPhone = false};
+        return {.step = OpeningStep::Compiling, .done = false};
     }
-    if (linked) {
-        return {.step = OpeningStep::None, .phone = phoneName, .done = true, .noPhone = false};
+    return {};
+}
+
+QVariantMap openingProgressOf(const OpeningState& state, const QString& name)
+{
+    const int index = state.done ? static_cast<int>(kOpeningSteps) : static_cast<int>(state.step);
+    return {{QStringLiteral("step"), openingStepName(state.step)},
+            {QStringLiteral("index"), index},
+            {QStringLiteral("count"), static_cast<int>(kOpeningSteps)},
+            {QStringLiteral("done"), state.done},
+            {QStringLiteral("name"), name}};
+}
+
+bool debugReadyOf(bool openingComplete, bool canRun, bool taskWindow, bool debugging)
+{
+    if (taskWindow) {
+        return false;
     }
-    if (waitForPhone) {
-        return {.step = OpeningStep::Connecting, .phone = {}, .done = false, .noPhone = false};
-    }
-    return {.step = OpeningStep::None, .phone = {}, .done = true, .noPhone = expectsPhone};
+    return debugging || (openingComplete && canRun);
 }
 
 MigrationOffer migrationOfferOf(const gs::bp::MigrationState& state, const gs::bp::MigrationOfferView& offer)
@@ -542,8 +528,6 @@ QString openingStepName(OpeningStep step)
         return QStringLiteral("reading");
     case OpeningStep::Compiling:
         return QStringLiteral("compiling");
-    case OpeningStep::Connecting:
-        return QStringLiteral("connecting");
     case OpeningStep::None:
         break;
     }

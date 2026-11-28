@@ -873,90 +873,56 @@ TEST_CASE("ADR-0091: a task folder's task.ts is its logic entry")
     CHECK(gs::app::logicEntryIn(dir.path()) == QStringLiteral("task.ts"));
 }
 
-TEST_CASE("R12: the opening card ends when no phone is mirroring, and waits while a mirroring phone has not started the logic")
+TEST_CASE("R12: opening finishes once the files are read and the blueprints are compiled, with no phone in the steps at all")
 {
-    const OpeningState plain = openingStateOf(true, true, false, false, {}, true, false);
-    CHECK(plain.done);
-    CHECK(plain.step == OpeningStep::None);
-    CHECK(plain.noPhone);
+    const OpeningState done = openingStateOf(true, true, false);
+    CHECK(done.done);
+    CHECK(done.step == OpeningStep::None);
 
-    const OpeningState waiting = openingStateOf(true, true, false, false, {}, true, true);
-    CHECK_FALSE(waiting.done);
-    CHECK(waiting.step == OpeningStep::Connecting);
-    CHECK_FALSE(waiting.noPhone);
-    CHECK(waiting.phone.isEmpty());
+    const OpeningState reading = openingStateOf(true, false, false);
+    CHECK_FALSE(reading.done);
+    CHECK(reading.step == OpeningStep::Reading);
 
-    const OpeningState linked = openingStateOf(true, true, false, true, QStringLiteral("Pixel 8"), true, true);
-    CHECK(linked.done);
-    CHECK(linked.step == OpeningStep::None);
-    CHECK_FALSE(linked.noPhone);
-    CHECK(linked.phone == QStringLiteral("Pixel 8"));
+    const OpeningState compiling = openingStateOf(true, true, true);
+    CHECK_FALSE(compiling.done);
+    CHECK(compiling.step == OpeningStep::Compiling);
 
-    const OpeningState justLinked = openingStateOf(true, true, false, true, QStringLiteral("Pixel 8"), false, false);
-    CHECK(justLinked.done);
-    CHECK(justLinked.phone == QStringLiteral("Pixel 8"));
-    CHECK_FALSE(justLinked.noPhone);
-
-    CHECK(openingStateOf(true, false, false, false, {}, false, false).step == OpeningStep::Reading);
-    CHECK_FALSE(openingStateOf(true, false, false, false, {}, false, false).done);
-    CHECK(openingStateOf(true, true, true, false, {}, false, false).step == OpeningStep::Compiling);
-    CHECK_FALSE(openingStateOf(true, true, true, false, {}, false, false).done);
-
-    const OpeningState noLogic = openingStateOf(false, false, false, false, {}, false, false);
+    const OpeningState noLogic = openingStateOf(false, false, false);
     CHECK(noLogic.done);
-    CHECK_FALSE(noLogic.noPhone);
+    CHECK(noLogic.step == OpeningStep::None);
 
     CHECK(openingStepName(OpeningStep::Reading) == QStringLiteral("reading"));
     CHECK(openingStepName(OpeningStep::Compiling) == QStringLiteral("compiling"));
-    CHECK(openingStepName(OpeningStep::Connecting) == QStringLiteral("connecting"));
     CHECK(openingStepName(OpeningStep::None).isEmpty());
 
-    const OpeningState task = openingStateOf(true, true, false, false, {}, false, false);
-    CHECK(task.done);
-    CHECK_FALSE(task.noPhone);
+    const QVariantMap finished = openingProgressOf(done, QStringLiteral("aa"));
+    CHECK(finished.value(QStringLiteral("done")).toBool());
+    CHECK(finished.value(QStringLiteral("step")).toString().isEmpty());
+    CHECK(finished.value(QStringLiteral("index")).toInt() == 2);
+    CHECK(finished.value(QStringLiteral("count")).toInt() == 2);
+    CHECK(finished.value(QStringLiteral("name")).toString() == QStringLiteral("aa"));
+
+    const QVariantMap started = openingProgressOf(reading, QStringLiteral("aa"));
+    CHECK_FALSE(started.value(QStringLiteral("done")).toBool());
+    CHECK(started.value(QStringLiteral("step")).toString() == QStringLiteral("reading"));
+    CHECK(started.value(QStringLiteral("index")).toInt() == 1);
+
+    const QVariantMap compilingNow = openingProgressOf(compiling, QStringLiteral("aa"));
+    CHECK_FALSE(compilingNow.value(QStringLiteral("done")).toBool());
+    CHECK(compilingNow.value(QStringLiteral("step")).toString() == QStringLiteral("compiling"));
+    CHECK(compilingNow.value(QStringLiteral("index")).toInt() == 2);
 }
 
-TEST_CASE("R12: a task or component window never waits for a phone, and a profile window waits only for one that can start")
+TEST_CASE("R12: debugging is offered only once the logic is open and a phone can run it, and never in a task window")
 {
-    CHECK_FALSE(openingExpectsPhone(true, false));
-    CHECK_FALSE(openingExpectsPhone(false, true));
-    CHECK_FALSE(openingExpectsPhone(true, true));
-    CHECK(openingExpectsPhone(false, false));
-
-    const std::vector<OpeningPhone> phones{
-        {.name = QStringLiteral("Pixel 8"), .folder = QStringLiteral("D:/profiles/aa"), .started = false,
-         .running = false, .halted = false, .error = false},
-        {.name = QStringLiteral("Phone 2"), .folder = QStringLiteral("D:/profiles/bb"), .started = false,
-         .running = true, .halted = true, .error = false},
-    };
-    CHECK(openingPhoneCanStart(phones.at(0)));
-    CHECK_FALSE(openingPhoneCanStart(phones.at(1)));
-
-    CHECK(openingWaitsForPhone(phones, QStringLiteral("D:/profiles/aa")));
-    CHECK_FALSE(openingWaitsForPhone(phones, QStringLiteral("D:/profiles/bb")));
-    CHECK_FALSE(openingWaitsForPhone(phones, QStringLiteral("D:/profiles/cc")));
-
-    std::vector<OpeningPhone> gone = phones;
-    gone.at(0).error = true;
-    CHECK_FALSE(openingWaitsForPhone(gone, QStringLiteral("D:/profiles/aa")));
-    CHECK_FALSE(openingWaitsForPhone({}, QStringLiteral("D:/profiles/aa")));
-
-    const std::vector<OpeningPhone> started{
-        {.name = QStringLiteral("Pixel 8"), .folder = QStringLiteral("D:/profiles/aa"), .started = true,
-         .running = true, .halted = false, .error = false},
-        {.name = QStringLiteral("Phone 2"), .folder = QStringLiteral("D:/profiles/bb"), .started = false,
-         .running = false, .halted = false, .error = false},
-    };
-    CHECK(openingLinkedPhone(started, QStringLiteral("D:/profiles/aa"), true) == QStringLiteral("Pixel 8"));
-    CHECK(openingLinkedPhone(started, QStringLiteral("D:/profiles/bb"), true).isEmpty());
-    CHECK(openingLinkedPhone(started, QStringLiteral("D:/profiles/bb"), false) == QStringLiteral("Pixel 8"));
-    CHECK(openingLinkedPhone({}, QStringLiteral("D:/profiles/aa"), false).isEmpty());
-
-    const OpeningState task = openingStateOf(true, true, false,
-                                             !openingLinkedPhone(started, QStringLiteral("D:/profiles/aa"), false).isEmpty(),
-                                             QStringLiteral("Pixel 8"), openingExpectsPhone(true, false), false);
-    CHECK(task.done);
-    CHECK_FALSE(task.noPhone);
+    CHECK_FALSE(debugReadyOf(false, false, false, false));
+    CHECK_FALSE(debugReadyOf(true, false, false, false));
+    CHECK_FALSE(debugReadyOf(false, true, false, false));
+    CHECK(debugReadyOf(true, true, false, false));
+    CHECK(debugReadyOf(true, false, false, true));
+    CHECK(debugReadyOf(false, false, false, true));
+    CHECK_FALSE(debugReadyOf(true, true, true, false));
+    CHECK_FALSE(debugReadyOf(true, true, true, true));
 }
 
 TEST_CASE("R12: a syntax problem says its English words only in the details, and the sentence is the translated one")

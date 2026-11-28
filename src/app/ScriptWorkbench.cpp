@@ -993,15 +993,10 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
 
 void ScriptWorkbench::prepare()
 {
-    m_opening.insert(QStringLiteral("step"), m_hasLogic ? QStringLiteral("reading") : QString());
-    m_opening.insert(QStringLiteral("index"), m_hasLogic ? 1 : 3);
-    m_opening.insert(QStringLiteral("count"), 3);
-    m_opening.insert(QStringLiteral("done"), !m_hasLogic);
-    m_opening.insert(QStringLiteral("noPhone"), false);
-    m_opening.insert(QStringLiteral("phone"), QString());
-    m_opening.insert(QStringLiteral("name"), m_name);
+    m_opening = openingProgressOf(openingStateOf(m_hasLogic, false, false), m_name);
     m_openingComplete = !m_hasLogic;
     emit openingChanged();
+    refreshDebugReady();
     QMetaObject::invokeMethod(this, &ScriptWorkbench::readLogic, Qt::QueuedConnection);
 }
 
@@ -1021,47 +1016,18 @@ void ScriptWorkbench::noteOpening()
         return;
     }
     const bool compiling = checking() || m_types.state() != QProcess::NotRunning;
-    std::vector<OpeningPhone> phones;
-    phones.reserve(m_phoneStates.size());
-    for (const LogicPhone& phone : m_phoneStates) {
-        phones.push_back({.name = phone.name,
-                          .folder = phone.folder,
-                          .started = phone.started,
-                          .running = phone.running,
-                          .halted = phone.halted,
-                          .error = !phone.error.isEmpty()});
+    const OpeningState state = openingStateOf(m_hasLogic, m_readDone, compiling);
+    const bool wasComplete = std::exchange(m_openingComplete, state.done);
+    QVariantMap progress = openingProgressOf(state, m_name);
+    if (progress != m_opening) {
+        m_opening = std::move(progress);
+        emit openingChanged();
     }
-    const bool expectsPhone = openingExpectsPhone(!m_task.isEmpty(), !m_component.isEmpty());
-    const QString linkedPhone = openingLinkedPhone(phones, m_folder, expectsPhone);
-    const bool linked = !linkedPhone.isEmpty();
-    const bool waitForPhone = expectsPhone && openingWaitsForPhone(phones, m_folder);
-    const OpeningState state = openingStateOf(m_hasLogic, m_readDone, compiling, linked, linkedPhone, expectsPhone,
-                                              waitForPhone);
-    const QString step = openingStepName(state.step);
-    const QString phone = state.phone;
-    const bool done = state.done;
-    const int index = state.done ? 3 : static_cast<int>(state.step);
-    const bool noPhone = state.noPhone;
-    if (m_opening.value(QStringLiteral("step")).toString() == step &&
-        m_opening.value(QStringLiteral("done")).toBool() == done &&
-        m_opening.value(QStringLiteral("noPhone")).toBool() == noPhone &&
-        m_opening.value(QStringLiteral("phone")).toString() == phone &&
-        m_opening.value(QStringLiteral("name")).toString() == m_name) {
-        return;
-    }
-    m_opening.insert(QStringLiteral("step"), step);
-    m_opening.insert(QStringLiteral("index"), index);
-    m_opening.insert(QStringLiteral("count"), 3);
-    m_opening.insert(QStringLiteral("done"), done);
-    m_opening.insert(QStringLiteral("noPhone"), noPhone);
-    m_opening.insert(QStringLiteral("phone"), phone);
-    m_opening.insert(QStringLiteral("name"), m_name);
-    emit openingChanged();
-    if (done) {
-        m_openingComplete = true;
+    if (state.done && !wasComplete) {
         qInfo("logic window for %s: open after %lld ms", qUtf8Printable(m_folder),
               static_cast<long long>(m_openClock.isValid() ? m_openClock.elapsed() : -1));
     }
+    refreshDebugReady();
 }
 
 ScriptWorkbench::~ScriptWorkbench()
@@ -2178,6 +2144,7 @@ void ScriptWorkbench::debug(bool on)
         stopDebugRecord();
     }
     emit debugChanged();
+    refreshDebugReady();
 }
 
 void ScriptWorkbench::stopDebugRecord()
@@ -3129,6 +3096,17 @@ void ScriptWorkbench::refreshRun()
     m_logicState = state;
     m_lastError = error;
     emit runChanged();
+    refreshDebugReady();
+}
+
+void ScriptWorkbench::refreshDebugReady()
+{
+    const bool ready = debugReadyOf(m_openingComplete, m_canRun, !m_task.isEmpty(), m_debugging);
+    if (ready == m_debugReady) {
+        return;
+    }
+    m_debugReady = ready;
+    emit debugChanged();
 }
 
 void ScriptWorkbench::refreshThumbnail()
@@ -3256,8 +3234,7 @@ void ScriptWorkbench::setComponent(const QString& ref, bool locked)
     m_component = ref;
     m_locked = locked;
     if (changed) {
-        m_openingComplete = false;
-        noteOpening();
+        refreshDebugReady();
     }
     emit componentChanged();
 }
@@ -3284,9 +3261,7 @@ void ScriptWorkbench::setTask(const QString& id)
         return;
     }
     m_task = id;
-    m_openingComplete = false;
     refreshRun();
-    noteOpening();
     emit runChanged();
 }
 

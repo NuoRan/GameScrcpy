@@ -11,6 +11,7 @@
 #include <QString>
 #include <QStringList>
 #include <QStringView>
+#include <QVariantMap>
 
 #include <cstdint>
 #include <functional>
@@ -129,35 +130,20 @@ void localizeProblem(ScriptProblem& problem);
 [[nodiscard]] QString replayNoteOf(int operations, bool ok, const QString& name, const QString& ended);
 [[nodiscard]] QString consoleSummaryOf(const gs::script::Report& report);
 
-enum class OpeningStep : std::uint8_t { None, Reading, Compiling, Connecting };
+enum class OpeningStep : std::uint8_t { None, Reading, Compiling };
+
+inline constexpr std::size_t kOpeningSteps = 2;
 
 struct OpeningState {
     OpeningStep step = OpeningStep::None;
-    QString phone;
     bool done = true;
-    bool noPhone = false;
 };
 
-struct OpeningPhone {
-    QString name;
-    QString folder;
-    bool started = false;
-    bool running = false;
-    bool halted = false;
-    bool error = false;
-};
+[[nodiscard]] OpeningState openingStateOf(bool hasLogic, bool readDone, bool compiling);
 
-[[nodiscard]] bool openingExpectsPhone(bool task, bool component);
+[[nodiscard]] QVariantMap openingProgressOf(const OpeningState& state, const QString& name);
 
-[[nodiscard]] bool openingPhoneCanStart(const OpeningPhone& phone);
-
-[[nodiscard]] bool openingWaitsForPhone(const std::vector<OpeningPhone>& phones, const QString& folder);
-
-[[nodiscard]] QString openingLinkedPhone(const std::vector<OpeningPhone>& phones, const QString& folder,
-                                        bool sameFolderOnly);
-
-[[nodiscard]] OpeningState openingStateOf(bool hasLogic, bool readDone, bool compiling, bool linked,
-                                          const QString& phoneName, bool expectsPhone, bool waitForPhone);
+[[nodiscard]] bool debugReadyOf(bool openingComplete, bool canRun, bool taskWindow, bool debugging);
 
 struct MigrationOffer {
     bool canMigrate = false;
