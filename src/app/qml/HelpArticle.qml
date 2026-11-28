@@ -172,7 +172,7 @@ Column {
     Item {
         width: parent.width
         visible: (article.shown.hero ?? "") !== ""
-        height: visible ? heroPanel.height + Theme.space.md : 0
+        height: (article.shown.hero ?? "") !== "" ? heroPanel.height + Theme.space.md : 0
 
         Rectangle {
             id: heroPanel
@@ -225,7 +225,7 @@ Column {
     Item {
         width: parent.width
         visible: article.hasNeighbour
-        height: visible ? Theme.space.x4 + neighbours.height : 0
+        height: article.hasNeighbour ? Theme.space.x4 + neighbours.height : 0
 
         Item {
             id: neighbours

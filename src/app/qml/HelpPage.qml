@@ -19,8 +19,8 @@ Item {
     property var tourChapters: []
     readonly property bool searching: HelpLibrary.query.trim() !== ""
     readonly property bool reading: page.current !== ""
-    readonly property var shown: page.visible && page.reading ? HelpLibrary.article(page.current, HelpLibrary.language) : ({})
-    readonly property var homeData: page.visible && !page.reading ? HelpLibrary.home(HelpLibrary.language) : ({})
+    readonly property var shown: page.reading ? HelpLibrary.article(page.current, HelpLibrary.language) : ({})
+    readonly property var homeData: !page.reading ? HelpLibrary.home(HelpLibrary.language) : ({})
     readonly property string problem: HelpLibrary.problem ?? ""
     readonly property bool inReference: page.current === "api" || page.current.startsWith("api/")
     readonly property real readable: page.reading && (page.shown.layout ?? "guide") === "guide"
@@ -146,6 +146,7 @@ Item {
     }
 
     onShownChanged: page.settleAnchor()
+    onVisibleChanged: page.settleAnchor()
 
     function scrollTo(item: Item) {
         const point = item.mapToItem(column, 0, 0)

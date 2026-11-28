@@ -1249,7 +1249,7 @@ if(GS_BUILD_APP)
                                    ui/app/tst_ai_window.qml ui/app/tst_bento_layout.qml ui/app/tst_tray_menu.qml
                                    ui/app/tst_command_palette.qml ui/app/tst_logic_import.qml
                                    ui/app/tst_adb_console.qml ui/app/tst_task_runs.qml ui/app/tst_start_panel.qml
-                                   ui/app/tst_help_home.qml ui/app/tst_profiles_page.qml
+                                   ui/app/tst_help_home.qml ui/app/tst_help_page.qml ui/app/tst_profiles_page.qml
                                    ui/app/tst_wireless_section.qml ui/app/tst_rename_profile.qml
                                    ui/app/tst_volume_panel.qml ui/app/tst_batch_bar.qml
                                    ui/app/tst_global_search_field.qml)
