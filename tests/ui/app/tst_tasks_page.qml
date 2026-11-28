@@ -171,7 +171,7 @@ Item {
             verify(findChild(card, "taskRunCardTitle").text.startsWith("Demo task · "))
             card.close()
             tryVerify(() => !card.opened)
-            verify(TaskRecords.calls.some(call => call.call === "closeRun"))
+            tryVerify(() => TaskRecords.calls.some(call => call.call === "closeRun"))
         }
 
         function test_R12_aHistoryRowWithoutAStoredRunOffersNoRunEntry() {
