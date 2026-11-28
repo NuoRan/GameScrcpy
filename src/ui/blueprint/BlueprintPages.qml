@@ -23,6 +23,8 @@ Item {
     }
     property var tabRects: new Map()
     property bool renameScrolled: false
+    property var deletePage: null
+    property var undoDelete: null
 
     signal pageChosen(string key)
     signal crumbChosen(string key)
@@ -61,7 +63,7 @@ Item {
             strip.startRename(page)
             event.accepted = true
         } else if (event.key === Qt.Key_Delete) {
-            strip.pageDeleted(String(page.key))
+            strip.deletePageNow(page)
             event.accepted = true
         }
     }
@@ -112,6 +114,22 @@ Item {
             return
         pageMenu.page = page
         pageMenu.popup(at.x, at.y)
+    }
+
+    function deletePageNow(page: var) {
+        if (page === null)
+            return
+        const key = String(page.key ?? "")
+        const ask = strip.deletePage
+        if (typeof ask !== "function") {
+            strip.pageDeleted(key)
+            return
+        }
+        const problem = String(ask(key) ?? "")
+        if (problem !== "")
+            return
+        deleteNotice.text = qsTr("Deleted the page “%1”").arg(String(page.title ?? key))
+        deleteNotice.open()
     }
 
     function renameAnchor(item: Item): rect {
@@ -350,10 +368,10 @@ Item {
             danger: true
             text: qsTr("Delete")
             onTriggered: {
-                const key = String((pageMenu.page ?? {}).key ?? "")
+                const target = pageMenu.page
                 pageMenu.page = null
                 strip.renaming = ""
-                strip.pageDeleted(key)
+                strip.deletePageNow(target)
             }
         }
     }
@@ -447,6 +465,17 @@ Item {
                     onClicked: strip.crumbChosen(crumb.modelData.key ?? "")
                 }
             }
+        }
+    }
+
+    Toast {
+        id: deleteNotice
+
+        objectName: "bpPageDeletedNotice"
+        actionText: qsTr("Undo")
+        onActionTriggered: {
+            if (typeof strip.undoDelete === "function")
+                strip.undoDelete()
         }
     }
 

@@ -1468,7 +1468,13 @@ Item {
                 onCrumbChosen: key => blueprintModel.page = key
                 onParentChosen: view.openParent()
                 onPageRenamed: (key, name) => view.report(blueprintModel.renameMember("graph:" + key, name))
-                onPageDeleted: key => view.report(blueprintModel.deleteMember("graph:" + key))
+                deletePage: key => {
+                    const problem = blueprintModel.deleteMember("graph:" + key)
+                    if (problem !== "")
+                        view.report(problem)
+                    return problem
+                }
+                undoDelete: () => view.undo()
             }
         }
 

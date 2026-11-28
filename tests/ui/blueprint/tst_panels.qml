@@ -322,6 +322,9 @@ Item {
             modelSidebar.collapsed = {}
             modelSidebar.expanded = {}
             renameTabs.renaming = ""
+            renameTabs.deletePage = null
+            renameTabs.undoDelete = null
+            findChild(renameTabs, "bpPageDeletedNotice").close()
             switchingTabs.renaming = ""
             switchingTabs.shownPage = "s1"
             switchingTabs.shownPages = [{ key: "s1", title: "Events", icon: "workflow", kind: "events" },
@@ -596,6 +599,32 @@ Item {
             keyClick(Qt.Key_F2)
             compare(deletedPages.count, 1)
             compare(renameTabs.renaming, "")
+        }
+
+        function test_R12_deletingAPageFromTheTabStripOffersUndo() {
+            const asked = []
+            let undos = 0
+            renameTabs.deletePage = key => {
+                asked.push(key)
+                return ""
+            }
+            renameTabs.undoDelete = () => ++undos
+            renameTabs.current = "g1"
+            renameTabs.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => renameTabs.activeFocus)
+            keyClick(Qt.Key_Delete)
+            compare(deletedPages.count, 0)
+            compare(asked.length, 1)
+            compare(asked[0], "g1")
+            const notice = findChild(renameTabs, "bpPageDeletedNotice")
+            verify(notice !== null)
+            tryVerify(() => notice.visible)
+            compare(notice.text, "Deleted the page “Events”")
+            const undo = findChild(notice, "action")
+            verify(undo !== null)
+            mouseClick(undo, undo.width / 2, undo.height / 2)
+            compare(undos, 1)
+            tryVerify(() => !notice.visible)
         }
 
         function test_R12_thePageTabStripIsOneTabStopWithArrowKeys() {
