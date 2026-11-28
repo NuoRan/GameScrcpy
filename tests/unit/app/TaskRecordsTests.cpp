@@ -699,6 +699,23 @@ TEST_CASE("R12: clearing records when only a run still going is left counts as d
     CHECK(undo.count() == 0);
 }
 
+TEST_CASE("R12: clearing all the records when there are none succeeds and leaves nothing to undo")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    UndoActions undo;
+    Trash trash(pathOf(root) / "trash", Trash::kDefaultKeepDays, &undo);
+    TaskRecords records(pathOf(root));
+    records.setTrash(&trash);
+    REQUIRE(records.runs()->count() == 0);
+
+    CHECK(records.clearAll());
+    CHECK(records.runs()->count() == 0);
+    CHECK(records.keepProblem().isEmpty());
+    CHECK(undo.count() == 0);
+    CHECK(trash.count() == 0);
+}
+
 TEST_CASE("R12: a run whose folder is gone no longer blocks clearing the records of its task")
 {
     QTemporaryDir root;
