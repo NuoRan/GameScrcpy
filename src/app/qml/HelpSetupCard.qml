@@ -181,8 +181,8 @@ Rectangle {
                     Keys.onSpacePressed: card.chosen = dot.index
                     Keys.onReturnPressed: card.chosen = dot.index
                     Keys.onEnterPressed: card.chosen = dot.index
-                    Keys.onUpPressed: event => card.moveDot(-1, dot.index, event)
-                    Keys.onDownPressed: event => card.moveDot(1, dot.index, event)
+                    Keys.onLeftPressed: event => card.moveDot(-1, dot.index, event)
+                    Keys.onRightPressed: event => card.moveDot(1, dot.index, event)
 
                     FocusRing {
                         visible: dot.activeFocus

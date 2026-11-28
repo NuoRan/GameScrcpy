@@ -154,14 +154,14 @@ Item {
             keyClick(Qt.Key_Return)
             compare(card.chosen, 1)
 
-            keyClick(Qt.Key_Up)
+            keyClick(Qt.Key_Left)
             compare(card.chosen, 0)
             verify(list[0].activeFocus)
 
             keyClick(Qt.Key_Space)
             compare(card.chosen, 0)
 
-            keyClick(Qt.Key_Up)
+            keyClick(Qt.Key_Left)
             compare(card.chosen, 0)
         }
     }
