@@ -62,6 +62,7 @@ T.Popup {
     Timer {
         id: stay
 
+        objectName: "volumeStay"
         interval: Theme.motion.volumeStay
         onTriggered: {
             if (!hover.hovered && !track.dragging && !panel.keyboardOpened)

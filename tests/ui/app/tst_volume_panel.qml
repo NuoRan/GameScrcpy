@@ -61,7 +61,8 @@ Item {
             tryVerify(() => panel.opened)
             const track = findChild(panel.contentItem, "volumeTrack")
             tryVerify(() => track.activeFocus)
-            wait(Theme.motion.volumeStay + Theme.motion.fadeIn)
+            verify(panel.keyboardOpened)
+            verify(!findChild(panel, "volumeStay").running)
             verify(panel.visible)
             keyClick(Qt.Key_Escape)
             tryVerify(() => !panel.visible)
@@ -72,6 +73,8 @@ Item {
             verify(!anchorButton.activeFocus)
             panel.open()
             tryVerify(() => panel.opened)
+            verify(!panel.keyboardOpened)
+            verify(findChild(panel, "volumeStay").running)
             tryVerify(() => !panel.visible, Theme.motion.volumeStay * 2)
         }
 
@@ -86,7 +89,8 @@ Item {
             tryVerify(() => panel.opened)
             const track = findChild(panel.contentItem, "volumeTrack")
             tryVerify(() => track.activeFocus)
-            wait(Theme.motion.volumeStay + Theme.motion.fadeIn)
+            verify(panel.keyboardOpened)
+            verify(!findChild(panel, "volumeStay").running)
             verify(panel.visible)
         }
     }
