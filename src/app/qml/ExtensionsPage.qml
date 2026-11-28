@@ -376,6 +376,16 @@ Item {
         settingsSheet.openFor(entry)
     }
 
+    function installQuietUpdate(fileUrl: string): bool {
+        const record = ExtensionHost.inspect(fileUrl)
+        if (record.ok !== true || record.changes === undefined || record.changes === null
+            || record.changes.needsConsent === true || ExtensionHost.installing
+            || ExtensionUpdates.states[record.id ?? ""]?.needsPermissions === true)
+            return false
+        ExtensionHost.installPackage(fileUrl)
+        return true
+    }
+
     component DetailHead: Text {
         width: parent ? parent.width : 0
         topPadding: Theme.space.md + Theme.space.xxs
@@ -759,7 +769,7 @@ Item {
 
                 Item {
                     width: parent.width
-                    height: checkUpdates.height
+                    height: Math.max(checkUpdates.height, updateAll.height)
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
@@ -771,17 +781,38 @@ Item {
                         font: Theme.type.small.font
                     }
 
-                    Button {
-                        id: checkUpdates
-
-                        objectName: "checkUpdates"
+                    Row {
                         anchors.right: parent.right
-                        small: true
-                        visible: ExtensionUpdates.sources > 0
-                        enabled: !ExtensionUpdates.checking
-                        iconName: "refresh"
-                        text: ExtensionUpdates.checking ? qsTr("Checking…") : qsTr("Check for updates")
-                        onClicked: ExtensionUpdates.check()
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.space.sm
+
+                        Button {
+                            id: checkUpdates
+
+                            objectName: "checkUpdates"
+                            small: true
+                            visible: ExtensionUpdates.sources > 0
+                            enabled: !ExtensionUpdates.checking
+                            iconName: "refresh"
+                            text: ExtensionUpdates.checking ? qsTr("Checking…") : qsTr("Check for updates")
+                            onClicked: ExtensionUpdates.check()
+                        }
+
+                        Button {
+                            id: updateAll
+
+                            objectName: "updateAll"
+                            small: true
+                            visible: page.updateCount > 0 || ExtensionUpdates.updatingAll
+                            enabled: !ExtensionUpdates.checking && !ExtensionUpdates.updatingAll
+                                     && ExtensionUpdates.downloading === "" && !ExtensionHost.installing
+                                     && !page.bisecting
+                            busy: ExtensionUpdates.updatingAll
+                            iconName: "refresh"
+                            text: ExtensionUpdates.updatingAll ? qsTr("Updating… %n left", "", ExtensionUpdates.queued)
+                                                               : qsTr("Update all")
+                            onClicked: ExtensionUpdates.updateAll()
+                        }
                     }
                 }
 
@@ -879,7 +910,8 @@ Item {
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
                                 enabled: updateCard.fetching
-                                         || (ExtensionUpdates.downloading === "" && !ExtensionHost.installing && !page.bisecting)
+                                         || (ExtensionUpdates.downloading === "" && !ExtensionUpdates.updatingAll
+                                             && !ExtensionHost.installing && !page.bisecting)
                                 small: true
                                 tone: updateCard.fetching ? "ghost" : "primary"
                                 text: updateCard.fetching ? qsTr("Cancel") : qsTr("Update")
@@ -1470,7 +1502,8 @@ Item {
                         objectName: "detailsUpdate"
                         tiny: true
                         tone: "primary"
-                        enabled: ExtensionUpdates.downloading === "" && !ExtensionHost.installing && !page.bisecting
+                        enabled: ExtensionUpdates.downloading === "" && !ExtensionUpdates.updatingAll
+                                 && !ExtensionHost.installing && !page.bisecting
                         text: qsTr("Update")
                         onClicked: {
                             ExtensionUpdates.update(detailsDialog.shown.id)

@@ -897,7 +897,9 @@ Window {
                 return
             }
             rail.currentIndex = 3
-            root.confirmDownloaded(fileUrl, source, "update")
+            const page = extensionsPage.ensure() as ExtensionsPage
+            if (page === null || !page.installQuietUpdate(fileUrl))
+                root.confirmDownloaded(fileUrl, source, "update")
         }
 
         function onFailed(message: string) {

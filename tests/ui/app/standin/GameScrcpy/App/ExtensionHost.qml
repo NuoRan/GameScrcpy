@@ -15,6 +15,8 @@ QtObject {
     property var tours: []
     property bool installing: false
     property var bisect: ({})
+    property var inspectResult: ({})
+    property var installs: []
 
     function setValue(path, value) {
         const next = Object.assign({}, values)
@@ -84,5 +86,13 @@ QtObject {
 
     function startBisect() {
         return true
+    }
+
+    function inspect(fileOrUrl) {
+        return inspectResult
+    }
+
+    function installPackage(fileOrUrl) {
+        installs = installs.concat([fileOrUrl])
     }
 }
