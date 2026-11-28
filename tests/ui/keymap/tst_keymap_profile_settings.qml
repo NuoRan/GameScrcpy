@@ -78,5 +78,30 @@ Item {
             field.submit()
             compare(field.errorText, "")
         }
+
+        function test_R12_escapeRestoresTheNameInsteadOfCommittingIt() {
+            const field = findChild(test.editor, "profileNameField")
+            verify(field !== null)
+            field.forceActiveFocus()
+            field.text = "Sprint"
+            test.keyClick(Qt.Key_Escape)
+            compare(field.text, "Walk")
+            compare(ProfileLibrary.calls.length, 0)
+            verify(field.activeFocus)
+            field.text = "Run"
+            field.submit()
+            compare(ProfileLibrary.calls.length, 1)
+            compare(ProfileLibrary.calls[0].name, "Run")
+        }
+
+        function test_R12_escapeRestoresTheLinkedGameInsteadOfCommittingIt() {
+            const field = findChild(test.editor, "profileGameField")
+            verify(field !== null)
+            field.forceActiveFocus()
+            field.text = "com.example.other"
+            test.keyClick(Qt.Key_Escape)
+            compare(field.text, "")
+            compare(ProfileLibrary.calls.length, 0)
+        }
     }
 }

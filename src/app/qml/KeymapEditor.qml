@@ -2327,6 +2327,12 @@ Item {
                                     const problem = ProfileLibrary.lastRenameProblem()
                                     errorText = problem !== "" ? problem : qsTr("Could not rename the profile")
                                 }
+                                Keys.onEscapePressed: event => {
+                                    if (typed || replaced)
+                                        revert()
+                                    else
+                                        event.accepted = false
+                                }
                             }
                         }
 
@@ -2344,6 +2350,12 @@ Item {
                                 onEdited: entered => {
                                     if (!ProfileLibrary.setApp(profileColumn.entry.id, entered.trim()))
                                         errorText = qsTr("Could not link the game")
+                                }
+                                Keys.onEscapePressed: event => {
+                                    if (typed || replaced)
+                                        revert()
+                                    else
+                                        event.accepted = false
                                 }
                             }
                         }
