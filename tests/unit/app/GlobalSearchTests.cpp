@@ -305,6 +305,30 @@ TEST_CASE("R12: a setting result names the group it sits in on the settings page
     CHECK(asked == QStringList{QStringLiteral("video/video.maxFps")});
 }
 
+TEST_CASE("R12: the settings search counts each group by the rows it finds, and the counts add up to the result count")
+{
+    const Application app;
+    gs::app::SettingsCatalog catalog;
+    for (const QString& query : {QStringLiteral("fps"), QStringLiteral("frame rate"), QStringLiteral("recording"),
+                                 QStringLiteral("toolbar"), QStringLiteral("logon")}) {
+        catalog.setQuery(query);
+        const QVariantMap groups = catalog.groupHits();
+        int counted = 0;
+        for (auto each = groups.constBegin(); each != groups.constEnd(); ++each) {
+            CHECK(each.value().toInt() > 0);
+            counted += each.value().toInt();
+        }
+        CHECK(counted == catalog.hitCount());
+        CHECK(counted > 0);
+    }
+
+    catalog.setQuery(QStringLiteral("fps"));
+    CHECK(catalog.hitCount() == 2);
+    CHECK(catalog.groupHits().value(QStringLiteral("video")).toInt() == 1);
+    CHECK(catalog.groupHits().value(QStringLiteral("window")).toInt() == 1);
+    CHECK_FALSE(catalog.groupHits().contains(QStringLiteral("recording")));
+}
+
 TEST_CASE("R12: the start-at-logon row is registered as a setting of its own that every search finds")
 {
     const Application app;
