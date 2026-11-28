@@ -59,6 +59,10 @@ Item {
         name: "PopupFollower"
         when: windowShown
 
+        function init() {
+            failOnWarning(/.?/)
+        }
+
         function surfaceAt(popup: var): point {
             verify(popup.background.parent === popup.contentItem.parent)
             return popup.contentItem.parent.mapToItem(null, 0, 0)

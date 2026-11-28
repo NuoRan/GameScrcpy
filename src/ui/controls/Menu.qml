@@ -79,7 +79,7 @@ T.Menu {
     }
 
     onAboutToShow: {
-        const focused = list.Window.activeFocusItem as T.Control
+        const focused = control.parent?.Window.activeFocusItem as T.Control
         control.keyboardOpened = focused !== null && focused.visualFocus
     }
 

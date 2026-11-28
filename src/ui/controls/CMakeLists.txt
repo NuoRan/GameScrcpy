@@ -10,6 +10,7 @@ qt_add_qml_module(gs_ui_controls
     URI GameScrcpy.Controls
     VERSION 1.0
     IMPORT_PATH "${QT_QML_OUTPUT_DIRECTORY}"
+    DEPENDENCIES QtQuick
     SOURCES
         BackdropClock.cpp
         BackdropClock.h
