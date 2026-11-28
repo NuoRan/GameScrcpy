@@ -139,6 +139,23 @@ Window {
                 text: root.session.pictureNote
             }
 
+            AiCorner {
+                objectName: "aloneAiCorner"
+                window: body.keymap !== null && body.keymap.visionShown ? "vision"
+                        : body.keymap !== null && body.keymap.logicShown ? "logic"
+                        : "editor"
+                editorUnsaved: body.keymap !== null && body.keymap.unsaved
+                context: ({
+                    app: root.session.gamePackage,
+                    profile: root.session.profileId,
+                    profileName: root.session.profileName,
+                    selection: body.keymap !== null ? body.keymap.selectionText : "",
+                    blueprint: body.keymap !== null && body.keymap.logicShown && body.keymap.logicView !== null
+                               && body.keymap.logicView.blueprintDocument !== null
+                               ? body.keymap.logicView.blueprintDocument.path : ""
+                })
+            }
+
             Connections {
                 target: root.session
 

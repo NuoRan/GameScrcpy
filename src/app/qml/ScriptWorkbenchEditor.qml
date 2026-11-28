@@ -15,7 +15,7 @@ Item {
     property bool typing: false
     readonly property real lineHeight: edit.lineCount > 0 && edit.contentHeight > 0 ? edit.contentHeight / edit.lineCount
                                                                                       : metrics.height
-    readonly property real gutterWidth: numbers.advanceWidth + 2 * Theme.space.md
+    readonly property real gutterWidth: numbers.advanceWidth + 2 * Theme.space.lg
     readonly property real wave: Theme.space.xxs
     readonly property int currentLine: Math.round(edit.cursorRectangle.y / editor.lineHeight) + 1
     readonly property string lineNumbers: {
@@ -124,7 +124,7 @@ Item {
         id: numbers
 
         font: edit.font
-        text: String(Math.max(99, edit.lineCount))
+        text: String(Math.max(999, edit.lineCount))
     }
 
     Rectangle {
@@ -240,8 +240,8 @@ Item {
             view.revealWanted = false
             const left = edit.x + area.x
             const top = edit.y + area.y
-            if (left - editor.gutterWidth - Theme.space.md < view.contentX)
-                view.contentX = Math.max(0, left - editor.gutterWidth - Theme.space.md)
+            if (left - edit.x < view.contentX)
+                view.contentX = Math.max(0, left - edit.x)
             else if (left + area.width + Theme.space.md > view.contentX + view.width)
                 view.contentX = left + area.width + Theme.space.md - view.width
             if (top < view.contentY)
@@ -266,7 +266,7 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         contentWidth: Math.max(width, edit.x + edit.contentWidth + Theme.space.x3)
-        contentHeight: Math.max(height, edit.contentHeight + 2 * Theme.space.sm)
+        contentHeight: Math.max(height, edit.contentHeight + 2 * Theme.space.lg)
 
         T.ScrollBar.vertical: ScrollBar {}
         T.ScrollBar.horizontal: ScrollBar {}
@@ -284,10 +284,10 @@ Item {
             id: edit
 
             objectName: "code"
-            x: editor.gutterWidth + Theme.space.md
-            y: Theme.space.sm
+            x: editor.gutterWidth
+            y: Theme.space.lg
             width: Math.max(implicitWidth, view.width - x)
-            height: Math.max(implicitHeight, view.height - 2 * Theme.space.sm)
+            height: Math.max(implicitHeight, view.height - 2 * Theme.space.lg)
             textFormat: TextEdit.PlainText
             wrapMode: TextEdit.NoWrap
             readOnly: editor.document.readOnly
@@ -439,12 +439,13 @@ Item {
             }
 
             Text {
+                x: Theme.space.lg
                 y: edit.y
-                width: parent.width - Theme.space.md
+                width: numbers.advanceWidth
                 horizontalAlignment: Text.AlignRight
                 textFormat: Text.PlainText
                 text: editor.lineNumbers
-                color: Theme.colors.textTertiary
+                color: Theme.colors.textDisabled
                 font: edit.font
                 lineHeightMode: Text.FixedHeight
                 lineHeight: editor.lineHeight
@@ -452,8 +453,9 @@ Item {
 
             Text {
                 visible: edit.activeFocus
+                x: Theme.space.lg
                 y: edit.y + edit.cursorRectangle.y
-                width: parent.width - Theme.space.md
+                width: numbers.advanceWidth
                 horizontalAlignment: Text.AlignRight
                 textFormat: Text.PlainText
                 text: String(editor.currentLine)

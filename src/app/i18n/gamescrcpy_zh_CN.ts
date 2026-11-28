@@ -13691,7 +13691,7 @@
     </message>
     <message>
         <source>Rail selection</source>
-        <translation>导航选中块</translation>
+        <translation>导航选中</translation>
     </message>
     <message>
         <source>Slides to the new item, spring smooth 340</source>
@@ -13699,7 +13699,7 @@
     </message>
     <message>
         <source>Segment and tab slider</source>
-        <translation>分段 / 页签滑块</translation>
+        <translation>分段与页签滑块</translation>
     </message>
     <message>
         <source>Spring smooth 340, overshoot 1.25</source>
@@ -13711,7 +13711,7 @@
     </message>
     <message>
         <source>0.94 → 1, bouncy 420; leaves at base 200</source>
-        <translation>0.94 → 1，bouncy 420；退场 base 200</translation>
+        <translation>0.94 → 1，bouncy 420；离开 base 200</translation>
     </message>
     <message>
         <source>Assistant bubble → card</source>
@@ -28283,7 +28283,7 @@
     </message>
     <message>
         <source>Restore this group&apos;s defaults</source>
-        <translation>恢复本组默认</translation>
+        <translation>恢复默认</translation>
     </message>
     <message>
         <source>%1 From %2; when it fails, touches go the normal way.</source>
