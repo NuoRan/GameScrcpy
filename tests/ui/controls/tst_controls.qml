@@ -415,7 +415,25 @@ Item {
             keyClick(Qt.Key_Left)
             compare(tabs.currentIndex, 0)
             keyClick(Qt.Key_Left)
+            compare(tabs.currentIndex, tabs.model.length - 1)
+            keyClick(Qt.Key_Right)
             compare(tabs.currentIndex, 0)
+        }
+
+        function test_R12_homeAndEndReachTheFirstAndLastTabOrSegment() {
+            tabs.currentIndex = 1
+            tabs.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_End)
+            compare(tabs.currentIndex, tabs.model.length - 1)
+            keyClick(Qt.Key_Home)
+            compare(tabs.currentIndex, 0)
+            segmented.currentIndex = 1
+            segmented.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_End)
+            compare(segmented.currentIndex, 2)
+            keyClick(Qt.Key_Home)
+            compare(segmented.currentIndex, 0)
+            tabs.currentIndex = 0
         }
 
         function test_segmentedThumbFollowsAReplacedModel() {

@@ -35,7 +35,11 @@ T.Control {
     }
 
     function step(direction: int) {
-        for (let index = currentIndex + direction; index >= 0 && index < segments.count; index += direction) {
+        control.seek(currentIndex + direction, direction)
+    }
+
+    function seek(from: int, direction: int) {
+        for (let index = from; index >= 0 && index < segments.count; index += direction) {
             if (control.usable(index)) {
                 control.select(index)
                 return
@@ -55,6 +59,15 @@ T.Control {
 
     Keys.onLeftPressed: step(-1)
     Keys.onRightPressed: step(1)
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Home) {
+            seek(0, 1)
+            event.accepted = true
+        } else if (event.key === Qt.Key_End) {
+            seek(segments.count - 1, -1)
+            event.accepted = true
+        }
+    }
 
     background: Rectangle {
         id: well
