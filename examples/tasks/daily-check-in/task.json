@@ -16,12 +16,6 @@
         "materials": [
             "A picture of your game's check-in button, in place of res/check-in.png",
             "A picture shown once checked in, in place of res/done.png"
-        ],
-        "params": {
-            "app": "The package name of the game or app to open.",
-            "button": "The picture the task waits for before tapping.",
-            "done": "The picture that shows the check-in went through.",
-            "waitMs": "How long each picture may take to show up."
-        }
+        ]
     }
 }

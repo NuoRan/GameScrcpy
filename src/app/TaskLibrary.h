@@ -106,6 +106,8 @@ struct ScreenPlan {
 [[nodiscard]] QString taskEntryClashText();
 [[nodiscard]] QString taskEntryMessage(const TaskEntry& entry);
 
+[[nodiscard]] bool isExampleAboutText(const QString& text);
+
 class TaskLibrary final : public QObject
 {
     Q_OBJECT

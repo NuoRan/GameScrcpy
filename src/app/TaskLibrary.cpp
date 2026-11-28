@@ -192,6 +192,25 @@ constexpr std::array<const char*, 13> kExampleLabels{
     GS_TRANSLATE_NOOP("TaskLibrary", "Picture shown once checked in"),
     GS_TRANSLATE_NOOP("TaskLibrary", "Wait for each picture up to (ms)")};
 
+constexpr std::array<const char*, 17> kExampleAboutTexts{
+    GS_TRANSLATE_NOOP("TaskLibrary", "Look for the picture on the phone"),
+    GS_TRANSLATE_NOOP("TaskLibrary", "Tap where it showed up"),
+    GS_TRANSLATE_NOOP("TaskLibrary", "Log where it was tapped"),
+    GS_TRANSLATE_NOOP("TaskLibrary", "Give up after the time you set"),
+    GS_TRANSLATE_NOOP("TaskLibrary", "Wait until the picture shows up"),
+    GS_TRANSLATE_NOOP("TaskLibrary", "Tap where it is, or the place you chose"),
+    GS_TRANSLATE_NOOP("TaskLibrary", "Write a line to the log when it does not show up in time"),
+    GS_TRANSLATE_NOOP("TaskLibrary", "Read your list of places"),
+    GS_TRANSLATE_NOOP("TaskLibrary", "Tap each place in turn, with a pause between taps"),
+    GS_TRANSLATE_NOOP("TaskLibrary", "Go round again as many times as you set"),
+    GS_TRANSLATE_NOOP("TaskLibrary", "Open the app whose package name you set"),
+    GS_TRANSLATE_NOOP("TaskLibrary", "Wait for the check-in button and tap it"),
+    GS_TRANSLATE_NOOP("TaskLibrary", "Wait for the picture that shows it worked"),
+    GS_TRANSLATE_NOOP("TaskLibrary", "Write the result to the log"),
+    GS_TRANSLATE_NOOP("TaskLibrary", "A picture cut from the mirrored picture, in the task's res folder"),
+    GS_TRANSLATE_NOOP("TaskLibrary", "A picture of your game's check-in button, in place of res/check-in.png"),
+    GS_TRANSLATE_NOOP("TaskLibrary", "A picture shown once checked in, in place of res/done.png")};
+
 QString translated(const char* text)
 {
     return QCoreApplication::translate("TaskLibrary", text);
@@ -202,6 +221,15 @@ QString shownLabel(const QString& label)
     const std::string text = label.toStdString();
     const bool known = std::ranges::any_of(kExampleLabels, [&text](const char* each) { return text == each; });
     return known ? translated(text.c_str()) : label;
+}
+
+QString translatedAbout(const QString& text)
+{
+    if (!isExampleAboutText(text)) {
+        return text;
+    }
+    const std::string source = text.toStdString();
+    return translated(source.c_str());
 }
 
 QString freeNameIn(const std::vector<TaskEntry>& entries, const QString& wanted)
@@ -234,10 +262,10 @@ std::optional<TaskExample> exampleIn(const std::filesystem::path& folder)
                                                            : blueprintParamsIn(blueprint.text.toStdString())};
     const QJsonObject about = object.value(QStringLiteral("about")).toObject();
     for (const QJsonValue& step : about.value(QStringLiteral("steps")).toArray()) {
-        example.steps.append(step.toString());
+        example.steps.append(translatedAbout(step.toString()));
     }
     for (const QJsonValue& material : about.value(QStringLiteral("materials")).toArray()) {
-        example.materials.append(material.toString());
+        example.materials.append(translatedAbout(material.toString()));
     }
     const QJsonObject hints = about.value(QStringLiteral("params")).toObject();
     for (auto each = hints.constBegin(); each != hints.constEnd(); ++each) {
@@ -375,6 +403,12 @@ const std::vector<std::string>& notCopied()
     return names;
 }
 
+}
+
+bool isExampleAboutText(const QString& text)
+{
+    const std::string source = text.toStdString();
+    return std::ranges::any_of(kExampleAboutTexts, [&source](const char* each) { return source == each; });
 }
 
 std::vector<TaskParamSpec> taskParamsIn(const QString& code)

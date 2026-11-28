@@ -14,13 +14,6 @@
         ],
         "materials": [
             "A picture cut from the mirrored picture, in the task's res folder"
-        ],
-        "params": {
-            "picture": "The picture to wait for.",
-            "waitMs": "How long the picture may take to show up.",
-            "tapPicture": "Tap where the picture is, or a place of your own.",
-            "atX": "Where to tap across, when not tapping the picture.",
-            "atY": "Where to tap down, when not tapping the picture."
-        }
+        ]
     }
 }
