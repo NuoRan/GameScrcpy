@@ -10,6 +10,7 @@
 #include <QStringList>
 #include <QTemporaryDir>
 
+#include <algorithm>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -397,4 +398,60 @@ TEST_CASE("R10: a blueprint file counts as a use of the component its blocks nam
     const ControlUseSearch search = findControlUses(folder, "hold6");
     CHECK(search.found.size() == 5);
     CHECK(search.unread.isEmpty());
+}
+
+TEST_CASE("R12: a code file lists the blueprints whose nodes name it, with the default library without a file")
+{
+    const std::string caller = R"({"format":"gamescrcpy.blueprint","version":2,"kind":"control",
+        "graphs":[{"id":"g1","kind":"event","name":"按下","nodes":[
+          {"id":"n1","type":"call.library","x":0,"y":0,"data":{"name":"greet"}},
+          {"id":"n2","type":"call.library","x":100,"y":0,"data":{"file":"library.ts","name":"aimAt"}},
+          {"id":"n3","type":"call.blueprint","x":200,"y":0,"data":{"file":"library.gsbp","name":"helper"}},
+          {"id":"n4","type":"event.codeDispatcher","x":300,"y":0,"data":{"name":"shots"}}],
+         "wires":[]}],"variables":[]})";
+    const std::vector<BlueprintUse> alone = blueprintUsesIn(caller, QStringLiteral("按键/F 开火.gsbp"), "library.ts");
+    REQUIRE(alone.size() == 3);
+    CHECK(alone[0].file == QStringLiteral("按键/F 开火.gsbp"));
+    CHECK(alone[0].type == QStringLiteral("call.library"));
+    CHECK(alone[0].name == QStringLiteral("greet"));
+    CHECK(alone[0].lineText.contains(QStringLiteral("\"n1\"")));
+    CHECK(alone[1].name == QStringLiteral("aimAt"));
+    CHECK(alone[1].line > alone[0].line);
+    CHECK(alone[2].type == QStringLiteral("event.codeDispatcher"));
+    CHECK(alone[2].name == QStringLiteral("shots"));
+    CHECK(blueprintUsesIn(caller, QStringLiteral("logic.gsbp"), "library.gsbp").size() == 1);
+    CHECK(blueprintUsesIn(caller, QStringLiteral("logic.gsbp"), "other.ts").empty());
+    CHECK(blueprintUsesIn("{not json", QStringLiteral("a.gsbp"), "library.ts").empty());
+
+    const std::string other = R"({"format":"gamescrcpy.blueprint","version":2,"kind":"profile",
+        "graphs":[{"id":"g2","kind":"event","name":"main","nodes":[
+          {"id":"m1","type":"call.library","x":0,"y":0,"data":{"file":"other.ts","name":"away"}},
+          {"id":"m2","type":"bind.codeDispatcher","x":100,"y":0,"data":{"name":"shots"}}],
+         "wires":[]}],"variables":[]})";
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    write(dir, QStringLiteral("按键/F 开火.gsbp"), QByteArray::fromStdString(caller));
+    write(dir, QStringLiteral("logic.gsbp"), QByteArray::fromStdString(other));
+    write(dir, QStringLiteral("broken.gsbp"), QByteArrayLiteral("{not json"));
+    write(dir, QStringLiteral("library.ts"), QByteArrayLiteral("export function greet() {}\n"));
+    const std::filesystem::path folder = dir.path().toStdWString();
+
+    const BlueprintUseSearch search = findBlueprintUses(folder, "library.ts");
+    REQUIRE(search.found.size() == 4);
+    CHECK(search.unread == QStringList{QStringLiteral("broken.gsbp")});
+    CHECK(search.found[0].file == QStringLiteral("logic.gsbp"));
+    CHECK(search.found[0].type == QStringLiteral("bind.codeDispatcher"));
+    CHECK(search.found[1].file == QStringLiteral("按键/F 开火.gsbp"));
+    CHECK(search.found[1].name == QStringLiteral("greet"));
+    CHECK(search.found[2].name == QStringLiteral("aimAt"));
+    CHECK(search.found[3].type == QStringLiteral("event.codeDispatcher"));
+    const auto fire = std::ranges::count_if(search.found, [](const BlueprintUse& use) {
+        return use.file == QStringLiteral("按键/F 开火.gsbp");
+    });
+    CHECK(fire == 3);
+
+    const BlueprintUseSearch away = findBlueprintUses(folder, "other.ts");
+    REQUIRE(away.found.size() == 1);
+    CHECK(away.found[0].name == QStringLiteral("away"));
+    CHECK(away.unread == QStringList{QStringLiteral("broken.gsbp")});
 }

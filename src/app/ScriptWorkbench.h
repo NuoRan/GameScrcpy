@@ -128,6 +128,7 @@ public:
     Q_INVOKABLE void keepMine();
     Q_INVOKABLE QVariantMap referenceAt(int position) const;
     Q_INVOKABLE void findReferences(int position);
+    Q_INVOKABLE QVariantMap blueprintReferences() const;
 
 signals:
     void dirtyChanged();

@@ -1,5 +1,6 @@
 #include "LogicReferences.h"
 
+#include <gs/bp/Context.h>
 #include <gs/platform/AtomicFile.h>
 #include <gs/tsstrip/Tokens.h>
 
@@ -389,6 +390,12 @@ private:
     std::vector<std::size_t> m_starts;
 };
 
+bool defaultLibraryNode(std::string_view type)
+{
+    return type == "call.library" || type == "event.codeDispatcher" || type == "call.codeDispatcher"
+           || type == "bind.codeDispatcher" || type == "unbind.codeDispatcher";
+}
+
 }
 
 std::optional<std::string> literalValue(std::string_view literal)
@@ -606,6 +613,103 @@ std::vector<ControlUse> blueprintControlUsesIn(std::string_view json, const QStr
                          .lineText = place.lineText});
     }
     return found;
+}
+
+std::vector<BlueprintUse> blueprintUsesIn(std::string_view json, const QString& file, std::string_view target)
+{
+    std::vector<BlueprintUse> found;
+    if (target.empty() || json.empty()) {
+        return found;
+    }
+    const nlohmann::json root = nlohmann::json::parse(json.begin(), json.end(), nullptr, false);
+    if (!root.is_object()) {
+        return found;
+    }
+    const auto graphs = root.find("graphs");
+    if (graphs == root.end() || !graphs->is_array()) {
+        return found;
+    }
+    const std::string wanted(target);
+    std::optional<LineIndex> lines;
+    for (const nlohmann::json& graph : *graphs) {
+        const auto list = graph.find("nodes");
+        if (list == graph.end() || !list->is_array()) {
+            continue;
+        }
+        for (const nlohmann::json& node : *list) {
+            const auto type = node.find("type");
+            if (type == node.end() || !type->is_string()) {
+                continue;
+            }
+            const std::string kind = type->get<std::string>();
+            const auto data = node.find("data");
+            const bool shaped = data != node.end() && data->is_object();
+            const auto entry = shaped ? data->find("file") : node.end();
+            bool hit = false;
+            if (entry != node.end() && entry->is_string()) {
+                hit = entry->get<std::string>() == wanted;
+            } else if (wanted == std::string(kCodeLibrary) && defaultLibraryNode(kind)) {
+                hit = true;
+            }
+            if (!hit) {
+                continue;
+            }
+            BlueprintUse made;
+            made.file = file;
+            made.type = QString::fromStdString(kind);
+            if (shaped) {
+                const auto name = data->find("name");
+                if (name != data->end() && name->is_string()) {
+                    made.name = QString::fromStdString(name->get<std::string>());
+                }
+            }
+            const auto id = node.find("id");
+            if (id != node.end() && id->is_string()) {
+                const QString nodeId = QString::fromStdString(id->get<std::string>());
+                const QByteArray needle = QStringLiteral("\"%1\"").arg(nodeId).toUtf8();
+                const std::size_t at =
+                    json.find(std::string_view(needle.constData(), static_cast<std::size_t>(needle.size())));
+                if (at != std::string_view::npos) {
+                    if (!lines) {
+                        lines = LineIndex(json);
+                    }
+                    const LogicReference place = lines->reference(file, ReferenceKind::Name, at + 1,
+                                                                  static_cast<std::size_t>(nodeId.toUtf8().size()));
+                    made.line = place.line;
+                    made.column = place.column;
+                    made.lineText = place.lineText;
+                }
+            }
+            found.push_back(std::move(made));
+        }
+    }
+    return found;
+}
+
+BlueprintUseSearch findBlueprintUses(const std::filesystem::path& folder, std::string_view target,
+                                     const OpenTexts& open)
+{
+    BlueprintUseSearch search;
+    std::size_t searched = 0;
+    const QStringList files = blueprintFilesIn(folder);
+    for (const QString& file : files) {
+        const auto given =
+            std::ranges::find_if(open, [&file](const auto& entry) { return samePath(entry.first, file); });
+        std::string contents;
+        if (given != open.end()) {
+            contents.assign(given->second.constData(), static_cast<std::size_t>(given->second.size()));
+        } else if (searched >= kMostSearchedBytes ||
+                   platform::readFile(folder / file.toStdWString(), kMostLogicFileBytes, contents,
+                                      platform::WhenBusy::GiveUp)) {
+            search.unread.append(file);
+            continue;
+        }
+        searched += contents.size();
+        std::vector<BlueprintUse> found = blueprintUsesIn(contents, file, target);
+        search.found.insert(search.found.end(), std::make_move_iterator(found.begin()),
+                            std::make_move_iterator(found.end()));
+    }
+    return search;
 }
 
 std::vector<LogicReference> referencesIn(std::string_view source, const QString& file, const ReferenceQuery& query)

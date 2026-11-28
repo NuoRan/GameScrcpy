@@ -2952,6 +2952,33 @@ void ScriptDocument::findReferences(int position)
     }
 }
 
+QVariantMap ScriptDocument::blueprintReferences() const
+{
+    if (!script() || m_recorded) {
+        return {};
+    }
+    const BlueprintUseSearch search = findBlueprintUses(toPath(m_folder), m_path.toStdString());
+    QStringList files;
+    QVariantList uses;
+    for (const BlueprintUse& use : search.found) {
+        if (!files.contains(use.file)) {
+            files.append(use.file);
+        }
+        if (uses.size() < kMostShownReferences) {
+            uses.append(QVariantMap{{QStringLiteral("file"), use.file},
+                                    {QStringLiteral("line"), use.line},
+                                    {QStringLiteral("type"), use.type},
+                                    {QStringLiteral("name"), use.name}});
+        }
+    }
+    const auto count = static_cast<int>(search.found.size());
+    return {{QStringLiteral("count"), count},
+            {QStringLiteral("files"), files},
+            {QStringLiteral("unread"), search.unread},
+            {QStringLiteral("uses"), uses},
+            {QStringLiteral("more"), count - static_cast<int>(uses.size())}};
+}
+
 QStringList ScriptWorkbench::unsavedFiles() const
 {
     QStringList files;
