@@ -1140,6 +1140,19 @@ QVariantList ProfileEditor::keyLogicFiles() const
     return rows;
 }
 
+bool ProfileEditor::openLogicFolder() const
+{
+    return logicFolderReady() && openFolderInManager(m_logicFolder);
+}
+
+bool ProfileEditor::openLogicExternally() const
+{
+    if (!logicFolderReady()) {
+        return false;
+    }
+    return openInExternalEditor(m_logicFolder, logicEntryIn(m_logicFolder));
+}
+
 QString ProfileEditor::addControl(const QString& type, double x, double y)
 {
     const auto kind = kindFor(type.toStdString());

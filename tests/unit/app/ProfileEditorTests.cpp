@@ -2410,3 +2410,36 @@ TEST_CASE("R12: the profile editor names each key's logic file without opening o
     fresh.setLogic(folder, QStringLiteral("read only"), [](QString&) { return QString(); });
     CHECK(fresh.keyLogicFiles().isEmpty());
 }
+
+TEST_CASE("R12: opening the logic folder or an external editor needs only the profile folder, never the workbench")
+{
+    ProfileEditor editor(loaded(R"({"format":"gamescrcpy.profile","version":3,
+        "meta":{"name":"Shooter"},"controls":[]})"),
+                         kScreen);
+    int ensured = 0;
+    editor.setLogic(QString(), QString(), [&ensured](QString&) {
+        ++ensured;
+        return QString();
+    });
+    CHECK_FALSE(editor.logicFolderReady());
+    CHECK_FALSE(editor.openLogicFolder());
+    CHECK_FALSE(editor.openLogicExternally());
+    CHECK(ensured == 0);
+
+    editor.setLogic(QStringLiteral("C:/not opened from here"), QStringLiteral("blocked"),
+                    [&ensured](QString&) {
+                        ++ensured;
+                        return QString();
+                    });
+    CHECK_FALSE(editor.logicFolderReady());
+    CHECK_FALSE(editor.openLogicFolder());
+    CHECK_FALSE(editor.openLogicExternally());
+    CHECK(ensured == 0);
+
+    editor.setLogic(QStringLiteral("C:/not opened from here"), QString(), [&ensured](QString&) {
+        ++ensured;
+        return QString();
+    });
+    CHECK(editor.logicFolderReady());
+    CHECK(ensured == 0);
+}

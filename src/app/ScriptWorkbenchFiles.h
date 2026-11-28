@@ -65,6 +65,8 @@ inline std::vector<ScriptFile> scriptFiles(const QString& folder, const QSet<QSt
 [[nodiscard]] QString logicEntryIn(const QString& folder);
 [[nodiscard]] bool controlBlueprintsIn(const QString& folder);
 [[nodiscard]] bool recordingFolderReady(const QString& folder);
+bool openFolderInManager(const QString& folder);
+bool openInExternalEditor(const QString& folder, const QString& file);
 
 struct SourcePlace {
     int line = 1;

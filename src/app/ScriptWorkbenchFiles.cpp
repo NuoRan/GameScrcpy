@@ -18,6 +18,7 @@
 #include <QByteArray>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -27,11 +28,14 @@
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QJsonValue>
+#include <QProcess>
 #include <QRegularExpression>
+#include <QStandardPaths>
 #include <QStringList>
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QUrl>
 
 #include <algorithm>
 #include <array>
@@ -256,6 +260,26 @@ QString logicEntryIn(const QString& folder)
         }
     }
     return {};
+}
+
+bool openFolderInManager(const QString& folder)
+{
+    return QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+}
+
+bool openInExternalEditor(const QString& folder, const QString& file)
+{
+    const QString target = file.isEmpty() ? QString() : QDir(folder).filePath(file);
+    if (const QString code = QStandardPaths::findExecutable(QStringLiteral("code")); !code.isEmpty()) {
+        QStringList arguments{QDir::toNativeSeparators(folder)};
+        if (!target.isEmpty()) {
+            arguments << QStringLiteral("--goto") << QDir::toNativeSeparators(target);
+        }
+        if (QProcess::startDetached(code, arguments, folder)) {
+            return true;
+        }
+    }
+    return QDesktopServices::openUrl(QUrl::fromLocalFile(target.isEmpty() ? folder : target));
 }
 
 SourcePlace symbolPlace(const QString& text, const QString& symbol)

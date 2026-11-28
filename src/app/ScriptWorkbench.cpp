@@ -28,7 +28,6 @@
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QDateTime>
-#include <QDesktopServices>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -45,7 +44,6 @@
 #include <QQuickTextDocument>
 #include <QQuickWindow>
 #include <QRegularExpression>
-#include <QStandardPaths>
 #include <QSizeF>
 #include <QStringDecoder>
 #include <QTextBlock>
@@ -2599,7 +2597,7 @@ void ScriptWorkbench::addConsoleLine(const QString& text, log::Level level)
 
 void ScriptWorkbench::openFolder() const
 {
-    QDesktopServices::openUrl(QUrl::fromLocalFile(m_folder));
+    openFolderInManager(m_folder);
 }
 
 void ScriptWorkbench::openExternal() const
@@ -2608,17 +2606,7 @@ void ScriptWorkbench::openExternal() const
     if (path.isEmpty()) {
         path = logicEntryIn(m_folder);
     }
-    const QString file = path.isEmpty() ? QString() : QDir(m_folder).filePath(path);
-    if (const QString code = QStandardPaths::findExecutable(QStringLiteral("code")); !code.isEmpty()) {
-        QStringList arguments{QDir::toNativeSeparators(m_folder)};
-        if (!file.isEmpty()) {
-            arguments << QStringLiteral("--goto") << QDir::toNativeSeparators(file);
-        }
-        if (QProcess::startDetached(code, arguments, m_folder)) {
-            return;
-        }
-    }
-    QDesktopServices::openUrl(QUrl::fromLocalFile(file.isEmpty() ? m_folder : file));
+    openInExternalEditor(m_folder, path);
 }
 
 void ScriptWorkbench::clearConsole()
