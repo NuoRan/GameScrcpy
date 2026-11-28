@@ -57,19 +57,16 @@ Item {
         }
 
         function test_R12_tabMemoryKeysTravelWithTheContent() {
-            blocks.model = [tabsBlock("x", "x2")]
-            blocks.memoryKey = "a"
+            blocks.content = ({ key: "a", blocks: [tabsBlock("x", "x2")] })
             compare(chips().length, 2)
             blocks.target("x2")
             verify(chips()[1].selected)
 
-            blocks.model = [tabsBlock("x", "y2")]
-            blocks.memoryKey = "b"
+            blocks.content = ({ key: "b", blocks: [tabsBlock("x", "y2")] })
             const seen = chips()
             verify(seen[0].selected)
 
-            blocks.model = [tabsBlock("x", "x2")]
-            blocks.memoryKey = "a"
+            blocks.content = ({ key: "a", blocks: [tabsBlock("x", "x2")] })
             const back = chips()
             verify(back[1].selected)
         }

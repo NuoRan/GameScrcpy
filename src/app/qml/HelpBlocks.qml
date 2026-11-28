@@ -11,13 +11,12 @@ import GameScrcpy.Icons
 Column {
     id: blocks
 
-    property var model: []
+    property var content: ({ key: "", blocks: [] })
     property url baseUrl
     property var targets: new Map()
     property var tabTargets: new Map()
 
     property var tabMemory: ({})
-    property string memoryKey: ""
 
     signal linkActivated(string link)
     signal anchorRegistered(string anchor)
@@ -61,7 +60,7 @@ Column {
     }
 
     function tabKey(tabs: var): string {
-        return blocks.memoryKey + "/" + ((tabs && tabs.length > 0 && tabs[0].anchor) || "")
+        return blocks.content.key + "/" + ((tabs && tabs.length > 0 && tabs[0].anchor) || "")
     }
 
     function rememberTab(tabs: var, current: int) {
@@ -1424,7 +1423,7 @@ Column {
     }
 
     Repeater {
-        model: blocks.model
+        model: blocks.content.blocks
 
         delegate: DelegateChooser {
             role: "kind"

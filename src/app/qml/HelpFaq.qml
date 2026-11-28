@@ -236,7 +236,8 @@ Column {
                             x: Theme.size.helpAnswerIndent
                             y: -Theme.space.xs
                             width: parent.width - x - Theme.space.md - Theme.space.xxs
-                            model: row.open ? row.modelData.blocks ?? [] : []
+                            content: row.open ? ({ key: row.modelData.anchor ?? "", blocks: row.modelData.blocks ?? [] })
+                                              : ({ key: "", blocks: [] })
                             onLinkActivated: link => faq.linkActivated(link)
                         }
                     }
