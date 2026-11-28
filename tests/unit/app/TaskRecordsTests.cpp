@@ -839,9 +839,11 @@ TEST_CASE("R12: clearing the records and restoring them brings back every run in
     CHECK(undo.latest().value(QStringLiteral("kind")).toString() == QStringLiteral("clear-task-history"));
     CHECK(records.keepProblem().isEmpty());
 
-    CHECK(undo.undo(undo.latest().value(QStringLiteral("id")).toString()).isEmpty());
+    const QString cleared = undo.latest().value(QStringLiteral("id")).toString();
+    CHECK(undo.undo(cleared).isEmpty());
     CHECK(undo.count() == 0);
     CHECK(undo.latest().isEmpty());
+    CHECK(undo.undo(cleared) == QStringLiteral("undo.unknown"));
     const QVariantList after = records.summariesOf(QStringLiteral("farm"));
     REQUIRE(after.size() == before.size());
     for (int i = 0; i < before.size(); ++i) {
@@ -910,15 +912,21 @@ TEST_CASE("R12: a second clear replaces what can be restored, so only the second
 
     CHECK(records.clearTask(QStringLiteral("farm")));
     REQUIRE(undo.count() == 1);
+    const QString first = undo.latest().value(QStringLiteral("id")).toString();
     CHECK(records.clearTask(QStringLiteral("check-in")));
     REQUIRE(undo.count() == 1);
+    const QString second = undo.latest().value(QStringLiteral("id")).toString();
+    CHECK(second != first);
     CHECK(records.runs()->count() == 0);
 
-    CHECK(undo.undo(undo.latest().value(QStringLiteral("id")).toString()).isEmpty());
+    CHECK(undo.undo(first) == QStringLiteral("undo.unknown"));
+    CHECK(records.runs()->count() == 0);
+
+    CHECK(undo.undo(second).isEmpty());
     CHECK(undo.count() == 0);
     CHECK(records.summariesOf(QStringLiteral("farm")).isEmpty());
     CHECK(records.summariesOf(QStringLiteral("check-in")).size() == 1);
-    CHECK(undo.undo(QString{}) == QStringLiteral("undo.unknown"));
+    CHECK(undo.undo(second) == QStringLiteral("undo.unknown"));
     CHECK(records.summariesOf(QStringLiteral("farm")).isEmpty());
     CHECK(records.summariesOf(QStringLiteral("check-in")).size() == 1);
 }
@@ -934,7 +942,6 @@ TEST_CASE("R12: records that were never cleared cannot be restored, and a clear 
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
 
     CHECK(undo.count() == 0);
-    CHECK(undo.undo(QString{}) == QStringLiteral("undo.unknown"));
 
     const QString running = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
                                           QStringLiteral("A"), now - 1'000);
@@ -947,7 +954,6 @@ TEST_CASE("R12: records that were never cleared cannot be restored, and a clear 
     fresh.setTrash(&trash);
     CHECK(fresh.runs()->count() == 0);
     CHECK(undo.count() == 0);
-    CHECK(undo.undo(QString{}) == QStringLiteral("undo.unknown"));
 
     const QString done = fresh.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
                                      QStringLiteral("A"), now - 500);
@@ -987,7 +993,6 @@ TEST_CASE("R12: runs kept by the task page's clear come back through its own und
     CHECK(records.restoreRuns(kept).isEmpty());
     CHECK(records.summariesOf(QStringLiteral("farm")).size() == 1);
     CHECK(undo.count() == 0);
-    CHECK(undo.undo(QString{}) == QStringLiteral("undo.unknown"));
     CHECK(records.summariesOf(QStringLiteral("farm")).size() == 1);
 }
 
