@@ -1268,6 +1268,16 @@ FocusScope {
             } else if (target.kind === "comment") {
                 commentMenu.target = target.key
                 commentMenu.popup(spot.x, spot.y)
+            } else if (target.kind === "pin") {
+                if (!canvas.readOnly) {
+                    const info = pinOf(target.node, target.pin, target.output)
+                    pinMenu.node = target.node
+                    pinMenu.pin = target.pin
+                    pinMenu.output = target.output
+                    pinMenu.exec = info !== null && info.type === "exec"
+                    pinMenu.watched = (canvas.watchedPins ?? []).indexOf(target.node + "." + target.pin) >= 0
+                    pinMenu.popup(spot.x, spot.y)
+                }
             }
         }
 
@@ -1307,17 +1317,7 @@ FocusScope {
         function pinPressed(node: string, pin: string, output: bool, button: int, modifiers: int, scene: point) {
             takeFocus(Qt.MouseFocusReason)
             if (button === Qt.RightButton) {
-                if (!canvas.readOnly) {
-                    const info = pinOf(node, pin, output)
-                    const at = canvas.mapFromItem(null, scene.x, scene.y)
-                    pinMenu.node = node
-                    pinMenu.pin = pin
-                    pinMenu.output = output
-                    pinMenu.exec = info !== null && info.type === "exec"
-                    pinMenu.watched = (canvas.watchedPins ?? []).indexOf(node + "." + pin) >= 0
-                    pinMenu.popup(at.x, at.y)
-                }
-                gesture = "idle"
+                beginRight(fromScene(scene), { kind: "pin", node: node, pin: pin, output: output })
                 return
             }
             if (button !== Qt.LeftButton)

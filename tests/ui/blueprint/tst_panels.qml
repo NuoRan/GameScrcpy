@@ -193,6 +193,13 @@ Item {
     }
 
     SignalSpy {
+        id: itemContexts
+
+        target: sidebar
+        signalName: "itemContextRequested"
+    }
+
+    SignalSpy {
         id: adds
 
         target: sidebar
@@ -297,7 +304,7 @@ Item {
             failOnWarning(/.?/)
             for (const spy of [activations, adds, drops, chosenPages, chosenCrumbs, edits, savedVariables, chosenResults,
                                chosenFinds, closedFinds, newFiles, renamedPages, deletedPages, switchedRenames,
-                               sidebarDeletes])
+                               sidebarDeletes, itemContexts])
                 spy.clear()
             sidebar.collapsed = {}
             sidebar.expanded = {}
@@ -373,6 +380,25 @@ Item {
             keyClick(Qt.Key_Delete)
             compare(sidebarDeletes.count, 1)
             compare(sidebarDeletes.signalArguments[0][0].item, "page:g1")
+        }
+
+        function test_R12_theSidebarContextMenuWaitsForTheRelease() {
+            const row = findChild(sidebar, "bpItem_graphs_page:g1")
+            verify(row !== null)
+            mousePress(row, row.width / 2, row.height / 2, Qt.RightButton)
+            compare(itemContexts.count, 0)
+            mouseRelease(row, row.width / 2, row.height / 2, Qt.RightButton)
+            compare(itemContexts.count, 1)
+            compare(itemContexts.signalArguments[0][0].item, "page:g1")
+        }
+
+        function test_R12_aSidebarRightDragDoesNotOpenTheMenu() {
+            const row = findChild(sidebar, "bpItem_graphs_page:g1")
+            verify(row !== null)
+            mousePress(row, row.width / 2, row.height / 2, Qt.RightButton)
+            mouseMove(row, row.width / 2 + 30, row.height / 2 + 5, -1, Qt.RightButton)
+            mouseRelease(row, row.width / 2 + 30, row.height / 2 + 5, Qt.RightButton)
+            compare(itemContexts.count, 0)
         }
 
         function test_membersShowAndActivate() {

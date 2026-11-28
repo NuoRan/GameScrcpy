@@ -238,10 +238,6 @@ Item {
         cursorShape: dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         onPressed: mouse => {
             grip.contextSeen = mouse.button === Qt.RightButton
-            if (grip.contextSeen) {
-                grip.contextRequested(grip.payload, grip.mapToItem(null, mouse.x, mouse.y))
-                return
-            }
             grip.origin = Qt.point(mouse.x, mouse.y)
             grip.modifiers = mouse.modifiers
             grip.dragging = false
@@ -263,9 +259,12 @@ Item {
             }
             grip.dragMoved(scene)
         }
-        onReleased: {
+        onReleased: mouse => {
             if (grip.contextSeen) {
                 grip.contextSeen = false
+                if (Math.hypot(mouse.x - grip.origin.x, mouse.y - grip.origin.y)
+                        < Application.styleHints.startDragDistance)
+                    grip.contextRequested(grip.payload, grip.mapToItem(null, mouse.x, mouse.y))
                 return
             }
             if (grip.dragging) {
