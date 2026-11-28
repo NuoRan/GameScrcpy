@@ -22,11 +22,6 @@ Item {
         value: area.holding || area.cooling
     }
 
-    function insideGrip(p: point): bool {
-        return grip.visible && p.x >= grip.x && p.x <= grip.x + grip.width
-               && p.y >= grip.y && p.y <= grip.y + grip.height
-    }
-
     Item {
         anchors.left: parent.left
         anchors.right: parent.right
@@ -141,8 +136,7 @@ Item {
             if (active)
                 dwellTimer.stop()
             else {
-                if (!area.insideGrip(presses.point.position))
-                    area.toolbar.conceal()
+                area.toolbar.conceal()
                 cooldownTimer.restart()
             }
         }
