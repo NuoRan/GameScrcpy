@@ -29,7 +29,7 @@ Item {
             waitForRendering(root)
             let bottom = 0
             for (const child of panel.children) {
-                if (child.visible)
+                if (child.visible && child.anchors.fill !== panel)
                     bottom = Math.max(bottom, child.y + child.height)
             }
             verify(bottom > 0)

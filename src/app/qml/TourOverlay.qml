@@ -221,10 +221,13 @@ Item {
         const marks = Object.assign({}, tour.visited)
         marks[index] = true
         tour.visited = marks
+    }
+
+    function pass(index: int) {
         if (!tour.hasContents || tour.tourKey === "" || tour.settings === null)
             return
         const entry = tour.chapters.find(each => index >= each.first && index < each.first + each.count)
-        if (entry !== undefined && tour.walked(entry))
+        if (entry !== undefined && index === entry.first + entry.count - 1 && tour.walked(entry))
             tour.settings.markTourChapterSeen(tour.tourKey, entry.key)
     }
 
@@ -252,6 +255,7 @@ Item {
     function next() {
         if (!tour.running)
             return
+        tour.pass(tour.step)
         let index = tour.step + 1
         while (index < tour.steps.length && !tour.available(index))
             ++index

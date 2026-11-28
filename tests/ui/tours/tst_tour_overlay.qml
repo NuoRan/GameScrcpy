@@ -741,6 +741,8 @@ Item {
             overlay.start()
             verify(!store.tourChapterSeen("welcome", "one"))
             keyClick(Qt.Key_Right)
+            verify(!store.tourChapterSeen("welcome", "one"))
+            keyClick(Qt.Key_Right)
             verify(store.tourChapterSeen("welcome", "one"))
             verify(!store.tourChapterSeen("welcome", "two"))
             verify(!store.tourSeen("welcome"))

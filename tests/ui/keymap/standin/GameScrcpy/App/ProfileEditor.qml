@@ -19,6 +19,9 @@ QtObject {
     property int suggestionRevision: 0
     property bool portrait: false
     property bool gamepadPassthrough: false
+    property bool canUndo: false
+    property bool canRedo: false
+    property int conflictCount: 0
 
     function setPortrait(on) {
         if (portrait === on)
