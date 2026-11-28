@@ -1475,6 +1475,7 @@ Item {
                     return problem
                 }
                 undoDelete: () => view.undo()
+                history: blueprintModel
             }
         }
 

@@ -25,12 +25,12 @@ Item {
     property bool renameScrolled: false
     property var deletePage: null
     property var undoDelete: null
+    property var history: null
 
     signal pageChosen(string key)
     signal crumbChosen(string key)
     signal parentChosen()
     signal pageRenamed(string key, string name)
-    signal pageDeleted(string key)
 
     readonly property var currentPage: (pages ?? []).find(page => String(page.key ?? "") === current) ?? null
 
@@ -121,10 +121,8 @@ Item {
             return
         const key = String(page.key ?? "")
         const ask = strip.deletePage
-        if (typeof ask !== "function") {
-            strip.pageDeleted(key)
+        if (typeof ask !== "function")
             return
-        }
         const problem = String(ask(key) ?? "")
         if (problem !== "")
             return
@@ -465,6 +463,14 @@ Item {
                     onClicked: strip.crumbChosen(crumb.modelData.key ?? "")
                 }
             }
+        }
+    }
+
+    Connections {
+        target: strip.history
+        enabled: deleteNotice.visible
+        function onHistoryChanged() {
+            deleteNotice.close()
         }
     }
 

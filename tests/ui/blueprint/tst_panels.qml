@@ -8,6 +8,13 @@ Item {
 
     width: 1200
     height: 1800
+    property var deletedPageKeys: []
+
+    QtObject {
+        id: historyProbe
+
+        signal historyChanged()
+    }
 
     BlueprintMock {
         id: mock
@@ -296,13 +303,6 @@ Item {
     }
 
     SignalSpy {
-        id: deletedPages
-
-        target: renameTabs
-        signalName: "pageDeleted"
-    }
-
-    SignalSpy {
         id: switchedRenames
 
         target: switchingTabs
@@ -364,15 +364,20 @@ Item {
         function init() {
             failOnWarning(/.?/)
             for (const spy of [activations, adds, drops, chosenPages, chosenCrumbs, edits, savedVariables, chosenResults,
-                               chosenFinds, closedFinds, newFiles, renamedPages, deletedPages, switchedRenames,
+                               chosenFinds, closedFinds, newFiles, renamedPages, switchedRenames,
                                sidebarDeletes, itemContexts])
                 spy.clear()
+            root.deletedPageKeys = []
             sidebar.collapsed = {}
             sidebar.expanded = {}
             modelSidebar.collapsed = {}
             modelSidebar.expanded = {}
             renameTabs.renaming = ""
-            renameTabs.deletePage = null
+            renameTabs.history = historyProbe
+            renameTabs.deletePage = key => {
+                root.deletedPageKeys.push(key)
+                return ""
+            }
             renameTabs.undoDelete = null
             findChild(renameTabs, "bpPageDeletedNotice").close()
             switchingTabs.renaming = ""
@@ -536,8 +541,8 @@ Item {
             const remove = findChild(menu.contentItem, "bpPageMenuDelete")
             verify(remove !== null)
             mouseClick(remove)
-            compare(deletedPages.count, 1)
-            compare(deletedPages.signalArguments[0][0], "g2")
+            compare(root.deletedPageKeys.length, 1)
+            compare(root.deletedPageKeys[0], "g2")
             tryVerify(() => !menu.visible, 5000, "menu gone")
         }
 
@@ -647,12 +652,12 @@ Item {
             compare(renamedPages.count, 0)
             renameTabs.forceActiveFocus(Qt.TabFocusReason)
             keyClick(Qt.Key_Delete)
-            compare(deletedPages.count, 1)
-            compare(deletedPages.signalArguments[0][0], "g1")
+            compare(root.deletedPageKeys.length, 1)
+            compare(root.deletedPageKeys[0], "g1")
             renameTabs.current = "m1"
             keyClick(Qt.Key_Delete)
             keyClick(Qt.Key_F2)
-            compare(deletedPages.count, 1)
+            compare(root.deletedPageKeys.length, 1)
             compare(renameTabs.renaming, "")
         }
 
@@ -668,7 +673,6 @@ Item {
             renameTabs.forceActiveFocus(Qt.TabFocusReason)
             tryVerify(() => renameTabs.activeFocus)
             keyClick(Qt.Key_Delete)
-            compare(deletedPages.count, 0)
             compare(asked.length, 1)
             compare(asked[0], "g1")
             const notice = findChild(renameTabs, "bpPageDeletedNotice")
@@ -679,6 +683,25 @@ Item {
             verify(undo !== null)
             mouseClick(undo, undo.width / 2, undo.height / 2)
             compare(undos, 1)
+            tryVerify(() => !notice.visible)
+        }
+
+        function test_R12_theDeleteNoticeIsGoneOnceAnotherEditFollows() {
+            const asked = []
+            renameTabs.deletePage = key => {
+                asked.push(key)
+                historyProbe.historyChanged()
+                return ""
+            }
+            renameTabs.current = "g1"
+            renameTabs.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => renameTabs.activeFocus)
+            keyClick(Qt.Key_Delete)
+            compare(asked.length, 1)
+            const notice = findChild(renameTabs, "bpPageDeletedNotice")
+            verify(notice !== null)
+            tryVerify(() => notice.visible)
+            historyProbe.historyChanged()
             tryVerify(() => !notice.visible)
         }
 
