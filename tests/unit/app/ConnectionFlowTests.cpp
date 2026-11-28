@@ -41,7 +41,7 @@ TEST_CASE("R12: the four connection steps name what the card shows and follow th
 {
     const QStringList steps = ConnectionStage::stepNames();
     REQUIRE(steps.size() == 4);
-    CHECK(steps[0] == QStringLiteral("Connected"));
+    CHECK(steps[0] == QStringLiteral("Connect"));
     CHECK(steps[1] == QStringLiteral("Start the service"));
     CHECK(steps[2] == QStringLiteral("Handshake"));
     CHECK(steps[3] == QStringLiteral("Picture"));

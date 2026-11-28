@@ -10211,8 +10211,8 @@
 <context>
     <name>ConnectionStage</name>
     <message>
-        <source>Connected</source>
-        <translation>已连接</translation>
+        <source>Connect</source>
+        <translation>连接</translation>
     </message>
     <message>
         <source>Start the service</source>
