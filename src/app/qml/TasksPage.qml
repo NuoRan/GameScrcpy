@@ -189,6 +189,28 @@ Item {
         return page.warns(entry) ? "warn" : "off"
     }
 
+    function resultWord(entry: var): string {
+        switch (entry.result) {
+        case "failed":
+            return qsTr("Failed")
+        case "stopped":
+            return qsTr("Stopped")
+        case "disconnected":
+            return qsTr("The phone disconnected")
+        case "offline":
+            return qsTr("Skipped: not mirroring")
+        case "missed":
+            return qsTr("Missed while the computer was asleep")
+        case "unreachable":
+            return qsTr("Could not connect")
+        case "running":
+            return qsTr("Running")
+        case "done":
+            return qsTr("Done")
+        }
+        return entry.result ?? ""
+    }
+
     function openRunCard(entry: var, source: Item) {
         const record = page.runRecordOf(entry)
         if (record === "")
@@ -809,7 +831,7 @@ Item {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     tone: page.resultTone(runCard)
-                    text: page.resultText(runCard)
+                    text: page.resultWord(runCard)
                 }
             }
 
@@ -818,7 +840,8 @@ Item {
                 width: parent.width
                 textFormat: Text.PlainText
                 text: [runCard.phone,
-                       runCard.durationMs > 0 ? qsTr("took %1").arg(page.clock(runCard.durationMs)) : ""]
+                       runCard.durationMs > 0 ? qsTr("took %1").arg(page.clock(runCard.durationMs)) : "",
+                       runCard.message]
                       .filter(part => part !== "").join(" · ")
                 elide: Text.ElideRight
                 color: Theme.colors.textTertiary
