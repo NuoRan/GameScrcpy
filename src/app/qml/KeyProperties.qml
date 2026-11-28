@@ -19,7 +19,7 @@ Item {
     readonly property var keyData: {
         if (editor === null || keyId === "")
             return ({ revision: -1, native: -1, addOns: -1, component: "", cells: [], targets: [], params: [],
-                      paramsUnreadable: false, attached: [], offers: [] })
+                      paramsUnreadable: false, attached: [], offers: [], logicFiles: [] })
         return ({ revision: editor.contentRevision,
                   native: ExtensionHost.nativeRevision,
                   addOns: ExtensionHost.addOnsRevision,
@@ -29,14 +29,24 @@ Item {
                   params: editor.behaviorParams(keyId),
                   paramsUnreadable: editor.behaviorParamsUnreadable(keyId),
                   attached: editor.attachmentsOf(keyId),
-                  offers: editor.attachable(keyId) })
+                  offers: editor.attachable(keyId),
+                  logicFiles: editor.keyLogicFiles() })
     }
     readonly property string component: keyData.component ?? ""
     readonly property string placedRef: row !== null ? row.component ?? "" : ""
+    readonly property var keyLogicFile: {
+        const rows = keyData.logicFiles ?? []
+        for (let i = 0; i < rows.length; ++i) {
+            if (rows[i].control === keyId)
+                return rows[i]
+        }
+        return null
+    }
     readonly property real inset: Theme.size.islandPaddingH
 
     signal finished()
     signal opened(string ref)
+    signal logicRequested(string id)
 
     function rename() {
         nameField.forceActiveFocus(Qt.ShortcutFocusReason)
@@ -790,6 +800,55 @@ Item {
                 Column {
                     width: parent.width
                     spacing: Theme.space.md
+
+                    Item {
+                        objectName: "keyLogicFile"
+                        width: parent.width
+                        height: Math.max(keyLogicName.implicitHeight, keyLogicActions.height)
+                        visible: panel.keyLogicFile !== null
+
+                        Text {
+                            id: keyLogicName
+
+                            objectName: "keyLogicName"
+                            anchors.left: parent.left
+                            anchors.right: keyLogicActions.left
+                            anchors.rightMargin: Theme.space.sm
+                            anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
+                            text: {
+                                const row = panel.keyLogicFile
+                                const file = String(row !== null ? row.file ?? "" : "").replace(/\\/g, "/")
+                                return file.split("/").pop()
+                            }
+                            elide: Text.ElideMiddle
+                            color: Theme.colors.textPrimary
+                            font: Theme.type.mono.font
+                        }
+
+                        Row {
+                            id: keyLogicActions
+
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: Theme.space.sm
+
+                            Chip {
+                                objectName: "keyLogicDefault"
+                                visible: panel.keyLogicFile !== null && panel.keyLogicFile.default === true
+                                tone: "ok"
+                                text: qsTr("Default")
+                            }
+
+                            Button {
+                                objectName: "openKeyLogic"
+                                tiny: true
+                                iconName: "workflow"
+                                text: qsTr("Open")
+                                onClicked: panel.logicRequested(panel.keyId)
+                            }
+                        }
+                    }
 
                     Item {
                         objectName: "logicFile"

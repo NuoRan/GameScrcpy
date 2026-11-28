@@ -98,6 +98,12 @@ QtObject {
         return logicFolderReady
     }
 
+    property var keyLogicFileRows: []
+
+    function keyLogicFiles() {
+        return keyLogicFileRows
+    }
+
     function unsavedChanges() {
         return ({ dirty: dirty, keys: 0, logicFiles: 0, vision: visionDirty })
     }

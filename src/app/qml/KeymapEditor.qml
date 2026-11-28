@@ -257,6 +257,15 @@ Item {
             keymapEditor.notify(problem, "triangle-alert")
     }
 
+    function openKeyLogic(id: string) {
+        if (keymapEditor.logicBench === null)
+            return
+        keymapEditor.showView(true)
+        const index = keymapEditor.logicBench.openKeyFile(id)
+        if (index >= 0)
+            keymapEditor.logicBench.current = index
+    }
+
     function newComponent() {
         newComponentDialog.start()
     }
@@ -2484,6 +2493,7 @@ Item {
                 typeHint: row !== null ? keymapEditor.rowInfo(row).hint : ""
                 onFinished: keymapEditor.focusCanvas()
                 onOpened: ref => keymapEditor.openComponent(ref)
+                onLogicRequested: id => keymapEditor.openKeyLogic(id)
             },
             Column {
                 objectName: "arrange"

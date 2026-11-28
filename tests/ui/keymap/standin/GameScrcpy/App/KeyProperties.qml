@@ -9,4 +9,5 @@ Item {
 
     signal finished()
     signal opened(string ref)
+    signal logicRequested(string id)
 }
