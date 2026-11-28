@@ -889,11 +889,17 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
             m_checkLimit.stop();
             m_checkNotice = tr("Problems are not checked: gs.exe did not start");
             emit checkingChanged();
+            noteOpening();
         }
     });
     connect(&m_types, &QProcess::finished, this, [this] {
         scheduleCheck();
         noteOpening();
+    });
+    connect(&m_types, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            noteOpening();
+        }
     });
     connect(&m_replay, &QProcess::finished, this, &ScriptWorkbench::replayFinished);
     connect(&m_replay, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
@@ -993,10 +999,7 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
 
 void ScriptWorkbench::prepare()
 {
-    m_opening = openingProgressOf(openingStateOf(m_hasLogic, false, false), m_name);
-    m_openingComplete = !m_hasLogic;
-    emit openingChanged();
-    refreshDebugReady();
+    noteOpening();
     QMetaObject::invokeMethod(this, &ScriptWorkbench::readLogic, Qt::QueuedConnection);
 }
 
@@ -2819,6 +2822,7 @@ void ScriptWorkbench::startCheck()
     if (!QFileInfo::exists(program)) {
         m_checkNotice = tr("Problems are not checked: gs.exe is missing next to GameScrcpy");
         emit checkingChanged();
+        noteOpening();
         return;
     }
     m_checkAgain = false;
@@ -3025,7 +3029,11 @@ void ScriptWorkbench::showReferences(const QString& name)
 void ScriptWorkbench::startTypes()
 {
     const QString program = tool();
-    if (m_types.state() != QProcess::NotRunning || !QFileInfo::exists(program)) {
+    if (m_types.state() != QProcess::NotRunning) {
+        return;
+    }
+    if (!QFileInfo::exists(program)) {
+        noteOpening();
         return;
     }
     m_types.setWorkingDirectory(m_folder);

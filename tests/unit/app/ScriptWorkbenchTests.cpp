@@ -911,6 +911,15 @@ TEST_CASE("R12: opening finishes once the files are read and the blueprints are 
     CHECK_FALSE(compilingNow.value(QStringLiteral("done")).toBool());
     CHECK(compilingNow.value(QStringLiteral("step")).toString() == QStringLiteral("compiling"));
     CHECK(compilingNow.value(QStringLiteral("index")).toInt() == 2);
+
+    const auto cardShown = [](const QVariantMap& progress) {
+        return !progress.value(QStringLiteral("step")).toString().isEmpty() &&
+               !progress.value(QStringLiteral("done")).toBool();
+    };
+    CHECK_FALSE(cardShown(finished));
+    CHECK(cardShown(started));
+    CHECK(cardShown(compilingNow));
+    CHECK(finished.value(QStringLiteral("index")).toInt() == finished.value(QStringLiteral("count")).toInt());
 }
 
 TEST_CASE("R12: debugging is offered only once the logic is open and a phone can run it, and never in a task window")
