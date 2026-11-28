@@ -95,13 +95,13 @@ Item {
             y: Theme.space.md
             width: parent.width - 2 * panel.inset
             visible: group.title !== ""
-            height: Math.max(titleText.implicitHeight, groupInfo.visible ? groupInfo.implicitHeight : 0)
+            height: Math.max(titleText.implicitHeight, group.info !== "" ? groupInfo.implicitHeight : 0)
 
             Text {
                 id: titleText
 
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, parent.width - (groupInfo.visible ? groupInfo.width + Theme.space.xs : 0))
+                width: Math.min(implicitWidth, parent.width - (group.info !== "" ? groupInfo.width + Theme.space.xs : 0))
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 text: group.title
@@ -124,7 +124,7 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: titleText.verticalCenter
                 width: Math.max(0, parent.width - titleText.width - Theme.space.sm
-                                - (groupInfo.visible ? groupInfo.width + Theme.space.xs : 0))
+                                - (group.info !== "" ? groupInfo.width + Theme.space.xs : 0))
                 horizontalAlignment: Text.AlignRight
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
@@ -165,7 +165,7 @@ Item {
                 id: lineText
 
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, parent.width - (lineInfo.visible ? lineInfo.width + parent.spacing : 0))
+                width: Math.min(implicitWidth, parent.width - (line.info !== "" ? lineInfo.width + parent.spacing : 0))
                 textFormat: Text.PlainText
                 text: line.text
                 elide: Text.ElideRight

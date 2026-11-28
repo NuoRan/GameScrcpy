@@ -62,7 +62,7 @@ Item {
             Item {
                 width: column.width
                 height: Theme.space.md + Math.max(titleText.implicitHeight, tag.height) + Theme.space.sm - Theme.space.xxs
-                        + (subtitleText.visible ? subtitleText.implicitHeight : 0)
+                        + ((panel.details?.subtitle ?? "") !== "" ? subtitleText.implicitHeight : 0)
 
                 Text {
                     id: titleText
@@ -70,7 +70,7 @@ Item {
                     objectName: "bpDetailsTitle"
                     x: Theme.space.md + Theme.space.xxs
                     y: Theme.space.md
-                    width: Math.min(implicitWidth, parent.width - 2 * x - (tag.visible ? tag.width + Theme.space.sm : 0))
+                    width: Math.min(implicitWidth, parent.width - 2 * x - ((panel.details?.tag ?? "") !== "" ? tag.width + Theme.space.sm : 0))
                     textFormat: Text.PlainText
                     text: panel.details?.title ?? ""
                     elide: Text.ElideRight

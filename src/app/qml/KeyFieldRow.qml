@@ -39,7 +39,7 @@ Item {
         }
     }
 
-    implicitHeight: topSpace + cells.height + bottomSpace + (refusal.visible ? refusal.height + Theme.space.xs : 0)
+    implicitHeight: topSpace + cells.height + bottomSpace + (row.refused !== "" ? refusal.height + Theme.space.xs : 0)
     height: implicitHeight
 
     Rectangle {
@@ -91,13 +91,13 @@ Item {
                     Row {
                         id: titleRow
 
-                        width: parent.width - (hint.visible ? hint.implicitWidth + Theme.space.sm : 0)
+                        width: parent.width - ((cell.field.hint ?? "") !== "" ? hint.implicitWidth + Theme.space.sm : 0)
                         spacing: Theme.space.xs + Theme.space.xxs
 
                         Text {
                             id: title
 
-                            width: Math.min(implicitWidth, titleRow.width - (infoButton.visible ? infoButton.width
+                            width: Math.min(implicitWidth, titleRow.width - ((cell.field.info ?? "") !== "" ? infoButton.width
                                                                                                    + titleRow.spacing
                                                                                                  : 0))
                             anchors.verticalCenter: parent.verticalCenter

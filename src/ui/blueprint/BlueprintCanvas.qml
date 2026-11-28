@@ -2533,7 +2533,7 @@ FocusScope {
         MenuItem {
             objectName: "bpMenuDelete"
             visible: !canvas.readOnly
-            height: visible ? implicitHeight : 0
+            height: !canvas.readOnly ? implicitHeight : 0
             iconName: "trash-2"
             text: qsTr("Delete")
             shortcut: "Del"
@@ -2543,7 +2543,7 @@ FocusScope {
         MenuItem {
             objectName: "bpMenuReconnect"
             visible: !canvas.readOnly
-            height: visible ? implicitHeight : 0
+            height: !canvas.readOnly ? implicitHeight : 0
             iconName: "unlink"
             text: qsTr("Delete and reconnect")
             onTriggered: canvas.reconnectRequested((canvas.selection ?? []).slice())
@@ -2551,7 +2551,7 @@ FocusScope {
         MenuItem {
             objectName: "bpMenuDuplicate"
             visible: !canvas.readOnly
-            height: visible ? implicitHeight : 0
+            height: !canvas.readOnly ? implicitHeight : 0
             iconName: "copy"
             text: qsTr("Duplicate")
             shortcut: "Ctrl+D"
@@ -2567,7 +2567,7 @@ FocusScope {
         MenuItem {
             objectName: "bpMenuStraighten"
             visible: internal.canStraighten()
-            height: visible ? implicitHeight : 0
+            height: internal.canStraighten() ? implicitHeight : 0
             iconName: "workflow"
             text: qsTr("Straighten the connection")
             shortcut: "Q"
@@ -2628,7 +2628,7 @@ FocusScope {
         MenuItem {
             objectName: "bpMenuFindReferences"
             visible: !canvas.machine && (nodeMenu.referenceWhats ?? []).length > 0
-            height: visible ? implicitHeight : 0
+            height: !canvas.machine && (nodeMenu.referenceWhats ?? []).length > 0 ? implicitHeight : 0
             iconName: "link"
             text: qsTr("Find references")
             onTriggered: canvas.findReferencesRequested(nodeMenu.referenceWhats)
@@ -2636,39 +2636,39 @@ FocusScope {
         MenuItem {
             objectName: "bpMenuCollapse"
             visible: !canvas.readOnly && nodeMenu.several
-            height: visible ? implicitHeight : 0
+            height: !canvas.readOnly && nodeMenu.several ? implicitHeight : 0
             text: qsTr("Collapse into a function")
             onTriggered: canvas.collapseRequested(internal.selectedNodes())
         }
         MenuItem {
             objectName: "bpMenuCollapseGraph"
             visible: !canvas.readOnly && nodeMenu.several
-            height: visible ? implicitHeight : 0
+            height: !canvas.readOnly && nodeMenu.several ? implicitHeight : 0
             text: qsTr("Collapse into a collapsed graph")
             onTriggered: canvas.collapseNodesRequested(internal.selectedNodes())
         }
         MenuItem {
             objectName: "bpMenuCollapseMacro"
             visible: !canvas.readOnly && nodeMenu.several
-            height: visible ? implicitHeight : 0
+            height: !canvas.readOnly && nodeMenu.several ? implicitHeight : 0
             text: qsTr("Collapse into a macro")
             onTriggered: canvas.collapseToMacroRequested(internal.selectedNodes())
         }
         MenuItem {
             objectName: "bpMenuExpand"
             visible: !canvas.readOnly && nodeMenu.kind === "collapsed"
-            height: visible ? implicitHeight : 0
+            height: !canvas.readOnly && nodeMenu.kind === "collapsed" ? implicitHeight : 0
             text: qsTr("Expand the collapsed graph")
             onTriggered: canvas.expandRequested(nodeMenu.target)
         }
         MenuSeparator {
             visible: !canvas.readOnly && nodeMenu.kind !== "reroute" && nodeMenu.kind !== "pure"
-            height: visible ? implicitHeight : 0
+            height: !canvas.readOnly && nodeMenu.kind !== "reroute" && nodeMenu.kind !== "pure" ? implicitHeight : 0
         }
         MenuItem {
             objectName: "bpMenuBreakpoint"
             visible: !canvas.readOnly && nodeMenu.kind !== "reroute" && nodeMenu.kind !== "pure"
-            height: visible ? implicitHeight : 0
+            height: !canvas.readOnly && nodeMenu.kind !== "reroute" && nodeMenu.kind !== "pure" ? implicitHeight : 0
             text: nodeMenu.breakpoint === "" ? qsTr("Set a breakpoint") : qsTr("Remove the breakpoint")
             shortcut: "F9"
             onTriggered: canvas.breakpointToggled(nodeMenu.target)
@@ -2676,7 +2676,7 @@ FocusScope {
         MenuItem {
             objectName: "bpMenuBreakpointEnable"
             visible: !canvas.readOnly && (nodeMenu.breakpoint === "on" || nodeMenu.breakpoint === "off")
-            height: visible ? implicitHeight : 0
+            height: !canvas.readOnly && (nodeMenu.breakpoint === "on" || nodeMenu.breakpoint === "off") ? implicitHeight : 0
             text: nodeMenu.breakpoint === "off" ? qsTr("Enable the breakpoint") : qsTr("Disable the breakpoint")
             onTriggered: canvas.breakpointEnabled(nodeMenu.target, nodeMenu.breakpoint === "off")
         }
@@ -2684,7 +2684,7 @@ FocusScope {
         MenuItem {
             objectName: "bpMenuDefinition"
             visible: !nodeMenu.several
-            height: visible ? implicitHeight : 0
+            height: !nodeMenu.several ? implicitHeight : 0
             iconName: "navigation"
             text: qsTr("Go to definition")
             shortcut: "Alt+G"
@@ -2694,7 +2694,7 @@ FocusScope {
         MenuItem {
             objectName: "bpMenuComment"
             visible: !canvas.readOnly && !internal.machinePage
-            height: visible ? implicitHeight : 0
+            height: !canvas.readOnly && !internal.machinePage ? implicitHeight : 0
             iconName: "panel-top"
             text: qsTr("Add a comment box")
             shortcut: "C"
@@ -2713,7 +2713,7 @@ FocusScope {
         MenuItem {
             objectName: "bpMenuInsert"
             visible: !internal.machinePage && (internal.wireData[wireMenu.target]?.type ?? "") === "exec"
-            height: visible ? implicitHeight : 0
+            height: !internal.machinePage && (internal.wireData[wireMenu.target]?.type ?? "") === "exec" ? implicitHeight : 0
             enabled: !canvas.readOnly
             iconName: "plus"
             text: qsTr("Insert a block here…")
@@ -2730,7 +2730,7 @@ FocusScope {
         MenuItem {
             objectName: "bpMenuTransitionLabel"
             visible: internal.machinePage
-            height: visible ? implicitHeight : 0
+            height: internal.machinePage ? implicitHeight : 0
             enabled: !canvas.readOnly
             iconName: "pencil"
             text: qsTr("Edit the reason")
@@ -2743,7 +2743,7 @@ FocusScope {
         MenuItem {
             objectName: "bpMenuReroute"
             visible: !internal.machinePage
-            height: visible ? implicitHeight : 0
+            height: !internal.machinePage ? implicitHeight : 0
             enabled: !canvas.readOnly
             text: qsTr("Add a reroute point")
             onTriggered: canvas.rerouteRequested(wireMenu.target, internal.menuAt.x - Theme.size.bpReroute / 2,
@@ -2773,7 +2773,7 @@ FocusScope {
         MenuItem {
             objectName: "bpStateRename"
             visible: !canvas.readOnly
-            height: visible ? implicitHeight : 0
+            height: !canvas.readOnly ? implicitHeight : 0
             iconName: "pencil"
             text: qsTr("Rename")
             onTriggered: {
@@ -2785,7 +2785,7 @@ FocusScope {
         MenuItem {
             objectName: "bpStateStart"
             visible: !canvas.readOnly && stateMenu.info.start !== true
-            height: visible ? implicitHeight : 0
+            height: !canvas.readOnly && stateMenu.info.start !== true ? implicitHeight : 0
             iconName: "play"
             text: qsTr("Set as the start state")
             onTriggered: canvas.startStateSet(stateMenu.target)
@@ -2800,7 +2800,7 @@ FocusScope {
         MenuItem {
             objectName: "bpStateDelete"
             visible: !canvas.readOnly
-            height: visible ? implicitHeight : 0
+            height: !canvas.readOnly ? implicitHeight : 0
             iconName: "trash-2"
             text: qsTr("Delete")
             shortcut: "Del"
@@ -2947,7 +2947,7 @@ FocusScope {
         MenuItem {
             objectName: "bpPinPromote"
             visible: !pinMenu.output && !pinMenu.exec
-            height: visible ? implicitHeight : 0
+            height: !pinMenu.output && !pinMenu.exec ? implicitHeight : 0
             iconName: "sliders-horizontal"
             text: qsTr("Promote to variable")
             onTriggered: canvas.promoteRequested(pinMenu.node, pinMenu.pin)

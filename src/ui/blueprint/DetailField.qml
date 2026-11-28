@@ -459,7 +459,7 @@ Column {
                         Row {
                             x: Theme.space.md
                             anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 2 * x - (badge.visible ? badge.width + Theme.space.sm : 0)
+                            width: parent.width - 2 * x - ((line.modelData.badge ?? "") !== "" ? badge.width + Theme.space.sm : 0)
                             spacing: Theme.space.sm
 
                             Icon {

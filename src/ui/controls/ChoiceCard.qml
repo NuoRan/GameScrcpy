@@ -18,6 +18,7 @@ T.AbstractButton {
     property bool radio: true
     property Component leading: null
     default property alias trailing: trailingRow.data
+    readonly property bool hasIcon: control.iconName !== "" || control.iconPath !== ""
 
     implicitWidth: implicitContentWidth + leftPadding + rightPadding
     implicitHeight: Math.max(lead.height, texts.implicitHeight, trailingRow.implicitHeight) + topPadding + bottomPadding
@@ -72,13 +73,13 @@ T.AbstractButton {
             id: lead
 
             anchors.verticalCenter: parent.verticalCenter
-            width: leadLoader.active ? leadLoader.width : tile.visible ? tile.width : 0
-            height: leadLoader.active ? leadLoader.height : tile.visible ? tile.height : 0
+            width: leadLoader.active ? leadLoader.width : control.hasIcon ? tile.width : 0
+            height: leadLoader.active ? leadLoader.height : control.hasIcon ? tile.height : 0
 
             Tile {
                 id: tile
 
-                visible: !leadLoader.active && (control.iconName !== "" || control.iconPath !== "")
+                visible: !leadLoader.active && control.hasIcon
                 small: control.smallTile
                 iconName: control.iconName
                 iconPath: control.iconPath
