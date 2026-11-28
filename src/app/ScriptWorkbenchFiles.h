@@ -184,6 +184,7 @@ struct PendingKeyFile {
 
 [[nodiscard]] std::vector<PendingKeyFile> pendingKeyFiles(const QString& folder, const input::Profile& profile);
 void markKeyFiles(ScriptTree& tree, const QString& folder, const input::Profile& profile, const QSet<QString>& collapsed);
+[[nodiscard]] std::vector<ScriptFile> keyFileRows(const QString& folder, const input::Profile& profile);
 
 [[nodiscard]] QString keyControlIn(const QString& folder, const QString& path, const QString& documentControl,
                                    const input::Profile& profile, const gs::bp::Context& environment);

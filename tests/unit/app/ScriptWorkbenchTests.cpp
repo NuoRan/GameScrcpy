@@ -1730,6 +1730,33 @@ TEST_CASE("R12: a key file that cannot be read says so instead of counting as ch
     CHECK(pendingKeyFiles(dir.path(), loaded.profile).empty());
 }
 
+TEST_CASE("R12: the key rows the profile editor asks for come from the same walk as the workbench file table")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    put(dir.filePath(QStringLiteral("profile.json")), QByteArrayLiteral(
+        R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Demo"},"controls":[
+            {"id":"fire","name":"Fire","type":"hold","inputs":{"press":"KeyF"}},
+            {"id":"view","name":"Look","type":"camera","inputs":{"turnLeft":"MouseMove"}}]})"));
+    const gs::input::LoadResult loaded =
+        gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
+    REQUIRE(loaded.ok());
+    const QString written = writeKeyDefault(dir.path(), loaded.profile, QStringLiteral("fire"));
+
+    const std::vector<ScriptFile> rows = keyFileRows(dir.path(), loaded.profile);
+    REQUIRE(rows.size() == 2);
+    CHECK(rows[0].path == written);
+    CHECK(rows[0].control == QStringLiteral("fire"));
+    CHECK(rows[0].keyDefault);
+    CHECK(rows[0].onDisk);
+    CHECK_FALSE(rows[0].unreadable);
+    CHECK(rows[1].control == QStringLiteral("view"));
+    CHECK(rows[1].path.startsWith(QStringLiteral("按键/")));
+    CHECK(rows[1].path != written);
+    CHECK(rows[1].keyDefault);
+    CHECK_FALSE(rows[1].onDisk);
+}
+
 TEST_CASE("R12: the control a key default belongs to comes from the open document first, then from the file name, then from the disk")
 {
     QTemporaryDir dir;

@@ -871,6 +871,19 @@ void markKeyFiles(ScriptTree& tree, const QString& folder, const input::Profile&
     tree.files.insert(std::ranges::find_if(tree.files, comesAfter), rows.begin(), rows.end());
 }
 
+std::vector<ScriptFile> keyFileRows(const QString& folder, const input::Profile& profile)
+{
+    ScriptTree tree = scriptTree(folder, {});
+    markKeyFiles(tree, folder, profile, {});
+    std::vector<ScriptFile> rows;
+    for (const ScriptFile& file : tree.files) {
+        if (file.keyFile) {
+            rows.push_back(file);
+        }
+    }
+    return rows;
+}
+
 namespace {
 
 std::shared_ptr<const gs::bp::Api> plainApi()

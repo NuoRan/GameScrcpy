@@ -124,6 +124,7 @@ public:
 
     Q_INVOKABLE QVariantList markers(double width, double height) const;
     Q_INVOKABLE QVariantList keyList() const;
+    Q_INVOKABLE QVariantList keyLogicFiles() const;
     Q_INVOKABLE QString addControl(const QString& type, double x, double y);
     Q_INVOKABLE QVariantMap addComponent(const QString& kind, double x, double y);
     Q_INVOKABLE bool bindInput(const QString& id, const QString& slot, const QString& input);
