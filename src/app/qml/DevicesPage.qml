@@ -795,6 +795,12 @@ Item {
         rightPadding: Theme.space.lg
         focus: true
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+        onVisibleChanged: {
+            if (visible)
+                ModalStack.hold(addPanel)
+            else
+                ModalStack.release(addPanel)
+        }
 
         background: PopupSurface {}
 

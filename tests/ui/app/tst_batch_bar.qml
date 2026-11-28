@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import GameScrcpy.Theme
+import GameScrcpy.Controls
 import GameScrcpy.App
 
 Item {
@@ -52,6 +53,20 @@ Item {
             DeviceManager.batch.setSelected("phone-2", true)
             tryVerify(() => bar.visible)
             compare(DeviceManager.batch.selected.length, 2)
+        }
+
+        function test_R12_theAppPickerCountsAsAnOpenLayer() {
+            DeviceManager.batch.setSelected("phone-1", true)
+            tryVerify(() => bar.visible)
+            const picker = findChild(bar, "batchAppPicker")
+            verify(picker !== null)
+            verify(!ModalStack.anyOpenIn(bar.Window.window))
+            picker.open()
+            tryVerify(() => picker.opened)
+            verify(ModalStack.anyOpenIn(bar.Window.window))
+            picker.close()
+            tryVerify(() => !picker.visible)
+            verify(!ModalStack.anyOpenIn(bar.Window.window))
         }
     }
 }

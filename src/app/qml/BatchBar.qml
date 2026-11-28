@@ -405,6 +405,12 @@ Item {
         focus: true
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
 
+        onVisibleChanged: {
+            if (visible)
+                ModalStack.hold(appPicker)
+            else
+                ModalStack.release(appPicker)
+        }
         onOpened: {
             AppCatalog.filter = 0
             AppCatalog.query = ""
