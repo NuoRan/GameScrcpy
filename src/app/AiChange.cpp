@@ -3,6 +3,7 @@
 #include "KeyLabels.h"
 
 #include <gs/input/Geometry.h>
+#include <gs/input/KeyHints.h>
 #include <gs/input/Profile.h>
 
 #include <QStringList>
@@ -19,20 +20,31 @@ using namespace Qt::StringLiterals;
 
 namespace {
 
-std::pair<QStringList, QString> labeledInputsOf(const input::Control& control)
+input::ScreenGeometry screenOf(const input::Profile& profile)
+{
+    int width = static_cast<int>(profile.meta.reference[0]);
+    int height = static_cast<int>(profile.meta.reference[1]);
+    if (width <= 0 || height <= 0) {
+        width = profile.meta.orientation == input::Orientation::Portrait ? 1080 : 1920;
+        height = profile.meta.orientation == input::Orientation::Portrait ? 1920 : 1080;
+    }
+    return input::ScreenGeometry{.width = static_cast<double>(width), .height = static_cast<double>(height)};
+}
+
+std::pair<QStringList, QString> labeledInputsOf(const input::Control& control, const input::ScreenGeometry& screen)
 {
     input::Profile single;
     single.controls.push_back(control);
-    std::vector<std::pair<QString, QString>> bound;
-    for (const input::Chord& chord : input::boundInputs(single)) {
-        bound.emplace_back(QString::fromStdString(input::chordName(chord)), keyLabel(chord).text);
-    }
-    std::ranges::sort(bound);
     QStringList inputs;
+    for (const input::Chord& chord : input::boundInputs(single)) {
+        inputs.append(QString::fromStdString(input::chordName(chord)));
+    }
+    inputs.sort();
     QStringList labels;
-    for (const auto& [code, label] : bound) {
-        inputs.append(code);
-        labels.append(label);
+    for (const input::KeyHint& hint : input::keyHints(single, screen, {}, true)) {
+        for (const input::HintKey& key : hint.keys) {
+            labels.append(keyLabel(key.input).text);
+        }
     }
     return {inputs, labels.join(u' ')};
 }
@@ -47,15 +59,7 @@ QString typeOf(const input::Control& control)
 
 input::CoordinateMapper mapperOf(const input::Profile& profile)
 {
-    int width = static_cast<int>(profile.meta.reference[0]);
-    int height = static_cast<int>(profile.meta.reference[1]);
-    if (width <= 0 || height <= 0) {
-        width = profile.meta.orientation == input::Orientation::Portrait ? 1080 : 1920;
-        height = profile.meta.orientation == input::Orientation::Portrait ? 1920 : 1080;
-    }
-    return input::CoordinateMapper(
-        input::ScreenGeometry{.width = static_cast<double>(width), .height = static_cast<double>(height)},
-        profile.screen.scaleMode, profile.screen.safeArea);
+    return input::CoordinateMapper(screenOf(profile), profile.screen.scaleMode, profile.screen.safeArea);
 }
 
 }
@@ -71,10 +75,11 @@ std::vector<AiPreviewKey> aiKeysOf(const QString& profileJson)
         return keys;
     }
     const input::CoordinateMapper map = mapperOf(loaded.profile);
+    const input::ScreenGeometry screen = screenOf(loaded.profile);
     keys.reserve(loaded.profile.controls.size());
     for (const input::Control& control : loaded.profile.controls) {
         const input::Vec2 at = map.position(control.anchor, control.offset);
-        const auto [inputs, key] = labeledInputsOf(control);
+        const auto [inputs, key] = labeledInputsOf(control, screen);
         keys.push_back(AiPreviewKey{.id = QString::fromStdString(control.id),
                                     .name = QString::fromStdString(control.name),
                                     .type = typeOf(control),

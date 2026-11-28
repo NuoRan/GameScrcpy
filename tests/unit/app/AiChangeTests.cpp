@@ -13,7 +13,6 @@
 #include <QVariantList>
 #include <QVariantMap>
 
-#include <algorithm>
 #include <map>
 #include <string_view>
 #include <utility>
@@ -195,20 +194,13 @@ TEST_CASE("R12: a change preview labels each key the way the mirror hints do, no
     const QVariantMap walking = gs::app::aiChangePreview(u"profile:walk"_s, u"Walk"_s, kWalk, kWalk, {});
     const QVariantList walkingKeys = walking.value(u"keys"_s).toList();
     REQUIRE(walkingKeys.size() == 1);
-    std::vector<std::pair<QString, QString>> expected;
-    for (const std::string_view name : {"KeyA", "KeyD", "KeyS", "KeyW"}) {
+    QStringList wasd;
+    for (const std::string_view name : {"KeyW", "KeyA", "KeyS", "KeyD"}) {
         const auto chord = gs::input::parseChord(name);
         REQUIRE(chord.has_value());
-        expected.emplace_back(QString::fromUtf8(name.data(), static_cast<qsizetype>(name.size())),
-                               gs::app::keyLabel(*chord).text);
+        wasd.append(gs::app::keyLabel(*chord).text);
     }
-    std::ranges::sort(expected);
-    QStringList labels;
-    for (const auto& [code, label] : expected) {
-        labels.append(label);
-    }
-    CHECK(walkingKeys.at(0).toMap().value(u"key"_s).toString() == labels.join(u' '));
-    CHECK(walkingKeys.at(0).toMap().value(u"key"_s).toString().split(u' ').size() == 4);
+    CHECK(walkingKeys.at(0).toMap().value(u"key"_s).toString() == wasd.join(u' '));
 }
 
 TEST_CASE("R12: a key taken away shows as removed with the place it had")
