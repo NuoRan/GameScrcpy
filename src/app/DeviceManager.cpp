@@ -887,23 +887,23 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
     case MetaRole: {
         QString meta;
         if (row.demo != nullptr) {
-            meta = tr("%1 / %2").arg(linkName(row), row.serial);
+            meta = tr("%1 · %2").arg(linkName(row), row.serial);
         } else if (row.capture != nullptr) {
             const QString format = row.capture->feed != nullptr && streaming(row) ? row.capture->feed->formatText()
                                                                                   : QString();
-            meta = tr("%1 / %2").arg(linkName(row), format.isEmpty() ? row.serial : format);
+            meta = tr("%1 · %2").arg(linkName(row), format.isEmpty() ? row.serial : format);
         } else if (row.aoaOnly) {
-            meta = tr("%1 / %2").arg(aoaLinkName(streaming(row) && noPictureOf(row)),
+            meta = tr("%1 · %2").arg(aoaLinkName(streaming(row) && noPictureOf(row)),
                                      row.usb ? QString::fromStdString(row.usb->serial) : row.serial);
         } else if (row.provided) {
-            meta = tr("%1 / %2").arg(row.provided->extensionName, QString::fromStdString(row.provided->id));
+            meta = tr("%1 · %2").arg(row.provided->extensionName, QString::fromStdString(row.provided->id));
         } else if (row.transported) {
             const TransportPhone& phone = *row.transported;
-            meta = tr("%1 · %2 / %3")
+            meta = tr("%1 · %2 · %3")
                        .arg(phone.transportTitle, phone.extensionName,
                             phone.model.isEmpty() ? QString::fromStdString(phone.id) : phone.model);
             if (!phone.detail.isEmpty()) {
-                meta = tr("%1 / %2").arg(meta, phone.detail);
+                meta = tr("%1 · %2").arg(meta, phone.detail);
             }
         } else {
             QStringList attachments;
@@ -918,12 +918,12 @@ QVariant DeviceManager::data(const QModelIndex& index, int role) const
                                        : attachments.size() > 1 ? attachments.join(QStringLiteral(" · "))
                                                                 : attachmentName(row.serial);
             meta = row.androidRelease.isEmpty()
-                       ? tr("%1 / %2").arg(attachment, row.serial)
-                       : tr("Android %1 / %2 / %3").arg(row.androidRelease, attachment, row.serial);
+                       ? tr("%1 · %2").arg(attachment, row.serial)
+                       : tr("Android %1 · %2 · %3").arg(row.androidRelease, attachment, row.serial);
         }
         const QString shown = shownProfileOf(row);
         const QString profile = shown.isEmpty() ? QString() : profileName(shown);
-        return profile.isEmpty() ? meta : tr("%1 / Profile %2").arg(meta, profile);
+        return profile.isEmpty() ? meta : tr("%1 · Profile %2").arg(meta, profile);
     }
     case StatsRole:
         return row.stats;

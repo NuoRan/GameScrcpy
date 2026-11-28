@@ -227,26 +227,6 @@
 <context>
     <name>AiAssistant</name>
     <message>
-        <source>This change kept no copy of the profile, so it cannot be undone.</source>
-        <translation>这次改动没有保留方案的副本，无法撤销。</translation>
-    </message>
-    <message>
-        <source>The profile is not open for changes.</source>
-        <translation>这个方案现在不能修改。</translation>
-    </message>
-    <message>
-        <source>The profile changed after this change was applied, so it is left as it is.</source>
-        <translation>改动应用之后方案又被修改过，所以保持现状。</translation>
-    </message>
-    <message>
-        <source>The copy of the profile kept for undo cannot be read.</source>
-        <translation>为撤销保留的方案副本无法读取。</translation>
-    </message>
-    <message>
-        <source>The profile could not be written back.</source>
-        <translation>方案没能写回。</translation>
-    </message>
-    <message>
         <source>Choose the AI provider in Settings &gt; AI.</source>
         <translation>在“设置 &gt; AI”里选择 AI 服务提供者。</translation>
     </message>
@@ -1524,7 +1504,7 @@
     <name>AiSettings</name>
     <message>
         <source>Compatible with OpenAI</source>
-        <translation>兼容 OpenAI</translation>
+        <translation>OpenAI 兼容</translation>
     </message>
     <message>
         <source>OpenAI Responses</source>
@@ -1991,7 +1971,7 @@
     </message>
     <message>
         <source>Connect without mirroring</source>
-        <translation>连接但不投屏</translation>
+        <translation>只连接不投屏</translation>
     </message>
     <message>
         <source>Force stop</source>
@@ -2176,11 +2156,11 @@
     </message>
     <message>
         <source>Use a profile…</source>
-        <translation>应用方案…</translation>
+        <translation>用方案…</translation>
     </message>
     <message>
         <source>Sync…</source>
-        <translation>同步…</translation>
+        <translation>同步操作…</translation>
     </message>
     <message>
         <source>Disconnect</source>
@@ -9466,7 +9446,7 @@
     </message>
     <message>
         <source>Connect without mirroring</source>
-        <translation>连接但不投屏</translation>
+        <translation>只连接不投屏</translation>
     </message>
     <message>
         <source>connect apps files no window headless without picture</source>
@@ -9843,6 +9823,14 @@
     <message>
         <source>options preferences override</source>
         <translation>选项 偏好 覆盖</translation>
+    </message>
+    <message>
+        <source>Forget this phone</source>
+        <translation>忘掉这台手机</translation>
+    </message>
+    <message>
+        <source>remove delete forget settings remembered</source>
+        <translation>移除 删除 忘掉 设置 记住</translation>
     </message>
     <message>
         <source>Go to devices</source>
@@ -10351,7 +10339,7 @@
     </message>
     <message>
         <source>Keep this part</source>
-        <translation>存下这段</translation>
+        <translation>保存此段</translation>
     </message>
     <message>
         <source>Save the last 5 minutes so they are not lost when debugging stops</source>
@@ -10734,7 +10722,7 @@
     </message>
     <message>
         <source>No touch</source>
-        <translation>无触控</translation>
+        <translation>不触控</translation>
     </message>
     <message>
         <source>Connection</source>
@@ -10834,7 +10822,7 @@
     <message numerus="yes">
         <source>%n mirroring</source>
         <translation>
-            <numerusform>%n 台投屏中</numerusform>
+            <numerusform>%n 台在投屏</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -10925,7 +10913,7 @@
     </message>
     <message>
         <source>How to turn on USB debugging</source>
-        <translation>如何打开 USB 调试</translation>
+        <translation>如何开启 USB 调试</translation>
     </message>
     <message>
         <source>Add a phone</source>
@@ -11065,6 +11053,29 @@
         <translation>
             <numerusform>%n 个键位</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>DraftUndo</name>
+    <message>
+        <source>%1 was not put back: another program is using the file</source>
+        <translation>%1 没能还原：另一个程序正在使用这个文件</translation>
+    </message>
+    <message>
+        <source>%1 was not put back (error %2)</source>
+        <translation>%1 没能还原（错误 %2）</translation>
+    </message>
+    <message>
+        <source>%1 changed after the change was applied, so nothing was put back</source>
+        <translation>%1 在改动生效后又变过，所以什么都没还原</translation>
+    </message>
+    <message>
+        <source>The draft cannot be shown, and GameScrcpy did not say why</source>
+        <translation>草稿无法显示，GameScrcpy 也没有给出原因</translation>
+    </message>
+    <message>
+        <source>This change kept nothing to put back.</source>
+        <translation>这次改动没有留下可以还原的内容。</translation>
     </message>
 </context>
 <context>
@@ -11944,7 +11955,7 @@
     <message numerus="yes">
         <source>%n turned on</source>
         <translation>
-            <numerusform>已开启 %n 个</numerusform>
+            <numerusform>启用 %n 个</numerusform>
         </translation>
     </message>
     <message>
@@ -12814,6 +12825,14 @@
         <translation>安装说明</translation>
     </message>
     <message>
+        <source>Try again</source>
+        <translation>重试</translation>
+    </message>
+    <message>
+        <source>Download GameScrcpy again</source>
+        <translation>重新下载 GameScrcpy</translation>
+    </message>
+    <message>
         <source>Try 1080p instead</source>
         <translation>改用 1080p</translation>
     </message>
@@ -13276,7 +13295,7 @@
     </message>
     <message>
         <source>Cannot connect</source>
-        <translation>无法连接</translation>
+        <translation>连不上</translation>
     </message>
     <message>
         <source>Offline</source>
@@ -13352,7 +13371,7 @@
     </message>
     <message>
         <source>Connect without mirroring</source>
-        <translation>连接但不投屏</translation>
+        <translation>只连接不投屏</translation>
     </message>
     <message>
         <source>Diagnostics overlay</source>
@@ -13372,7 +13391,7 @@
     </message>
     <message>
         <source>Forget this phone</source>
-        <translation>忘记这台手机</translation>
+        <translation>忘掉这台手机</translation>
     </message>
     <message>
         <source>Hover card (0.5 seconds)</source>
@@ -13664,19 +13683,19 @@
     </message>
     <message>
         <source>Rail selection</source>
-        <translation>导航选中</translation>
+        <translation>导航选中块</translation>
     </message>
     <message>
         <source>Slides to the new item, spring smooth 340</source>
-        <translation>滑到新的项，spring smooth 340</translation>
+        <translation>滑到新项，弹簧 smooth 340</translation>
     </message>
     <message>
         <source>Segment and tab slider</source>
-        <translation>分段与页签滑块</translation>
+        <translation>分段 / 页签滑块</translation>
     </message>
     <message>
         <source>Spring smooth 340, overshoot 1.25</source>
-        <translation>spring smooth 340，overshoot 1.25</translation>
+        <translation>弹簧 smooth 340，超出 1.25</translation>
     </message>
     <message>
         <source>A dialog appears</source>
@@ -13684,7 +13703,7 @@
     </message>
     <message>
         <source>0.94 → 1, bouncy 420; leaves at base 200</source>
-        <translation>0.94 → 1，bouncy 420；离开 base 200</translation>
+        <translation>0.94 → 1，bouncy 420；退场 base 200</translation>
     </message>
     <message>
         <source>Assistant bubble → card</source>
@@ -13965,7 +13984,7 @@
     </message>
     <message>
         <source>Turns keys into touches</source>
-        <translation>把按键变成触控</translation>
+        <translation>将按键映射为触控</translation>
     </message>
     <message>
         <source>Logic and vision</source>
@@ -14256,7 +14275,7 @@
     </message>
     <message>
         <source>Placed</source>
-        <translation>已放的</translation>
+        <translation>已放置</translation>
     </message>
     <message>
         <source>Tap</source>
@@ -14380,7 +14399,7 @@
     </message>
     <message>
         <source>Frozen</source>
-        <translation>冻结画面</translation>
+        <translation>已冻结</translation>
     </message>
     <message>
         <source>Test find</source>
@@ -14543,7 +14562,7 @@
     </message>
     <message>
         <source>Keys do nothing</source>
-        <translation>按键没反应</translation>
+        <translation>按键无响应</translation>
     </message>
     <message>
         <source>Recording</source>
@@ -14551,12 +14570,12 @@
     </message>
     <message>
         <source>First blueprint</source>
-        <translation>第一个蓝图</translation>
+        <translation>蓝图入门</translation>
     </message>
     <message numerus="yes">
         <source>“%1” · %n result(s)</source>
         <translation>
-            <numerusform>“%1” · %n 个结果</numerusform>
+            <numerusform>“%1” · %n 条结果</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -14699,11 +14718,11 @@
     </message>
     <message>
         <source>Seen</source>
-        <translation>已看过</translation>
+        <translation>已看</translation>
     </message>
     <message>
         <source>Not seen</source>
-        <translation>未看过</translation>
+        <translation>未看</translation>
     </message>
     <message>
         <source>Watch</source>
@@ -15126,7 +15145,7 @@
     </message>
     <message>
         <source>On at start</source>
-        <translation>开始时打开</translation>
+        <translation>初始启用</translation>
     </message>
     <message>
         <source>Off means the key does nothing until the logic turns it on.</source>
@@ -15294,7 +15313,7 @@
     </message>
     <message>
         <source>Discard changes and exit</source>
-        <translation>放弃改动并退出</translation>
+        <translation>放弃更改并退出</translation>
     </message>
     <message>
         <source>Save</source>
@@ -15546,7 +15565,7 @@
     </message>
     <message>
         <source>Components</source>
-        <translation>组件</translation>
+        <translation>组件库</translation>
     </message>
     <message>
         <source>New component…</source>
@@ -15738,7 +15757,7 @@
     </message>
     <message>
         <source>Rename…</source>
-        <translation>重命名…</translation>
+        <translation>改名…</translation>
     </message>
     <message>
         <source>Restore original…</source>
@@ -15818,7 +15837,7 @@
     </message>
     <message>
         <source>Placed</source>
-        <translation>已放的</translation>
+        <translation>已放置</translation>
     </message>
     <message>
         <source>Profile settings</source>
@@ -15842,7 +15861,7 @@
     </message>
     <message>
         <source>Could not rename the profile</source>
-        <translation>无法重命名方案</translation>
+        <translation>没能给方案改名</translation>
     </message>
     <message>
         <source>Linked game</source>
@@ -15933,7 +15952,7 @@
     </message>
     <message>
         <source>Placed lists every component on the picture with its key, and marks keys that clash.</source>
-        <translation>“已放的”列出画面上的每个组件和它的按键，按键冲突会标出来。</translation>
+        <translation>“已放置”列出画面上的每个组件和它的按键，按键冲突会标出来。</translation>
     </message>
     <message>
         <source>Picture and logic</source>
@@ -16013,7 +16032,7 @@
     </message>
     <message>
         <source>Freeze</source>
-        <translation>冻结画面</translation>
+        <translation>冻结</translation>
     </message>
     <message>
         <source>Background</source>
@@ -16069,11 +16088,11 @@
     </message>
     <message>
         <source>Space evenly across</source>
-        <translation>水平等距分布</translation>
+        <translation>水平等距</translation>
     </message>
     <message>
         <source>Space evenly down</source>
-        <translation>垂直等距分布</translation>
+        <translation>垂直等距</translation>
     </message>
     <message>
         <source>Press a key to replace “%1”</source>
@@ -16237,7 +16256,7 @@
     </message>
     <message>
         <source>Logic can tap the screen and read the picture by itself.</source>
-        <translation>逻辑可以自己点屏幕、读取画面。</translation>
+        <translation>逻辑可自动点击屏幕、读取画面。</translation>
     </message>
 </context>
 <context>
@@ -16906,7 +16925,7 @@
     </message>
     <message>
         <source>Version %1</source>
-        <translation>版本 %1</translation>
+        <translation>新版本 %1</translation>
     </message>
     <message>
         <source>You have %1</source>
@@ -17397,7 +17416,7 @@
     </message>
     <message>
         <source>Always shown</source>
-        <translation>一直显示</translation>
+        <translation>始终显示</translation>
     </message>
     <message>
         <source>Hidden</source>
@@ -17928,7 +17947,7 @@
     </message>
     <message>
         <source>Diagnostics</source>
-        <translation>诊断信息</translation>
+        <translation>诊断</translation>
     </message>
     <message>
         <source>Shows the frame rate, the delay and how the picture is decoded. When things stutter, look here first.</source>
@@ -18233,7 +18252,7 @@
     </message>
     <message>
         <source>Orientation</source>
-        <translation>屏幕方向</translation>
+        <translation>画面方向</translation>
     </message>
     <message>
         <source>Landscape</source>
@@ -18907,6 +18926,58 @@
         <translation>方案的旧逻辑文件没能全部放回</translation>
     </message>
     <message>
+        <source>The task cannot be read from where you chose it</source>
+        <translation>无法从你选的位置读取这个任务</translation>
+    </message>
+    <message>
+        <source>This is not a task: it has no task.json</source>
+        <translation>这不是任务：里面没有 task.json</translation>
+    </message>
+    <message>
+        <source>The task.json in this folder is not a GameScrcpy task file</source>
+        <translation>这个文件夹里的 task.json 不是 GameScrcpy 的任务文件</translation>
+    </message>
+    <message>
+        <source>The task&apos;s task.json cannot be read</source>
+        <translation>读不出这个任务的 task.json</translation>
+    </message>
+    <message>
+        <source>The task&apos;s task.json is not valid JSON</source>
+        <translation>这个任务的 task.json 不是有效的 JSON</translation>
+    </message>
+    <message>
+        <source>The task was made by a newer GameScrcpy</source>
+        <translation>这个任务是用更新版本的 GameScrcpy 做的</translation>
+    </message>
+    <message>
+        <source>The task has no task.gsbp or task.ts to run</source>
+        <translation>这个任务没有可运行的 task.gsbp 或 task.ts</translation>
+    </message>
+    <message>
+        <source>The task is too large to import</source>
+        <translation>这个任务太大，无法导入</translation>
+    </message>
+    <message>
+        <source>Only a folder with a task.json, a zip of it or a GameScrcpy task package can be imported</source>
+        <translation>只能导入带 task.json 的文件夹、它的 zip 压缩包或 GameScrcpy 任务包</translation>
+    </message>
+    <message>
+        <source>This folder or package holds more than one task; import the task&apos;s own folder, or a package with one task in it</source>
+        <translation>这个文件夹或包里不止一个任务；请导入任务自己的文件夹，或只含一个任务的包</translation>
+    </message>
+    <message>
+        <source>This task has a file that cannot be copied: %1</source>
+        <translation>这个任务里有一个文件无法复制：%1</translation>
+    </message>
+    <message>
+        <source>The task could not be saved</source>
+        <translation>任务没能保存</translation>
+    </message>
+    <message>
+        <source>This task runs with the profile %1, which is not on this computer; import that profile or choose another one, or the task will not run</source>
+        <translation>这个任务要用方案 %1，但这台电脑上没有；请导入那个方案或换一个，否则任务不会运行</translation>
+    </message>
+    <message>
         <source>This phone is being recorded already</source>
         <translation>这台手机已经在录制了</translation>
     </message>
@@ -19139,12 +19210,64 @@
         <translation>“最近删除”没能清空</translation>
     </message>
     <message>
+        <source>Some of the old runs could not be kept as run records</source>
+        <translation>有些以前的运行没能保留为运行记录</translation>
+    </message>
+    <message>
         <source>This Windows cannot look for phones over mDNS, so phones on the network are found only by their address</source>
         <translation>这台 Windows 无法通过 mDNS 查找手机，网络上的手机只能按地址连接</translation>
     </message>
     <message>
         <source>Phones on this network cannot be looked for; try again, or connect by address</source>
         <translation>无法查找这个网络上的手机，请重试，或按地址连接</translation>
+    </message>
+    <message>
+        <source>adb did not answer, so the phone was not reached</source>
+        <translation>adb 没有回应，所以没能连到手机</translation>
+    </message>
+    <message>
+        <source>No phone can be found at that address</source>
+        <translation>这个地址找不到手机</translation>
+    </message>
+    <message>
+        <source>No answer came from that address</source>
+        <translation>这个地址没有回应</translation>
+    </message>
+    <message>
+        <source>The phone refused the connection</source>
+        <translation>手机拒绝了连接</translation>
+    </message>
+    <message>
+        <source>The phone did not accept this computer</source>
+        <translation>手机没有接受这台电脑</translation>
+    </message>
+    <message>
+        <source>That address is not a phone address</source>
+        <translation>这不是手机的地址</translation>
+    </message>
+    <message>
+        <source>The phone&apos;s pairing dialog could not be reached</source>
+        <translation>连不上手机的配对窗口</translation>
+    </message>
+    <message>
+        <source>The phone did not accept the QR code</source>
+        <translation>手机没有接受这个二维码</translation>
+    </message>
+    <message>
+        <source>The phone did not accept the pairing code</source>
+        <translation>手机没有接受这个配对码</translation>
+    </message>
+    <message>
+        <source>That is not a pairing address</source>
+        <translation>这不是配对地址</translation>
+    </message>
+    <message>
+        <source>No answer came from the pairing address</source>
+        <translation>配对地址没有回应</translation>
+    </message>
+    <message>
+        <source>The phone refused to pair</source>
+        <translation>手机拒绝了配对</translation>
     </message>
     <message>
         <source>A position, size or region is outside the picture or is missing</source>
@@ -19590,6 +19713,14 @@
         <translation>自动</translation>
     </message>
     <message>
+        <source>Run the default action first</source>
+        <translation>带逻辑时先执行照常动作</translation>
+    </message>
+    <message>
+        <source>While the logic listens to this key, the key still does its own action first and runs the logic after it. Without this, the logic takes the key and presses the screen itself.</source>
+        <translation>逻辑接了这个键时，键仍先做它自己的动作，再运行逻辑。不打开时，这个键交给逻辑，由逻辑自己按屏幕。</translation>
+    </message>
+    <message>
         <source>Key</source>
         <translation>按键</translation>
     </message>
@@ -19769,7 +19900,7 @@
     </message>
     <message>
         <source>Always</source>
-        <translation>一直</translation>
+        <translation>始终</translation>
     </message>
     <message>
         <source>When “%1” is on</source>
@@ -20080,7 +20211,7 @@
     </message>
     <message>
         <source>Rename…</source>
-        <translation>重命名…</translation>
+        <translation>改名…</translation>
     </message>
     <message>
         <source>Vision resources…</source>
@@ -20766,11 +20897,11 @@
     </message>
     <message>
         <source>Could not rename %1.</source>
-        <translation>没能重命名 %1。</translation>
+        <translation>没能给 %1 改名。</translation>
     </message>
     <message>
         <source>Rename</source>
-        <translation>重命名</translation>
+        <translation>改名</translation>
     </message>
     <message>
         <source>A profile with this name exists</source>
@@ -26009,7 +26140,7 @@
     <name>SettingCard</name>
     <message>
         <source>Restore defaults</source>
-        <translation>恢复本组默认</translation>
+        <translation>恢复默认</translation>
     </message>
     <message>
         <source>Back to global defaults</source>
@@ -26069,7 +26200,7 @@
     </message>
     <message>
         <source>AI connects through MCP</source>
-        <translation>AI 连接时发送系统通知</translation>
+        <translation>MCP 连接</translation>
     </message>
     <message>
         <source>notification mcp ai claude cursor connect approve toast</source>
@@ -26085,7 +26216,7 @@
     </message>
     <message>
         <source>Logic sends a notification</source>
-        <translation>逻辑发出通知</translation>
+        <translation>逻辑通知</translation>
     </message>
     <message>
         <source>notification logic script notify toast</source>
@@ -26093,7 +26224,7 @@
     </message>
     <message>
         <source>A new version is available</source>
-        <translation>有新版本</translation>
+        <translation>新版本</translation>
     </message>
     <message>
         <source>notification update new version release toast</source>
@@ -26205,7 +26336,7 @@
     </message>
     <message>
         <source>Picture priority</source>
-        <translation>偏好</translation>
+        <translation>画质优先</translation>
     </message>
     <message>
         <source>Picture quality keeps the bit rate steady and drops fewer frames, so a weak network adds delay instead of blur. Low latency drops frames sooner to stay current.</source>
@@ -26369,7 +26500,7 @@
     </message>
     <message>
         <source>Keep the phone awake while mirroring</source>
-        <translation>投屏时保持手机唤醒</translation>
+        <translation>投屏时保持亮屏</translation>
     </message>
     <message>
         <source>Only while the phone is charging, so long sessions and tasks are not frozen by the screen turning off.</source>
@@ -26521,7 +26652,7 @@
     </message>
     <message>
         <source>Show key hints</source>
-        <translation>显示键位提示</translation>
+        <translation>键位提示</translation>
     </message>
     <message>
         <source>keymap overlay labels keys show</source>
@@ -26529,7 +26660,7 @@
     </message>
     <message>
         <source>Opacity</source>
-        <translation>不透明度</translation>
+        <translation>提示透明度</translation>
     </message>
     <message>
         <source>keymap hint transparency opacity fade</source>
@@ -26861,7 +26992,7 @@
     </message>
     <message>
         <source>Compatible with OpenAI also covers DeepSeek, Qwen, Kimi and Ollama.</source>
-        <translation>“兼容 OpenAI”也适用于 DeepSeek、通义千问、Kimi 和 Ollama。</translation>
+        <translation>“OpenAI 兼容”也适用于 DeepSeek、通义千问、Kimi 和 Ollama。</translation>
     </message>
     <message>
         <source>ai assistant llm chat model service openai anthropic claude deepseek qwen kimi ollama api key</source>
@@ -27107,7 +27238,7 @@
     <name>SettingsPage</name>
     <message>
         <source>Shortcut only</source>
-        <translation>只用快捷键</translation>
+        <translation>仅快捷键</translation>
     </message>
     <message>
         <source>Automatic</source>
@@ -27115,7 +27246,7 @@
     </message>
     <message>
         <source>Always shown</source>
-        <translation>一直显示</translation>
+        <translation>始终显示</translation>
     </message>
     <message>
         <source>Hidden</source>
@@ -27521,7 +27652,7 @@
     </message>
     <message>
         <source>Ask each time</source>
-        <translation>每次都问</translation>
+        <translation>每次询问</translation>
     </message>
     <message>
         <source>Leave editing</source>
@@ -28545,7 +28676,7 @@
     </message>
     <message>
         <source>Phones to run on</source>
-        <translation>在哪些手机上跑</translation>
+        <translation>运行的手机</translation>
     </message>
     <message>
         <source>Running</source>
@@ -28573,7 +28704,7 @@
     </message>
     <message>
         <source>While it runs</source>
-        <translation>运行期间</translation>
+        <translation>运行时</translation>
     </message>
     <message>
         <source>Follow the phone&apos;s profile</source>
@@ -28593,7 +28724,7 @@
     </message>
     <message>
         <source>How it starts</source>
-        <translation>怎么开始</translation>
+        <translation>启动方式</translation>
     </message>
     <message>
         <source>By hand</source>
@@ -28605,11 +28736,11 @@
     </message>
     <message>
         <source>Once</source>
-        <translation>只一次</translation>
+        <translation>一次</translation>
     </message>
     <message>
         <source>How the task starts</source>
-        <translation>任务怎么开始</translation>
+        <translation>任务的启动方式</translation>
     </message>
     <message>
         <source>Start time</source>
@@ -28732,7 +28863,7 @@
     </message>
     <message>
         <source>Once at %1</source>
-        <translation>只一次 %1</translation>
+        <translation>一次 %1</translation>
     </message>
     <message>
         <source>Every day %1</source>
@@ -29224,7 +29355,7 @@
     </message>
     <message>
         <source>Seen</source>
-        <translation>已看过</translation>
+        <translation>已看</translation>
     </message>
     <message>
         <source>Start</source>
@@ -29233,10 +29364,6 @@
     <message>
         <source>Close</source>
         <translation>关闭</translation>
-    </message>
-    <message>
-        <source>Start from the beginning</source>
-        <translation>从头开始</translation>
     </message>
 </context>
 <context>
@@ -29920,7 +30047,7 @@
     </message>
     <message>
         <source>Frozen</source>
-        <translation>冻结画面</translation>
+        <translation>已冻结</translation>
     </message>
     <message>
         <source>Undo</source>
@@ -30085,6 +30212,10 @@
         <source>Click the frozen picture</source>
         <translation>点击冻结的画面</translation>
     </message>
+    <message>
+        <source>Pick a color</source>
+        <translation>取色</translation>
+    </message>
     <message numerus="yes">
         <source>%1: found %n place(s)</source>
         <translation>
@@ -30153,7 +30284,7 @@
     </message>
     <message>
         <source>Freeze</source>
-        <translation>冻结画面</translation>
+        <translation>冻结</translation>
     </message>
     <message>
         <source>Freeze the picture</source>
@@ -30523,7 +30654,7 @@
     </message>
     <message>
         <source>Waiting for the phone to scan the code…</source>
-        <translation>等待手机扫码…</translation>
+        <translation>等待扫描…</translation>
     </message>
     <message>
         <source>Pairing with %1…</source>
@@ -30895,7 +31026,7 @@
     </message>
     <message>
         <source>Connect without mirroring to see the app list. Installing APKs works without it.</source>
-        <translation>选择“连接但不投屏”即可查看应用列表；安装 APK 不需要连接。</translation>
+        <translation>选择“只连接不投屏”即可查看应用列表；安装 APK 不需要连接。</translation>
     </message>
     <message>
         <source>Connect this phone with USB debugging or wireless debugging to see its apps</source>
@@ -31417,18 +31548,6 @@
         <translation>%1（%2）</translation>
     </message>
     <message>
-        <source>%1 / %2</source>
-        <translation>%1 / %2</translation>
-    </message>
-    <message>
-        <source>Android %1 / %2 / %3</source>
-        <translation>Android %1 / %2 / %3</translation>
-    </message>
-    <message>
-        <source>%1 / Profile %2</source>
-        <translation>%1 / 方案 %2</translation>
-    </message>
-    <message>
         <source>These changes cannot be kept on %1. Use Save as…</source>
         <translation>这些改动无法保留在 %1 上，请用“另存为…”</translation>
     </message>
@@ -31651,10 +31770,6 @@
         <translation>需要处理</translation>
     </message>
     <message>
-        <source>%1 · %2 / %3</source>
-        <translation>%1 · %2 / %3</translation>
-    </message>
-    <message>
         <source>%1 comes with an extension and cannot have its own logic. Copy it to your profiles first</source>
         <translation>%1 是扩展带来的，不能有自己的逻辑。先复制一份到你的方案里</translation>
     </message>
@@ -31845,6 +31960,22 @@
     <message>
         <source>The screenshot from the phone did not arrive. Try again</source>
         <translation>手机的截图没有送到。请再试一次</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>%1 · %2 · %3</source>
+        <translation>%1 · %2 · %3</translation>
+    </message>
+    <message>
+        <source>Android %1 · %2 · %3</source>
+        <translation>Android %1 · %2 · %3</translation>
+    </message>
+    <message>
+        <source>%1 · Profile %2</source>
+        <translation>%1 · 方案 %2</translation>
     </message>
     <message>
         <source>The screenshot could not be saved in %1</source>
@@ -32083,6 +32214,10 @@
         <translation>任务“%1”失败：%2</translation>
     </message>
     <message>
+        <source>The run records could not be cleared</source>
+        <translation>运行记录没能清除</translation>
+    </message>
+    <message>
         <source>Cleared the recent runs</source>
         <translation>已清空最近的运行记录</translation>
     </message>
@@ -32257,6 +32392,30 @@
     <message>
         <source>AOA needs Android 4.1 or later. Unlock the phone and try again</source>
         <translation>AOA 需要 Android 4.1 或更高，解锁手机后再试</translation>
+    </message>
+    <message>
+        <source>A demo phone only replays a recording, so it cannot take screenshots</source>
+        <translation>演示手机只是回放录像，不能截图</translation>
+    </message>
+    <message>
+        <source>This device does not take screenshots</source>
+        <translation>这台设备不能截图</translation>
+    </message>
+    <message>
+        <source>Mirror this phone first; a screenshot needs its control channel</source>
+        <translation>请先投屏这台手机；截图需要它的控制通道</translation>
+    </message>
+    <message>
+        <source>The phone&apos;s control channel is not open</source>
+        <translation>手机的控制通道没有打开</translation>
+    </message>
+    <message>
+        <source>An app shown on its own display cannot take screenshots</source>
+        <translation>在独立显示器上显示的应用不能截图</translation>
+    </message>
+    <message>
+        <source>The phone has not opened the channel a screenshot needs yet</source>
+        <translation>手机还没打开截图需要的通道</translation>
     </message>
     <message>
         <source>The touch method %1 is not working; touches go the normal way.</source>
@@ -33599,6 +33758,30 @@
         <translation>%1 副本</translation>
     </message>
     <message>
+        <source>The profile is no longer there</source>
+        <translation>这个方案已经不在了</translation>
+    </message>
+    <message>
+        <source>A profile from an extension cannot be renamed</source>
+        <translation>扩展带来的方案不能改名</translation>
+    </message>
+    <message>
+        <source>The name cannot be empty</source>
+        <translation>名字不能为空</translation>
+    </message>
+    <message>
+        <source>The name must be 64 characters or fewer, on one line</source>
+        <translation>名字最多 64 个字符，且只能有一行</translation>
+    </message>
+    <message>
+        <source>Another profile is called %1</source>
+        <translation>已经有一个方案叫 %1</translation>
+    </message>
+    <message>
+        <source>Another program is using the file</source>
+        <translation>另一个程序正在使用这个文件</translation>
+    </message>
+    <message>
         <source>GameScrcpy profile</source>
         <translation>GameScrcpy 方案</translation>
     </message>
@@ -34050,6 +34233,17 @@
     <message>
         <source>The folder of tasks cannot be read: %1</source>
         <translation>读不出任务文件夹：%1</translation>
+    </message>
+</context>
+<context>
+    <name>gs::app::TaskRecords</name>
+    <message>
+        <source>Cleared the run records</source>
+        <translation>已清除运行记录</translation>
+    </message>
+    <message>
+        <source>Cleared all the run records</source>
+        <translation>已清除全部运行记录</translation>
     </message>
 </context>
 <context>

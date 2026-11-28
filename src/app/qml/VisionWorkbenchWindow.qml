@@ -33,7 +33,7 @@ Window {
         { name: "region", icon: "region", text: qsTr("Region"), tip: qsTr("Drag a box"), id: "toolRegion" },
         { name: "point", icon: "point", text: qsTr("Point"), tip: qsTr("Click the picture"), id: "toolPoint" },
         { name: "path", icon: "route", text: qsTr("Path"), tip: qsTr("Click the points, double-click to finish"), id: "toolPath" },
-        { name: "color", icon: "drop", text: qsTr("Color"), tip: qsTr("Click the frozen picture"), id: "toolColor" }
+        { name: "color", icon: "drop", text: qsTr("Pick a color"), tip: qsTr("Click the frozen picture"), id: "toolColor" }
     ]
     readonly property int total: root.bench.templates.length + root.bench.regions.length + root.bench.points.length
                                  + root.bench.paths.length + root.bench.colors.length
