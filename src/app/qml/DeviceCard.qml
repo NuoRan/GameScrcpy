@@ -513,7 +513,7 @@ Card {
 
         Button {
             objectName: card.isProvided ? "providedControl" : "deviceMirror"
-            visible: mirrorCommand.enabled && !card.failed
+            visible: mirrorCommand.enabled
             small: actions.labels
             tiny: !actions.labels
             tone: "primary"

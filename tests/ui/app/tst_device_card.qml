@@ -124,5 +124,23 @@ Item {
             test.card.unavailableFeatures = []
             verify(!line.visible)
         }
+
+        function test_R12_aFailedCardKeepsTheMirrorButtonAndRetriesFromIt() {
+            test.card.failed = true
+            const mirror = findChild(test.card, "deviceMirror")
+            verify(mirror !== null)
+            verify(mirror.visible)
+            const state = findChild(test.card, "device.mirror")
+            verify(state !== null)
+            state.calls = []
+            mirror.clicked()
+            compare(state.calls.length, 1)
+            compare(state.calls[0].call, "device.mirror")
+            compare(state.calls[0].target, "A")
+            const detail = findChild(test.card, "deviceProblemDetail")
+            verify(detail !== null)
+            verify(!detail.visible)
+            test.card.failed = false
+        }
     }
 }
