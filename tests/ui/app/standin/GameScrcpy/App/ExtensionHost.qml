@@ -9,6 +9,7 @@ QtObject {
     property var themes: []
     property var touchMethods: []
     property var addOns: ({})
+    property string addOnProblem: ""
 
     function setValue(path, value) {
         const next = Object.assign({}, values)
@@ -39,5 +40,9 @@ QtObject {
     }
 
     function setGlobalAddOnParam(id, name, key, value) {
+    }
+
+    function reportAddOnProblem(problem) {
+        addOnProblem = problem
     }
 }

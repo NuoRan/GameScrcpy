@@ -146,27 +146,33 @@ TEST_CASE("ADR-0112: a language pack shows as a language, with the languages ico
     CHECK(look.tone(QStringLiteral("locale")) == QStringLiteral("azure"));
 }
 
-TEST_CASE("ADR-0107, ADR-0112: an extension card offers Settings only when the extension is loaded and has "
-          "parameters or devices it may use, and the id of the old built-in ESP32 touch box is no exception")
+TEST_CASE("ADR-0107, ADR-0112, R12: an extension card offers Settings when the extension can be used, on or "
+          "not yet on, and has parameters or devices it may use, and the id of the old built-in ESP32 touch box is "
+          "no exception")
 {
     Look look;
 
     QVariantMap scanlines{{QStringLiteral("id"), QStringLiteral("gamescrcpy.crt-scanlines")},
                           {QStringLiteral("active"), true},
+                          {QStringLiteral("usable"), true},
                           {QStringLiteral("hasSettings"), true}};
     CHECK(look.showsSettings(scanlines, 0));
     scanlines.insert(QStringLiteral("active"), false);
+    CHECK(look.showsSettings(scanlines, 0));
+    scanlines.insert(QStringLiteral("usable"), false);
     CHECK_FALSE(look.showsSettings(scanlines, 0));
     CHECK_FALSE(look.showsSettings(scanlines, 2));
 
     const QVariantMap slate{{QStringLiteral("id"), QStringLiteral("gamescrcpy.slate-theme")},
                             {QStringLiteral("active"), true},
+                            {QStringLiteral("usable"), true},
                             {QStringLiteral("hasSettings"), false}};
     CHECK_FALSE(look.showsSettings(slate, 0));
     CHECK(look.showsSettings(slate, 1));
 
     const QVariantMap board{{QStringLiteral("id"), QStringLiteral("gamescrcpy.esp32")},
                             {QStringLiteral("active"), true},
+                            {QStringLiteral("usable"), true},
                             {QStringLiteral("hasSettings"), false}};
     CHECK_FALSE(look.showsSettings(board, 0));
     CHECK(look.showsSettings(board, 1));
