@@ -84,6 +84,16 @@ Item {
             onClicked: spot.clicks += 1
         }
 
+        TextInput {
+            id: pageField
+
+            objectName: "pageField"
+            x: 40
+            y: 120
+            width: 160
+            height: 32
+        }
+
         Item {
             id: other
 
@@ -940,16 +950,25 @@ Item {
                 { target: other, text: "Second" }
             ]
             overlay.start()
-            verify(findChild(overlay, "previous").focusPolicy !== Qt.NoFocus)
-            verify(findChild(overlay, "later").focusPolicy !== Qt.NoFocus)
-            verify(findChild(overlay, "skipStep").focusPolicy !== Qt.NoFocus)
-            verify(findChild(overlay, "next").focusPolicy !== Qt.NoFocus)
 
             const next = findChild(overlay, "next")
-            next.forceActiveFocus(Qt.TabFocusReason)
+            spot.forceActiveFocus(Qt.TabFocusReason)
+            let guard = 0
+            while (!next.activeFocus && guard < 24) {
+                keyClick(Qt.Key_Tab)
+                ++guard
+            }
             verify(next.activeFocus)
             keyClick(Qt.Key_Return)
             tryCompare(overlay, "step", 1)
+
+            overlay.previous()
+            waitForItemPolished(next.parent)
+            pageField.forceActiveFocus(Qt.TabFocusReason)
+            verify(pageField.activeFocus)
+            mouseClick(next)
+            tryCompare(overlay, "step", 1)
+            verify(pageField.activeFocus)
         }
 
         function test_R12_theContentsHintTakesKeyboardFocus() {

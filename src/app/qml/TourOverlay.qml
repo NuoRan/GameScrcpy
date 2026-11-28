@@ -920,6 +920,7 @@ Item {
                         visible: tour.step > 0
                         tiny: true
                         tone: "ghost"
+                        focusPolicy: Qt.TabFocus
                         text: qsTr("Back")
                         onClicked: tour.previous()
                     }
@@ -929,6 +930,7 @@ Item {
                         visible: tour.wholeApp || !tour.last
                         tiny: true
                         tone: "ghost"
+                        focusPolicy: Qt.TabFocus
                         text: qsTr("Later")
                         onClicked: tour.wholeApp ? tour.later() : tour.cancel()
                     }
@@ -937,6 +939,7 @@ Item {
                         objectName: "skipStep"
                         visible: tour.waitingForClick
                         tiny: true
+                        focusPolicy: Qt.TabFocus
                         text: qsTr("Skip this step")
                         onClicked: tour.forward()
                     }
@@ -946,6 +949,7 @@ Item {
                         visible: !tour.waitingForClick
                         tiny: true
                         tone: "primary"
+                        focusPolicy: Qt.TabFocus
                         text: tour.nextText !== "" ? tour.nextText : tour.last ? qsTr("Done") : qsTr("Next")
                         onClicked: tour.forward()
                     }
