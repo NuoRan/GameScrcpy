@@ -25,6 +25,8 @@ Item {
             DeviceManager.taskRuns = []
             DeviceManager.taskHistory = []
             DeviceManager.mirrors = []
+            TaskRecords.calls = []
+            TaskRecords.stepsOf = ({})
             AppSettings.toursQuiet = true
         }
 
@@ -134,6 +136,60 @@ Item {
             keyClick(Qt.Key_Return)
             verify(dialog.opened)
             compare(dialog.taskId, "demo")
+        }
+
+        function test_R12_aHistoryRowOffersTheRunRecordItKept() {
+            TaskLibrary.tasks = [{ id: "demo", name: "Demo task", schedule: "manual", phones: [] }]
+            TaskRecords.stepsOf = {
+                "run-1": {
+                    steps: [{ name: "Open the game", durationMs: 4000, result: "done", message: "", frame: "" },
+                            { name: "Tap the reward", durationMs: 2000, result: "failed", message: "The tap missed",
+                              frame: "" }],
+                    leadFrame: ""
+                }
+            }
+            DeviceManager.taskHistory = [{ task: "demo", name: "Demo task", phone: "Pixel 8", whenMs: Date.now(),
+                                           result: "failed", durationMs: 130000, message: "The tap missed",
+                                           record: "run-1" }]
+            const entry = findChild(test.page, "historyRunEntry")
+            verify(entry !== null)
+            verify(entry.visible)
+            const card = findChild(test.page, "taskRunCard")
+            verify(card !== null)
+            verify(!card.opened)
+            entry.forceActiveFocus()
+            keyClick(Qt.Key_Return)
+            tryVerify(() => card.opened)
+            compare(card.record, "run-1")
+            const opens = TaskRecords.calls.filter(call => call.call === "openRun")
+            compare(opens.length, 1)
+            compare(opens[0].runId, "run-1")
+            compare(TaskRecords.steps.count, 2)
+            verify(findChild(card, "taskRunStep") !== null)
+            compare(findChild(card, "taskRunCardResult").text, "Failed")
+            verify(findChild(card, "taskRunCardWhere").text.endsWith("The tap missed"))
+            verify(findChild(card, "taskRunCardTitle").text.startsWith("Demo task · "))
+            card.close()
+            tryVerify(() => !card.opened)
+            tryVerify(() => TaskRecords.calls.some(call => call.call === "closeRun"))
+        }
+
+        function test_R12_aHistoryRowWithoutAStoredRunOffersNoRunEntry() {
+            DeviceManager.taskHistory = [{ task: "demo", name: "Demo task", phone: "Pixel 8", whenMs: Date.now(),
+                                           result: "done", durationMs: 65000 }]
+            let entry = findChild(test.page, "historyRunEntry")
+            verify(entry !== null)
+            verify(!entry.visible)
+
+            DeviceManager.taskHistory = [{ task: "demo", name: "Demo task", phone: "Pixel 8", whenMs: Date.now(),
+                                           result: "done", durationMs: 65000, record: "gone" }]
+            entry = findChild(test.page, "historyRunEntry")
+            verify(entry !== null)
+            verify(!entry.visible)
+
+            TaskRecords.stepsOf = { gone: { steps: [], leadFrame: "" } }
+            TaskRecords.recordsChanged()
+            tryVerify(() => entry.visible)
         }
 
         function test_R12_taskCardsAndTheirSettingsKeepTheirTextInside() {

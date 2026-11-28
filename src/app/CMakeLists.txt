@@ -162,6 +162,7 @@ qt_add_qml_module(GameScrcpy
         qml/BentoLayout.js
         qml/TaskEntryChoice.qml
         qml/TaskExampleDialog.qml
+        qml/TaskRunDetail.qml
         qml/TaskRunsDialog.qml
         qml/TaskSettings.qml
         qml/TasksPage.qml

@@ -495,6 +495,7 @@ QtObject {
     final readonly property int taskExamplePreview: 540
     final readonly property int taskRunsDialog: 560
     final readonly property int runRecords: 420
+    final readonly property int runCard: 520
     final readonly property int runFrameWidth: 150
     final readonly property int runFrameHeight: 68
     final readonly property int stepThumbWidth: 54

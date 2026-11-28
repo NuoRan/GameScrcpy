@@ -255,6 +255,11 @@ QtObject {
         return ""
     }
 
+    function openTaskStep(runId) {
+        calls = calls.concat([{ call: "openTaskStep", runId: runId }])
+        return ""
+    }
+
     function editProfile(serial, id) {
         return false
     }

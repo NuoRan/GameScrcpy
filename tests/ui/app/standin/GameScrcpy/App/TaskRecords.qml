@@ -13,6 +13,13 @@ QtObject {
         property string leadFrame
     }
 
+    signal recordsChanged()
+
+    function summaryOf(runId) {
+        const run = stepsOf[runId]
+        return run ? { runId: runId, stepCount: run.steps.length } : ({})
+    }
+
     function openRun(runId) {
         calls = calls.concat([{ call: "openRun", runId: runId }])
         steps.clear()
