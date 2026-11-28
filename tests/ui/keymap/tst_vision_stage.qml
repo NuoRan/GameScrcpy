@@ -68,6 +68,23 @@ Item {
             visionBench.canRedo = false
             visionBench.undone = 0
             visionBench.redone = 0
+            visionBench.requestCalls = []
+        }
+
+        function test_R12_theSkipButtonOnAMaterialRowDoesNotAlsoChooseTheRow() {
+            visionBench.requestItems = [{ name: "Start", kind: "template", state: "pending", current: false,
+                                          existing: ["Cover"] }]
+            visionBench.requesting = true
+            tryVerify(() => named(test.stage, "materialRow").length === 1)
+            const row = named(test.stage, "materialRow")[0]
+            const skip = findChild(row, "materialSkip")
+            verify(skip !== null)
+            tryVerify(() => skip.visible && skip.width > 0)
+            mouseClick(skip)
+            compare(visionBench.requestCalls.length, 1)
+            compare(visionBench.requestCalls[0].call, "skip")
+            visionBench.requesting = false
+            visionBench.requestItems = []
         }
 
         function test_R12_aRegionIsChosenWhenThePressIsReleasedNotWhenItStarts() {

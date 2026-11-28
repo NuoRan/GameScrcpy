@@ -22,6 +22,7 @@ QtObject {
     property bool requesting: false
     property int requestCurrent: -1
     property var requestItems: []
+    property var requestCalls: []
     property int requestDoneCount: 0
     property bool requestAnswered: false
     property var renaming: ({})
@@ -259,11 +260,14 @@ QtObject {
     }
 
     function skipRequest(index) {
+        bench.requestCalls = bench.requestCalls.concat([{ call: "skip", index: index }])
     }
 
     function chooseRequest(index) {
+        bench.requestCalls = bench.requestCalls.concat([{ call: "choose", index: index }])
     }
 
     function useExistingRequest(index, name) {
+        bench.requestCalls = bench.requestCalls.concat([{ call: "use", index: index, name: name }])
     }
 }

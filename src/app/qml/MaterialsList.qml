@@ -151,6 +151,13 @@ Item {
                 id: rowHover
             }
 
+            MouseArea {
+                objectName: "materialRowPick"
+                anchors.fill: parent
+                enabled: row.pending
+                onClicked: materials.bench.chooseRequest(row.index)
+            }
+
             Rectangle {
                 id: swatch
 
@@ -220,6 +227,7 @@ Item {
                     spacing: Theme.space.xs
 
                     Button {
+                        objectName: "materialSkip"
                         tiny: true
                         text: qsTr("Skip")
                         Accessible.name: qsTr("Skip %1").arg(row.modelData.name)
@@ -227,6 +235,7 @@ Item {
                     }
 
                     Button {
+                        objectName: "materialUseExisting"
                         tiny: true
                         visible: row.existing.length > 0
                         text: qsTr("Use existing…")
@@ -240,11 +249,6 @@ Item {
                         }
                     }
                 }
-            }
-
-            TapHandler {
-                enabled: row.pending
-                onTapped: materials.bench.chooseRequest(row.index)
             }
         }
     }
