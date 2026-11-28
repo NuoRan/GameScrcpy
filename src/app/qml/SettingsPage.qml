@@ -2369,9 +2369,7 @@ Item {
         readonly property string label: {
             if (mode === "forever")
                 return qsTr("Forever")
-            if (mode === "days")
-                return qsTr("%n day(s)", "", days)
-            return mode === "runs" ? qsTr("By runs") : ""
+            return mode === "days" ? qsTr("%n day(s)", "", days) : ""
         }
         readonly property Connections recordWatch: Connections {
             target: TaskRecords
