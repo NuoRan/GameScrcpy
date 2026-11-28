@@ -35,6 +35,7 @@ QtObject {
     final readonly property int helpCard: 14
     final readonly property int guide: 22
     final readonly property int noPicture: 18
+    final readonly property int pictureCard: 12
     final readonly property int resource: 10
     final readonly property int swatch: 7
     final readonly property int mark: 4
