@@ -17,6 +17,7 @@ QtObject {
     property string componentLogicRef: ""
     property bool trying: false
     property bool preview: false
+    property var tryingCalls: []
     property bool logicShown: false
     property bool dirty: false
     property string profileName: ""
@@ -58,6 +59,15 @@ QtObject {
     property bool canUndo: false
     property bool canRedo: false
     property int conflictCount: 0
+
+    function setTrying(on) {
+        tryingCalls = tryingCalls.concat([on])
+        if (on) {
+            logicShown = false
+            visionShown = false
+        }
+        trying = on
+    }
 
     function showVision(on) {
         if (!on) {
