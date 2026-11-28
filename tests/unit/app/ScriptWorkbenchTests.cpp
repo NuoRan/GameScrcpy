@@ -1,4 +1,6 @@
 #include "BlueprintImports.h"
+#include "BlueprintModel.h"
+#include "QtConversions.h"
 #include "ScriptHighlighter.h"
 #include "ScriptWorkbenchApi.h"
 #include "ScriptWorkbenchConsole.h"
@@ -7,9 +9,16 @@
 #include <doctest/doctest.h>
 
 #include <gs/bp/Context.h>
+#include <gs/bp/Folder.h>
+#include <gs/bp/Starter.h>
+#include <gs/input/Profile.h>
+#include <gs/script/Report.h>
+
+#include <nlohmann/json.hpp>
 
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -20,14 +29,22 @@
 #include <QString>
 #include <QStringList>
 #include <QTemporaryDir>
+#include <QTextDocument>
 #include <QTranslator>
 #include <QVariantMap>
 
 #include <algorithm>
 #include <array>
+#include <chrono>
+#include <cstddef>
+#include <filesystem>
+#include <functional>
+#include <iterator>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace gs::app;
@@ -189,6 +206,67 @@ const ScriptFile& fileAt(const std::vector<ScriptFile>& files, const QString& pa
     REQUIRE(found != files.end());
     return *found;
 }
+
+QString writeKeyDefault(const QString& folder, const gs::input::Profile& profile, const QString& control)
+{
+    const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(folder, QString());
+    REQUIRE(environment != nullptr);
+    const gs::bp::FolderPlan plan = gs::bp::planKeyFile(std::filesystem::path(folder.toStdWString()), profile,
+                                                        *environment, control.toStdString());
+    REQUIRE(plan.problem.empty());
+    REQUIRE(plan.write);
+    put(QDir(folder).filePath(toQString(plan.file)), QByteArray::fromStdString(plan.contents));
+    return toQString(plan.file);
+}
+
+QString rawTextOf(const QTextDocument& document)
+{
+    QString text = document.toRawText();
+    text.replace(QChar(QChar::ParagraphSeparator), QChar(u'\n'));
+    text.replace(QChar(QChar::LineSeparator), QChar(u'\n'));
+    return text;
+}
+
+class EditedText final : public BlueprintText
+{
+public:
+    explicit EditedText(const QString& text)
+    {
+        m_editor.setPlainText(text);
+        m_editor.clearUndoRedoStacks();
+    }
+
+    [[nodiscard]] QString text() const override { return rawTextOf(m_editor); }
+    bool edit(std::span<const TextChange>) override { return false; }
+    [[nodiscard]] QTextDocument* editor() const override { return const_cast<QTextDocument*>(&m_editor); }
+
+private:
+    QTextDocument m_editor;
+};
+
+class PlainText final : public BlueprintText
+{
+public:
+    explicit PlainText(QString text)
+        : m_text(std::move(text))
+    {
+    }
+
+    [[nodiscard]] QString text() const override { return m_text; }
+    bool edit(std::span<const TextChange> changes) override
+    {
+        if (changes.size() != std::size_t{1} || changes.front().start != 0
+            || changes.front().end != m_text.size()) {
+            return false;
+        }
+        m_text = changes.front().text;
+        return true;
+    }
+    [[nodiscard]] QTextDocument* editor() const override { return nullptr; }
+
+private:
+    QString m_text;
+};
 
 }
 
@@ -795,6 +873,282 @@ TEST_CASE("ADR-0091: a task folder's task.ts is its logic entry")
     CHECK(gs::app::logicEntryIn(dir.path()) == QStringLiteral("task.ts"));
 }
 
+TEST_CASE("R12: opening finishes once the files are read and the blueprints are compiled, with no phone in the steps at all")
+{
+    const OpeningState done = openingStateOf(true, true, false);
+    CHECK(done.done);
+    CHECK(done.step == OpeningStep::None);
+
+    const OpeningState reading = openingStateOf(true, false, false);
+    CHECK_FALSE(reading.done);
+    CHECK(reading.step == OpeningStep::Reading);
+
+    const OpeningState compiling = openingStateOf(true, true, true);
+    CHECK_FALSE(compiling.done);
+    CHECK(compiling.step == OpeningStep::Compiling);
+
+    const OpeningState noLogic = openingStateOf(false, false, false);
+    CHECK(noLogic.done);
+    CHECK(noLogic.step == OpeningStep::None);
+
+    CHECK(openingStepName(OpeningStep::Reading) == QStringLiteral("reading"));
+    CHECK(openingStepName(OpeningStep::Compiling) == QStringLiteral("compiling"));
+    CHECK(openingStepName(OpeningStep::None).isEmpty());
+
+    const QVariantMap finished = openingProgressOf(done, QStringLiteral("aa"));
+    CHECK(finished.value(QStringLiteral("done")).toBool());
+    CHECK(finished.value(QStringLiteral("step")).toString().isEmpty());
+    CHECK(finished.value(QStringLiteral("index")).toInt() == 2);
+    CHECK(finished.value(QStringLiteral("count")).toInt() == 2);
+    CHECK(finished.value(QStringLiteral("name")).toString() == QStringLiteral("aa"));
+
+    const QVariantMap started = openingProgressOf(reading, QStringLiteral("aa"));
+    CHECK_FALSE(started.value(QStringLiteral("done")).toBool());
+    CHECK(started.value(QStringLiteral("step")).toString() == QStringLiteral("reading"));
+    CHECK(started.value(QStringLiteral("index")).toInt() == 1);
+
+    const QVariantMap compilingNow = openingProgressOf(compiling, QStringLiteral("aa"));
+    CHECK_FALSE(compilingNow.value(QStringLiteral("done")).toBool());
+    CHECK(compilingNow.value(QStringLiteral("step")).toString() == QStringLiteral("compiling"));
+    CHECK(compilingNow.value(QStringLiteral("index")).toInt() == 2);
+
+    const auto cardShown = [](const QVariantMap& progress) {
+        return !progress.value(QStringLiteral("step")).toString().isEmpty() &&
+               !progress.value(QStringLiteral("done")).toBool();
+    };
+    CHECK_FALSE(cardShown(finished));
+    CHECK(cardShown(started));
+    CHECK(cardShown(compilingNow));
+    CHECK(finished.value(QStringLiteral("index")).toInt() == finished.value(QStringLiteral("count")).toInt());
+}
+
+TEST_CASE("R12: debugging is offered only once the logic is open and a phone can run it, and never in a task window")
+{
+    CHECK_FALSE(debugReadyOf(false, false, false, false));
+    CHECK_FALSE(debugReadyOf(true, false, false, false));
+    CHECK_FALSE(debugReadyOf(false, true, false, false));
+    CHECK(debugReadyOf(true, true, false, false));
+    CHECK(debugReadyOf(true, false, false, true));
+    CHECK(debugReadyOf(false, false, false, true));
+    CHECK_FALSE(debugReadyOf(true, true, true, false));
+    CHECK_FALSE(debugReadyOf(true, true, true, true));
+}
+
+TEST_CASE("R12: a syntax problem says its English words only in the details, and the sentence is the translated one")
+{
+    ScriptProblem syntax;
+    syntax.code = QStringLiteral("GS0100");
+    syntax.message = QStringLiteral("syntax error: expected ','");
+    CHECK(gs::app::localizedCheckMessage(syntax) == QStringLiteral("Syntax error: expected ','"));
+
+    ScriptProblem plain;
+    plain.code = QStringLiteral("GS0100");
+    plain.message = QStringLiteral("expected ')'");
+    CHECK(gs::app::localizedCheckMessage(plain) == QStringLiteral("Syntax error: expected ')'"));
+
+    ScriptProblem colon;
+    colon.code = QStringLiteral("GS0100");
+    colon.message = QStringLiteral("syntax error: expected ':'");
+    CHECK(gs::app::localizedCheckMessage(colon) == QStringLiteral("Syntax error: expected ':'"));
+}
+
+TEST_CASE("R12: a compiler's own English words land in the details, not in the sentence shown")
+{
+    ScriptProblem syntax;
+    syntax.code = QStringLiteral("GS0100");
+    syntax.message = QStringLiteral("syntax error: expected ','");
+    const QString sentence = gs::app::localizedCheckMessage(syntax);
+    CHECK(sentence == QStringLiteral("Syntax error: expected ','"));
+    CHECK_FALSE(sentence.startsWith(QStringLiteral("syntax error")));
+
+    ScriptProblem compiler;
+    compiler.code = QStringLiteral("GS-CHECK-012");
+    compiler.arguments = {QStringLiteral("2"), QStringLiteral("tsc: unknown option")};
+    compiler.message = QStringLiteral("the TypeScript compiler failed (exit code 2): tsc: unknown option");
+    CHECK(gs::app::localizedCheckMessage(compiler).startsWith(
+        QStringLiteral("The TypeScript compiler failed (exit code 2)")));
+}
+
+TEST_CASE("R12: a rule problem is worded from its template and keeps the compiler's own words as the detail")
+{
+    ScriptProblem rule;
+    rule.code = QStringLiteral("bp.defaultActionNotFirst");
+    rule.message = QStringLiteral("Default Action must come right after its event");
+    rule.source = QStringLiteral("blueprint");
+    rule.graph = QStringLiteral("g1");
+    rule.node = QStringLiteral("n2");
+    gs::app::localizeProblem(rule);
+    CHECK(rule.message == QStringLiteral("Default Action must come right after its event"));
+    CHECK(rule.detail.isEmpty());
+    CHECK(rule.graph == QStringLiteral("g1"));
+    CHECK(rule.node == QStringLiteral("n2"));
+
+    ScriptProblem syntax;
+    syntax.code = QStringLiteral("GS0100");
+    syntax.message = QStringLiteral("syntax error: expected ','");
+    gs::app::localizeProblem(syntax);
+    CHECK(syntax.message == QStringLiteral("Syntax error: expected ','"));
+    CHECK(syntax.detail == QStringLiteral("syntax error: expected ','"));
+
+    ScriptProblem known;
+    known.code = QStringLiteral("GS-CHECK-004");
+    known.arguments = {QStringLiteral("library.ts")};
+    known.message = QStringLiteral("the file cannot be read");
+    gs::app::localizeProblem(known);
+    CHECK(known.message == QStringLiteral("library.ts cannot be read"));
+    CHECK(known.detail == QStringLiteral("the file cannot be read"));
+
+    ScriptProblem untouched;
+    untouched.code = QStringLiteral("TS2322");
+    untouched.message = QStringLiteral("Type 'string' is not assignable to type 'number'.");
+    gs::app::localizeProblem(untouched);
+    CHECK(untouched.message == QStringLiteral("Type 'string' is not assignable to type 'number'."));
+    CHECK(untouched.detail.isEmpty());
+
+    ScriptProblem kept;
+    kept.code = QStringLiteral("GS0100");
+    kept.message = QStringLiteral("syntax error: expected '}'");
+    kept.detail = QStringLiteral("already here");
+    gs::app::localizeProblem(kept);
+    CHECK(kept.detail == QStringLiteral("already here"));
+}
+
+TEST_CASE("R12: the migration offer is worked out only for a profile that still has old logic")
+{
+    gs::bp::MigrationState state;
+    state.needed = false;
+    gs::bp::MigrationOfferView offer;
+    offer.needed = true;
+    offer.written = {"logic.gsbp"};
+    const MigrationOffer ignored = migrationOfferOf(state, offer);
+    CHECK_FALSE(ignored.canMigrate);
+    CHECK(ignored.written.isEmpty());
+    CHECK(ignored.removed.isEmpty());
+    CHECK(ignored.problem.isEmpty());
+
+    gs::bp::MigrationState broken;
+    broken.needed = true;
+    broken.problem = "two files claim the same control";
+    offer.written = {"logic.gsbp"};
+    offer.removed = {"logic.ts"};
+    const MigrationOffer refused = migrationOfferOf(broken, offer);
+    CHECK_FALSE(refused.canMigrate);
+    CHECK(refused.written.isEmpty());
+    CHECK(refused.removed.isEmpty());
+
+    gs::bp::MigrationState wanted;
+    wanted.needed = true;
+    const MigrationOffer shown = migrationOfferOf(wanted, offer);
+    CHECK(shown.canMigrate);
+    CHECK(shown.written == QStringList{QStringLiteral("logic.gsbp")});
+    CHECK(shown.removed == QStringList{QStringLiteral("logic.ts")});
+    CHECK(shown.problem.isEmpty());
+
+    gs::bp::MigrationOfferView stuck;
+    stuck.needed = true;
+    stuck.problem = "a file cannot be written";
+    const MigrationOffer why = migrationOfferOf(wanted, stuck);
+    CHECK(why.canMigrate);
+    CHECK_FALSE(why.problem.isEmpty());
+}
+
+TEST_CASE("R12: the stamp of a folder changes when a file in it changes")
+{
+    QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    const QString before = folderStamp(folder.path());
+    REQUIRE_FALSE(before.isEmpty());
+    CHECK(folderStamp(folder.path()) == before);
+
+    const QString path = QDir(folder.path()).filePath(QStringLiteral("logic.gsbp"));
+    QFile file(path);
+    REQUIRE(file.open(QIODevice::WriteOnly));
+    file.write("{}\n");
+    file.close();
+    const QString added = folderStamp(folder.path());
+    CHECK(added != before);
+    CHECK(folderStamp(folder.path()) == added);
+
+    const QDateTime later = QDateTime::currentDateTime().addSecs(5);
+    REQUIRE(file.open(QIODevice::ReadWrite));
+    REQUIRE(file.setFileTime(later, QFileDevice::FileModificationTime));
+    file.close();
+    CHECK(folderStamp(folder.path()) != added);
+}
+
+TEST_CASE("R12: a recording with no operations says so rather than reporting a plain run to 0 ms")
+{
+    const QString empty = gs::app::replayNoteOf(0, true, QStringLiteral("aa 2026-11-27"), QStringLiteral("0"));
+    CHECK(empty.contains(QStringLiteral("no operations")));
+    CHECK_FALSE(empty.contains(QStringLiteral("0 ms")));
+
+    const QString emptyFailed = gs::app::replayNoteOf(0, false, QStringLiteral("aa"), QStringLiteral("0"));
+    CHECK(emptyFailed == QStringLiteral("The logic failed on aa; the console shows why"));
+    CHECK_FALSE(emptyFailed.contains(QStringLiteral("no operations")));
+
+    const QString ran = gs::app::replayNoteOf(12, true, QStringLiteral("aa"), QStringLiteral("1500"));
+    CHECK(ran == QStringLiteral("Ran on aa up to 1500 ms"));
+
+    const QString failed = gs::app::replayNoteOf(-1, false, QStringLiteral("aa"), QStringLiteral("0"));
+    CHECK(failed == QStringLiteral("The logic failed on aa; the console shows why"));
+
+    const QString unknown = gs::app::replayNoteOf(-1, true, QStringLiteral("aa"), QStringLiteral("250"));
+    CHECK(unknown == QStringLiteral("Ran on aa up to 250 ms"));
+}
+
+TEST_CASE("R12: runtime lines the console shows come from templates, and the compiler's own English stays in the log")
+{
+    gs::script::Report loaded;
+    loaded.kind = gs::script::ReportKind::ScriptLoaded;
+    loaded.location.module = "logic.gsbp";
+    CHECK(gs::app::consoleSummaryOf(loaded) == QStringLiteral("Loaded logic.gsbp"));
+
+    gs::script::Report spike;
+    spike.kind = gs::script::ReportKind::SliceSpike;
+    spike.duration = std::chrono::milliseconds{24};
+    spike.limit = std::chrono::milliseconds{8};
+    CHECK(gs::app::consoleSummaryOf(spike) ==
+          QStringLiteral("A task ran 24 ms without yielding (a warning above 8 ms)"));
+
+    gs::script::Report stopped;
+    stopped.kind = gs::script::ReportKind::TaskInterrupted;
+    stopped.duration = std::chrono::milliseconds{700};
+    stopped.limit = std::chrono::milliseconds{400};
+    CHECK(gs::app::consoleSummaryOf(stopped) ==
+          QStringLiteral("A task ran 700 ms without yielding and was stopped (limit 400 ms)"));
+
+    gs::script::Report busy;
+    busy.kind = gs::script::ReportKind::SustainedLoad;
+    busy.duration = std::chrono::milliseconds{900};
+    busy.window = std::chrono::milliseconds{2000};
+    busy.limit = std::chrono::milliseconds{500};
+    CHECK(gs::app::consoleSummaryOf(busy) ==
+          QStringLiteral("Scripts were busy 900 ms of the last 2000 ms (a warning above 500 ms)"));
+
+    gs::script::Report heavy;
+    heavy.kind = gs::script::ReportKind::MemoryWarning;
+    heavy.bytes = static_cast<std::size_t>(1536) * 1024 * 1024;
+    heavy.byteLimit = static_cast<std::size_t>(1024) * 1024 * 1024;
+    CHECK(gs::app::consoleSummaryOf(heavy) ==
+          QStringLiteral("Scripts use 1536.0 MiB of memory (a warning above 1024.0 MiB)"));
+
+    gs::script::Report reached;
+    reached.kind = gs::script::ReportKind::MemoryLimit;
+    reached.byteLimit = static_cast<std::size_t>(2048) * 1024 * 1024;
+    CHECK(gs::app::consoleSummaryOf(reached) ==
+          QStringLiteral("Scripts reached the 2048.0 MiB memory limit and were stopped"));
+
+    gs::script::Report log;
+    log.kind = gs::script::ReportKind::Log;
+    log.message = "hello";
+    CHECK(gs::app::consoleSummaryOf(log).isEmpty());
+
+    gs::script::Report failed;
+    failed.kind = gs::script::ReportKind::TaskFailed;
+    failed.message = "boom";
+    CHECK(gs::app::consoleSummaryOf(failed).isEmpty());
+}
+
 TEST_CASE("R11: a check message is chosen by its code and arguments, so other words for it change nothing")
 {
     ScriptProblem file;
@@ -1127,6 +1481,12 @@ TEST_CASE("R10: the new-file menu offers the blueprints this folder can make, an
     const NewFileEntry* const kept = entryWith(rest, QStringLiteral("control:jump"));
     REQUIRE(kept != nullptr);
     CHECK(kept->path == QStringLiteral("controls/jump.gsbp"));
+    CHECK(kept->existing);
+    CHECK(kept->detail.contains(QStringLiteral("Already there")));
+    const NewFileEntry* const fresh = entryWith(rest, QStringLiteral("control:fire-2"));
+    REQUIRE(fresh != nullptr);
+    CHECK_FALSE(fresh->existing);
+    CHECK(fresh->detail == QStringLiteral("controls/fire-2.gsbp"));
 
     const std::vector<NewFileEntry> task = newFileEntries(dir.path(), {}, true, false);
     CHECK(idsOf(task) ==
@@ -1145,6 +1505,26 @@ TEST_CASE("R10: the new-file menu offers the blueprints this folder can make, an
     put(dir.filePath(QStringLiteral("task.gsbp")), "{}\n");
     CHECK(idsOf(newFileEntries(dir.path(), {}, true, false)) ==
           QStringList{QStringLiteral("code"), QStringLiteral("file")});
+}
+
+TEST_CASE("R12: a component blueprint that a profile already has is offered as an existing file, not as a new one")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    const std::vector<ProfileName> controls{{.id = QStringLiteral("view"), .detail = QStringLiteral("View · Camera")},
+                                            {.id = QStringLiteral("fire"), .detail = QStringLiteral("Fire")}};
+    put(dir.filePath(QStringLiteral("controls/view.gsbp")), "{}\n");
+
+    const std::vector<NewFileEntry> entries = newFileEntries(dir.path(), controls, false, false);
+    const NewFileEntry* const view = entryWith(entries, QStringLiteral("control:view"));
+    REQUIRE(view != nullptr);
+    CHECK(view->existing);
+    CHECK(view->detail.contains(QStringLiteral("Already there")));
+    CHECK(view->detail.contains(QStringLiteral("controls/view.gsbp")));
+    const NewFileEntry* const fire = entryWith(entries, QStringLiteral("control:fire"));
+    REQUIRE(fire != nullptr);
+    CHECK_FALSE(fire->existing);
+    CHECK(fire->detail == QStringLiteral("controls/fire.gsbp"));
 }
 
 TEST_CASE("R10: each new-file menu entry writes the starter of its kind under its own path")
@@ -1192,6 +1572,251 @@ TEST_CASE("R10: each new-file menu entry writes the starter of its kind under it
     REQUIRE(componentRead.asset.has_value());
     CHECK(componentRead.asset->kind == gs::bp::AssetKind::Component);
     CHECK(componentRead.asset->component.base == "builtin:Hold");
+}
+
+TEST_CASE("R12: a changed key file in the tree says so and counts the blocks it has over its default")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    put(dir.filePath(QStringLiteral("profile.json")), QByteArrayLiteral(
+        R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Demo"},"controls":[
+            {"id":"fire","name":"Fire","type":"hold","inputs":{"press":"KeyF"}}]})"));
+    const gs::input::LoadResult loaded =
+        gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
+    REQUIRE(loaded.ok());
+
+    const QString path = writeKeyDefault(dir.path(), loaded.profile, QStringLiteral("fire"));
+    CHECK(path == QStringLiteral("按键/F Fire.gsbp"));
+    ScriptTree tree = scriptTree(dir.path(), {});
+    markKeyFiles(tree, dir.path(), loaded.profile, {});
+    const ScriptFile& untouched = fileAt(tree.files, path);
+    CHECK(untouched.keyFile);
+    CHECK(untouched.control == QStringLiteral("fire"));
+    CHECK(untouched.keyDefault);
+    CHECK(untouched.blocks == untouched.defaultBlocks);
+
+    gs::bp::ReadResult read = gs::bp::readAsset(contentsOf(dir.filePath(path)).toStdString());
+    REQUIRE(read.asset.has_value());
+    gs::bp::Asset changed = *read.asset;
+    gs::bp::Node extra;
+    extra.id = "n99";
+    extra.type = "flow.branch";
+    extra.x = 40;
+    extra.y = 400;
+    extra.data = nlohmann::json::object();
+    extra.values = nlohmann::json::object();
+    extra.extra = nlohmann::json::object();
+    changed.graphs.front().nodes.push_back(extra);
+    put(dir.filePath(path), QByteArray::fromStdString(gs::bp::writeAsset(changed)));
+
+    tree = scriptTree(dir.path(), {});
+    markKeyFiles(tree, dir.path(), loaded.profile, {});
+    const ScriptFile& edited = fileAt(tree.files, path);
+    CHECK_FALSE(edited.keyDefault);
+    CHECK(edited.blocks == edited.defaultBlocks + 1);
+}
+
+TEST_CASE("R12: a key file put back to its default is gone from the disk yet stays in the tree as the default")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    put(dir.filePath(QStringLiteral("profile.json")), QByteArrayLiteral(
+        R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Demo"},"controls":[
+            {"id":"fire","name":"Fire","type":"hold","inputs":{"press":"KeyF"}}]})"));
+    const gs::input::LoadResult loaded =
+        gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
+    REQUIRE(loaded.ok());
+    const QString keyPath = writeKeyDefault(dir.path(), loaded.profile, QStringLiteral("fire"));
+    REQUIRE(QFileInfo::exists(dir.filePath(keyPath)));
+
+    CHECK(QFile::remove(dir.filePath(keyPath)));
+    CHECK_FALSE(QFileInfo::exists(dir.filePath(keyPath)));
+
+    ScriptTree tree = scriptTree(dir.path(), {});
+    markKeyFiles(tree, dir.path(), loaded.profile, {});
+    const ScriptFile& kept = fileAt(tree.files, keyPath);
+    CHECK_FALSE(kept.onDisk);
+    CHECK(kept.keyDefault);
+    CHECK(kept.control == QStringLiteral("fire"));
+}
+
+TEST_CASE("R12: a component without a key file still shows its key in the tree, marked as its default")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    put(dir.filePath(QStringLiteral("profile.json")), QByteArrayLiteral(
+        R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Demo"},"controls":[
+            {"id":"view","name":"Look","type":"camera","inputs":{"turnLeft":"MouseMove"}},
+            {"id":"fire","name":"Fire","type":"hold","inputs":{"press":"KeyF"}}]})"));
+    const gs::input::LoadResult loaded =
+        gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
+    REQUIRE(loaded.ok());
+    const QString onDisk = writeKeyDefault(dir.path(), loaded.profile, QStringLiteral("fire"));
+    CHECK(QFileInfo::exists(dir.filePath(onDisk)));
+
+    ScriptTree tree = scriptTree(dir.path(), {});
+    markKeyFiles(tree, dir.path(), loaded.profile, {});
+    const std::vector<PendingKeyFile> pending = pendingKeyFiles(dir.path(), loaded.profile);
+    REQUIRE(pending.size() == 1);
+    CHECK(pending.front().control == QStringLiteral("view"));
+    const ScriptFile& missing = fileAt(tree.files, pending.front().path);
+    CHECK_FALSE(missing.onDisk);
+    CHECK(missing.keyDefault);
+    CHECK(missing.control == QStringLiteral("view"));
+    CHECK(fileAt(tree.files, onDisk).onDisk);
+
+    const ScriptFile& folder = fileAt(tree.files, QStringLiteral("按键"));
+    CHECK(folder.folder);
+    const qsizetype at = std::distance(tree.files.begin(),
+                                       std::ranges::find(tree.files, missing.path, &ScriptFile::path));
+    const qsizetype folderAt =
+        std::distance(tree.files.begin(), std::ranges::find(tree.files, QStringLiteral("按键"), &ScriptFile::path));
+    CHECK(at == folderAt + 1);
+    CHECK(missing.depth == folder.depth + 1);
+}
+
+TEST_CASE("R12: a key file written before the control field existed still counts as its default in the tree")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    put(dir.filePath(QStringLiteral("profile.json")), QByteArrayLiteral(
+        R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Demo"},"controls":[
+            {"id":"fire","name":"Fire","type":"hold","inputs":{"press":"KeyF"}}]})"));
+    const gs::input::LoadResult loaded =
+        gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
+    REQUIRE(loaded.ok());
+    const QString path = writeKeyDefault(dir.path(), loaded.profile, QStringLiteral("fire"));
+    gs::bp::ReadResult read = gs::bp::readAsset(contentsOf(dir.filePath(path)).toStdString());
+    REQUIRE(read.asset.has_value());
+    gs::bp::Asset old = *read.asset;
+    old.control.clear();
+    put(dir.filePath(path), QByteArray::fromStdString(gs::bp::writeAsset(old)));
+
+    ScriptTree tree = scriptTree(dir.path(), {});
+    markKeyFiles(tree, dir.path(), loaded.profile, {});
+    const ScriptFile& kept = fileAt(tree.files, path);
+    CHECK(kept.keyFile);
+    CHECK_FALSE(kept.unreadable);
+    CHECK(kept.control == QStringLiteral("fire"));
+    CHECK(kept.keyDefault);
+    CHECK(kept.onDisk);
+    CHECK(pendingKeyFiles(dir.path(), loaded.profile).empty());
+    CHECK(std::ranges::count(tree.files, path, &ScriptFile::path) == 1);
+}
+
+TEST_CASE("R12: a key file that cannot be read says so instead of counting as changed")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    put(dir.filePath(QStringLiteral("profile.json")), QByteArrayLiteral(
+        R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Demo"},"controls":[
+            {"id":"fire","name":"Fire","type":"hold","inputs":{"press":"KeyF"}}]})"));
+    const gs::input::LoadResult loaded =
+        gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
+    REQUIRE(loaded.ok());
+    const QString path = QStringLiteral("按键/F Fire.gsbp");
+    put(dir.filePath(path), QByteArrayLiteral("this is not a blueprint\n"));
+
+    ScriptTree tree = scriptTree(dir.path(), {});
+    markKeyFiles(tree, dir.path(), loaded.profile, {});
+    const ScriptFile& broken = fileAt(tree.files, path);
+    CHECK(broken.keyFile);
+    CHECK(broken.unreadable);
+    CHECK_FALSE(broken.keyDefault);
+    CHECK(broken.blocks == 0);
+    CHECK(broken.control == QStringLiteral("fire"));
+    CHECK(pendingKeyFiles(dir.path(), loaded.profile).empty());
+}
+
+TEST_CASE("R12: the control a key default belongs to comes from the open document first, then from the file name, then from the disk")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    put(dir.filePath(QStringLiteral("profile.json")), QByteArrayLiteral(
+        R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Demo"},"controls":[
+            {"id":"fire","name":"Fire","type":"hold","inputs":{"press":"KeyF"}},
+            {"id":"jump","name":"Jump","type":"tap","inputs":{"press":"Space"}}]})"));
+    const gs::input::LoadResult loaded =
+        gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
+    REQUIRE(loaded.ok());
+    const QString path = QStringLiteral("按键/F Fire.gsbp");
+    gs::bp::Context environment;
+    environment.ownControl = "fire";
+    CHECK(keyControlIn(dir.path(), path, QStringLiteral("jump"), loaded.profile, environment) ==
+          QStringLiteral("fire"));
+
+    environment.ownControl.clear();
+    CHECK(keyControlIn(dir.path(), path, QStringLiteral("jump"), loaded.profile, environment) ==
+          QStringLiteral("jump"));
+    CHECK(keyControlIn(dir.path(), path, QString(), loaded.profile, environment) == QStringLiteral("fire"));
+    CHECK(keyControlIn(dir.path(), QStringLiteral("按键/A B.gsbp"), QString(), loaded.profile, environment).isEmpty());
+
+    gs::bp::Asset asset;
+    asset.kind = gs::bp::AssetKind::Control;
+    asset.control = "jump";
+    put(dir.filePath(QStringLiteral("按键/A B.gsbp")), QByteArray::fromStdString(gs::bp::writeAsset(asset)));
+    CHECK(keyControlIn(dir.path(), QStringLiteral("按键/A B.gsbp"), QString(), loaded.profile, environment) ==
+          QStringLiteral("jump"));
+}
+
+TEST_CASE("R12: restoring a key default writes the component's own default and undo brings the old text back")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    put(dir.filePath(QStringLiteral("profile.json")), QByteArrayLiteral(
+        R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Demo"},"controls":[
+            {"id":"fire","name":"Fire","type":"hold","inputs":{"press":"KeyF"}}]})"));
+    const gs::input::LoadResult loaded =
+        gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
+    REQUIRE(loaded.ok());
+    const QString path = QStringLiteral("按键/F Fire.gsbp");
+    const QString edited = QStringLiteral(
+        R"({"format":"gamescrcpy.blueprint","version":2,"kind":"control","control":"fire","graphs":[]})");
+    REQUIRE(writeKeyDefault(dir.path(), loaded.profile, QStringLiteral("fire")) == path);
+    const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(dir.path(), path);
+    REQUIRE(environment != nullptr);
+    REQUIRE(environment->ownControl == "fire");
+
+    const QString freshText = QString::fromUtf8(contentsOf(dir.filePath(path)));
+    EditedText withEditor(edited);
+    REQUIRE(replaceKeyDefault(withEditor, freshText));
+    CHECK(withEditor.text() == freshText);
+    const gs::bp::ReadResult read = gs::bp::readAsset(withEditor.text().toStdString());
+    REQUIRE(read.asset.has_value());
+    CHECK(gs::bp::isControlStarter(*read.asset, *environment));
+    withEditor.editor()->undo();
+    CHECK(withEditor.text() == edited);
+
+    PlainText withoutEditor(edited);
+    REQUIRE(replaceKeyDefault(withoutEditor, freshText));
+    CHECK(withoutEditor.text() == freshText);
+}
+
+TEST_CASE("R12: a key file the profile already has is known as its default when opened from the disk")
+{
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    put(dir.filePath(QStringLiteral("profile.json")), QByteArrayLiteral(
+        R"({"format":"gamescrcpy.profile","version":3,"meta":{"name":"Demo"},"controls":[
+            {"id":"fire","name":"Fire","type":"hold","inputs":{"press":"KeyF"}}]})"));
+    const gs::input::LoadResult loaded =
+        gs::input::loadProfile(contentsOf(dir.filePath(QStringLiteral("profile.json"))).toStdString());
+    REQUIRE(loaded.ok());
+    const QString path = writeKeyDefault(dir.path(), loaded.profile, QStringLiteral("fire"));
+    const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(dir.path(), path);
+    REQUIRE(environment != nullptr);
+    const std::function<bool(const QString&)> test = defaultLogicTest(dir.path(), path, loaded.profile, *environment);
+    REQUIRE(test);
+    CHECK(test(QString::fromUtf8(contentsOf(dir.filePath(path)))));
+
+    gs::bp::ReadResult read = gs::bp::readAsset(contentsOf(dir.filePath(path)).toStdString());
+    REQUIRE(read.asset.has_value());
+    gs::bp::Asset edited = *read.asset;
+    edited.graphs.front().comments.front().title = "Mine";
+    CHECK_FALSE(test(QString::fromStdString(gs::bp::writeAsset(edited))));
+
+    CHECK_FALSE(defaultLogicTest(dir.path(), QStringLiteral("controls/fire.gsbp"), loaded.profile, *environment));
+    CHECK_FALSE(defaultLogicTest(dir.path(), QStringLiteral("logic.gsbp"), loaded.profile, *environment));
 }
 
 TEST_CASE("R10: a typed name keeps the extension it has; only a bare name becomes a code file")

@@ -160,6 +160,7 @@ private:
     void appendLog(std::vector<LogcatLine> lines);
     void logEnded(const QString& problem);
     void finishCommand();
+    [[nodiscard]] static QString logProblemOf(bool ended, int exitCode, const QString& said);
 
     const adb::AdbClient m_adb;
     const QString m_serial;

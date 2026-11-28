@@ -899,6 +899,10 @@ std::optional<std::vector<Wire>> spliceWires(const Asset& asset, const Graph& ca
         reason = labelText(context, "reason:notFound");
         return std::nullopt;
     }
+    if (target->type == "default.action" && sourceSpec.event) {
+        reason = labelText(context, "reason:defaultFirst");
+        return std::nullopt;
+    }
     const auto free = [&canvas, &placed](const PinSpec& pin, bool input) {
         return !pinConnected(canvas, PinRef{.node = placed.id, .pin = pin.id}, input);
     };
@@ -2491,6 +2495,10 @@ Outcome Blueprint::editComment(std::string_view page, std::string_view key, cons
     }
     if (const auto title = changes.find("title"); title != changes.end() && title->is_string()) {
         comment->title = title->get<std::string>();
+        if (comment->extra.is_object()) {
+            comment->extra.erase("titleKey");
+            comment->extra.erase("titleName");
+        }
     }
     if (const auto color = changes.find("color"); color != changes.end() && color->is_string()) {
         comment->color = color->get<std::string>();

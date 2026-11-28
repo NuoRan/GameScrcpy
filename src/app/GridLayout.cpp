@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 
 namespace gs::app {
 
@@ -157,6 +159,42 @@ QSize gridWindowSize(QSize workArea, std::span<const GridItem> items, const Grid
     const double windowHeight = shape.rows * (picture + chrome.height()) + gapsDown + aroundHeight;
     return {std::min(workArea.width(), static_cast<int>(std::ceil(windowWidth - kTie))),
             std::min(workArea.height(), static_cast<int>(std::ceil(windowHeight - kTie)))};
+}
+
+GridFit gridFitOf(std::span<const GridItem> items, const GridFrame& frame)
+{
+    const auto thousandths = [](double value) {
+        return static_cast<std::uint32_t>(std::llround(value * 1000.0));
+    };
+    GridFit fit{.cells = items.size(),
+                .top = static_cast<int>(std::lround(frame.top)),
+                .margin = static_cast<int>(std::lround(frame.margin)),
+                .gap = static_cast<int>(std::lround(frame.gap))};
+    fit.aspects.reserve(items.size());
+    for (const GridItem& item : items) {
+        if (!std::isfinite(item.aspect) || item.aspect <= 0.0) {
+            continue;
+        }
+        fit.aspects.push_back(thousandths(item.aspect));
+    }
+    std::ranges::sort(fit.aspects);
+    return fit;
+}
+
+double cellAspect(QSize picture) noexcept
+{
+    return picture.isEmpty() ? 0.0 : static_cast<double>(picture.width()) / picture.height();
+}
+
+double tileAspect(QSize picture, QSize window, QSize chrome) noexcept
+{
+    if (!picture.isEmpty()) {
+        return cellAspect(picture);
+    }
+    if (window.width() <= chrome.width() || window.height() <= chrome.height()) {
+        return 0.0;
+    }
+    return static_cast<double>(window.width() - chrome.width()) / (window.height() - chrome.height());
 }
 
 }

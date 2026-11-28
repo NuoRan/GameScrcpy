@@ -1,6 +1,7 @@
 #include "SettingsPerDevice.h"
 
 #include "AppSettings.h"
+#include "FailureAdvice.h"
 #include "QtConversions.h"
 #include "SettingVariant.h"
 
@@ -27,6 +28,12 @@ constexpr std::array<std::string_view, 4> kKindNames{"choice", "integer", "boole
 QString translated(std::string_view text)
 {
     return text.empty() ? QString() : QCoreApplication::translate("Settings", std::string(text).c_str());
+}
+
+QString adviceProblem(protocol::AudioStatus status)
+{
+    const std::optional<Advice> advice = FailureAdvice::forAudioStatus(status);
+    return advice ? advice->problem : QString{};
 }
 
 }
@@ -69,6 +76,162 @@ bool toolbarShowsOnHover(settings::ToolbarMode mode) noexcept
 bool toolbarPinsItself(settings::ToolbarMode mode) noexcept
 {
     return mode == settings::ToolbarMode::Pinned;
+}
+
+std::optional<TransportRoute> currentTransportRoute(std::optional<session::TransportKind> link, RowSource source,
+                                                    bool online, bool wirelessSerial)
+{
+    const auto route = [](QString id, QString label) {
+        return std::optional<TransportRoute>(TransportRoute{std::move(id), std::move(label)});
+    };
+    if (link == session::TransportKind::WifiDirect) {
+        return route(QStringLiteral("wifi-direct"), QCoreApplication::translate("Settings", "WiFi direct"));
+    }
+    if (link == session::TransportKind::AdbTunnel) {
+        return route(QStringLiteral("adb-tunnel"), QCoreApplication::translate("Settings", "adb tunnel"));
+    }
+    if (link == session::TransportKind::Extension) {
+        return route(QStringLiteral("extension"), QCoreApplication::translate("Settings", "Extension"));
+    }
+    if (!online) {
+        return std::nullopt;
+    }
+    if (source == RowSource::Aoa) {
+        return route(QStringLiteral("usb"), QCoreApplication::translate("Settings", "USB"));
+    }
+    if (source != RowSource::Adb) {
+        return std::nullopt;
+    }
+    return wirelessSerial ? route(QStringLiteral("wireless-adb"),
+                                  QCoreApplication::translate("Settings", "Wireless debugging"))
+                          : route(QStringLiteral("usb"), QCoreApplication::translate("Settings", "USB"));
+}
+
+void beginSession(SessionSound& sound) noexcept
+{
+    sound.silenceStatus.reset();
+    sound.soundChannelProblem.reset();
+    sound.bulkChannelProblem.reset();
+    sound.silent = false;
+    sound.soundCapture = SoundCapture::Unknown;
+}
+
+SoundCapture soundCaptureOf(protocol::AudioStatus status) noexcept
+{
+    switch (status) {
+    case protocol::AudioStatus::Available:
+        return SoundCapture::Available;
+    case protocol::AudioStatus::UnsupportedAndroid:
+        return SoundCapture::UnsupportedAndroid;
+    case protocol::AudioStatus::CaptureFailed:
+        return SoundCapture::Failed;
+    }
+    return SoundCapture::Unknown;
+}
+
+int androidVersionOf(int sdkInt) noexcept
+{
+    switch (sdkInt) {
+    case 0:
+        return 0;
+    case 28:
+        return 9;
+    case 29:
+        return 10;
+    case 30:
+        return 11;
+    case 31:
+    case 32:
+        return 12;
+    case 33:
+        return 13;
+    case 34:
+        return 14;
+    case 35:
+        return 15;
+    default:
+        break;
+    }
+    return sdkInt > 35 ? sdkInt - 20 : 0;
+}
+
+std::string_view soundCaptureName(SoundCapture capture) noexcept
+{
+    switch (capture) {
+    case SoundCapture::Available:
+        return "available";
+    case SoundCapture::UnsupportedAndroid:
+        return "unsupportedAndroid";
+    case SoundCapture::Failed:
+        return "failed";
+    case SoundCapture::Unknown:
+        break;
+    }
+    return "unknown";
+}
+
+std::vector<SoundPlace> soundPlaces(int androidVersion, SoundCapture capture, const QString& phoneName)
+{
+    constexpr int kComputerNeeds = 11;
+    constexpr int kBothNeeds = 13;
+    const bool unsupported = capture == SoundCapture::UnsupportedAndroid;
+    const bool failed = capture == SoundCapture::Failed;
+    const bool known = androidVersion > 0 || capture == SoundCapture::Available;
+    const QString failedReason = adviceProblem(protocol::AudioStatus::CaptureFailed);
+    const QString refusedReason = adviceProblem(protocol::AudioStatus::UnsupportedAndroid);
+    const auto reasonFor = [androidVersion, known, phoneName, unsupported, failed, failedReason,
+                            refusedReason](int needs) {
+        if (failed) {
+            return failedReason;
+        }
+        if (androidVersion > 0 && androidVersion < needs) {
+            return phoneName.isEmpty()
+                       ? QCoreApplication::translate("SoundPlaceSetting", "Needs Android %1 or later").arg(needs)
+                       : QCoreApplication::translate("SoundPlaceSetting", "%1: needs Android %2 or later")
+                             .arg(phoneName)
+                             .arg(needs);
+        }
+        if (unsupported) {
+            return refusedReason;
+        }
+        if (androidVersion > 0) {
+            return QString{};
+        }
+        return known ? QString{}
+                     : QCoreApplication::translate("Settings", "Connect this phone to see whether it can");
+    };
+    const auto available = [&](int needs) {
+        if (unsupported || failed) {
+            return false;
+        }
+        if (androidVersion <= 0) {
+            return known;
+        }
+        return androidVersion >= needs;
+    };
+    const bool computer = available(kComputerNeeds);
+    const bool both = available(kBothNeeds);
+    return {{QStringLiteral("computer"), computer, computer ? QString{} : reasonFor(kComputerNeeds)},
+            {QStringLiteral("both"), both, both ? QString{} : reasonFor(kBothNeeds)},
+            {QStringLiteral("phone"), true, {}}};
+}
+
+QVariantList soundPlaceList(int androidVersion, SoundCapture capture, const QString& phoneName)
+{
+    QVariantList list;
+    for (const SoundPlace& place : soundPlaces(androidVersion, capture, phoneName)) {
+        list.append(QVariantMap{{QStringLiteral("id"), place.id},
+                                {QStringLiteral("enabled"), place.available},
+                                {QStringLiteral("reason"), place.reason}});
+    }
+    return list;
+}
+
+QVariantMap soundPlaceFacts(int androidVersion, SoundCapture capture, const QString& phoneName)
+{
+    return {{QStringLiteral("android"), androidVersion},
+            {QStringLiteral("capture"), toQString(soundCaptureName(capture))},
+            {QStringLiteral("places"), soundPlaceList(androidVersion, capture, phoneName)}};
 }
 
 QVariantMap overrideIndex(const settings::DeviceMap& devices,

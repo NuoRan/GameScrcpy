@@ -78,6 +78,7 @@ public:
     using Discard = std::function<bool(const QString& path)>;
     using Keep = std::function<QString(const QString& path, const QString& name, const QString& owner)>;
     using Applier = std::function<ProfileApplyResult(const QString& serial, const QString& id)>;
+    using Fill = std::function<bool(const std::filesystem::path& folder, bool& busy)>;
 
     explicit ProfileLibrary(std::filesystem::path directory, Discard discard = {}, QObject* parent = nullptr);
     ~ProfileLibrary() override;
@@ -109,6 +110,8 @@ public:
     Q_INVOKABLE QString copyName(const QString& name) const;
     QString add(const input::Profile& profile);
     Q_INVOKABLE QString duplicate(const QString& id);
+    QString writeCopy(const ProfileEntry& source, const input::Profile& profile, const QString& name,
+                      const QString& stem = {}, const Fill& fill = {}, bool asFolder = false);
     Q_INVOKABLE QString ensureFolder(const QString& id);
     Q_INVOKABLE bool setApp(const QString& id, const QString& package);
     Q_INVOKABLE bool rename(const QString& id, const QString& name);

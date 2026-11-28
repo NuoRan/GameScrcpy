@@ -101,3 +101,87 @@ TEST_CASE("stopping or phones that stop mirroring end a sync, and a new sync tak
     CHECK(groups.followersOf(kA) == QStringList{kC});
     CHECK(groups.masterOf(kB).isEmpty());
 }
+
+TEST_CASE("R12: a sync lists every phone that can take actions, and only a mirrored phone leads one")
+{
+    using gs::app::DeviceReach;
+    using gs::app::SyncPhoneFacts;
+    using gs::app::SyncReach;
+    using gs::app::syncReachOf;
+    const SyncPhoneFacts idle{.local = true, .plainPhone = true, .adbReady = true, .reach = DeviceReach::Online};
+    CHECK(syncReachOf(idle) == SyncReach::Online);
+    CHECK(syncReachOf({.local = true, .plainPhone = true, .adbReady = true, .reach = DeviceReach::Unauthorized}) ==
+          SyncReach::Unauthorized);
+    CHECK(syncReachOf({.local = true, .plainPhone = true, .reach = DeviceReach::Online}) == SyncReach::Unusable);
+    CHECK(syncReachOf({.local = true, .plainPhone = true, .adbReady = true}) == SyncReach::Unusable);
+    CHECK(syncReachOf({.local = true,
+                       .plainPhone = true,
+                       .adbReady = true,
+                       .reach = DeviceReach::Online,
+                       .sessionActive = true}) == SyncReach::ControlOnly);
+    CHECK(syncReachOf({.local = true, .plainPhone = true, .sessionActive = true}) == SyncReach::ControlOnly);
+    CHECK(syncReachOf({.local = true,
+                       .plainPhone = true,
+                       .adbReady = true,
+                       .reach = DeviceReach::Online,
+                       .sessionActive = true,
+                       .mirroring = true}) == SyncReach::Mirroring);
+    CHECK(syncReachOf({.local = true, .sessionActive = true, .mirroring = true}) == SyncReach::Mirroring);
+    CHECK(syncReachOf({.local = true, .adbReady = true, .reach = DeviceReach::Online}) == SyncReach::Unusable);
+    CHECK(syncReachOf({.plainPhone = true, .adbReady = true, .reach = DeviceReach::Online, .mirroring = true}) ==
+          SyncReach::Unusable);
+
+    CHECK(gs::app::syncCanLead(SyncReach::Mirroring));
+    for (const SyncReach reach : {SyncReach::Unusable, SyncReach::Unauthorized, SyncReach::Online,
+                                  SyncReach::ControlOnly}) {
+        CHECK_FALSE(gs::app::syncCanLead(reach));
+    }
+    CHECK(gs::app::syncCanFollow(SyncReach::Online));
+    CHECK(gs::app::syncCanFollow(SyncReach::ControlOnly));
+    CHECK(gs::app::syncCanFollow(SyncReach::Mirroring));
+    CHECK_FALSE(gs::app::syncCanFollow(SyncReach::Unauthorized));
+    CHECK_FALSE(gs::app::syncCanFollow(SyncReach::Unusable));
+    CHECK_FALSE(gs::app::syncKeepsFollowing(SyncReach::Online));
+    CHECK(gs::app::syncKeepsFollowing(SyncReach::ControlOnly));
+
+    CHECK(gs::app::syncReachName(SyncReach::Mirroring) == QStringLiteral("mirroring"));
+    CHECK(gs::app::syncReachName(SyncReach::ControlOnly) == QStringLiteral("online"));
+    CHECK(gs::app::syncReachName(SyncReach::Online) == QStringLiteral("online"));
+    CHECK(gs::app::syncReachName(SyncReach::Unauthorized) == QStringLiteral("unauthorized"));
+    CHECK(gs::app::syncReachName(SyncReach::Unusable).isEmpty());
+}
+
+TEST_CASE("R12: a follower without a mirror stays in its sync while its master keeps mirroring")
+{
+    SyncGroups groups;
+    REQUIRE(groups.setFollowers(kA, {kB, kC}));
+    CHECK_FALSE(groups.keepOnly({kA}, {kA, kB, kC}));
+    CHECK(groups.followersOf(kA) == QStringList{kB, kC});
+    CHECK(groups.keepOnly({kA}, {kA, kC}));
+    CHECK(groups.followersOf(kA) == QStringList{kC});
+    CHECK(groups.keepOnly({kB}, {kA, kB, kC}));
+    CHECK(groups.groups().empty());
+}
+
+TEST_CASE("R12: a phone adb lists as unauthorized is offered to a sync as unauthorized, not left out")
+{
+    using gs::adb::DeviceState;
+    using gs::app::DeviceReach;
+    using gs::app::deviceReachOf;
+    using gs::app::SyncPhoneFacts;
+    using gs::app::SyncReach;
+    using gs::app::syncReachOf;
+    const auto reachOf = [](DeviceState state) {
+        return syncReachOf(
+            SyncPhoneFacts{.local = true, .plainPhone = true, .adbReady = true, .reach = deviceReachOf(state)});
+    };
+    CHECK(reachOf(DeviceState::Device) == SyncReach::Online);
+    CHECK(reachOf(DeviceState::Unauthorized) == SyncReach::Unauthorized);
+    CHECK(reachOf(DeviceState::Authorizing) == SyncReach::Unauthorized);
+    CHECK(reachOf(DeviceState::Offline) == SyncReach::Unusable);
+    CHECK(reachOf(DeviceState::Recovery) == SyncReach::Unusable);
+    CHECK(syncReachOf({.local = true, .plainPhone = true, .adbReady = true, .reach = DeviceReach::Reconnecting}) ==
+          SyncReach::Unusable);
+    CHECK(syncReachOf({.local = true, .plainPhone = true, .reach = deviceReachOf(DeviceState::Unauthorized)}) ==
+          SyncReach::Unusable);
+}

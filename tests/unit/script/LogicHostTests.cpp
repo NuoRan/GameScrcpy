@@ -231,6 +231,20 @@ TEST_CASE("R10: an event kind, an app event or a channel service that the table 
     CHECK(channelRule("vision.engines").permission.empty());
 }
 
+TEST_CASE("R12: an event the services of GameScrcpy send reaches the logic with the permission of the service it came from")
+{
+    using namespace gs::script;
+    CHECK(eventRule("ui", "notes").permission.empty());
+    CHECK(eventRule("hardware", "serial:board").permission == "hardware");
+    CHECK(eventRule("job", "7").permission.empty());
+    CHECK(eventRule("net", "listen:8080").permission == "network.listen");
+    CHECK(eventRule("netSocket", "1").permission == "network");
+    CHECK(eventRule("speech", "1").permission == "speech.listen");
+    CHECK(eventRule("media", "1").permission == "media.read");
+    CHECK(eventRule("extService", "3").permission.empty());
+    CHECK_FALSE(eventRule("ui", "notes").phone);
+}
+
 TEST_CASE("R10: every method the script library gates on a permission has an entry in the table")
 {
     using namespace gs::script;

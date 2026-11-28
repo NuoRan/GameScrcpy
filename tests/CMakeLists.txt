@@ -61,6 +61,7 @@ gs_apply_compiler_policy(gs_atomic_write_child)
 gs_add_unit_test(gs_platform_tests
     SOURCES
         unit/platform/AtomicFileTests.cpp
+        unit/platform/AutostartTests.cpp
         unit/platform/CredentialsTests.cpp
         unit/platform/CryptoTests.cpp
         unit/platform/CursorTests.cpp
@@ -600,6 +601,7 @@ if(GS_BUILD_APP)
             unit/app/InputControllerTests.cpp
             unit/app/InputHostTests.cpp
             unit/app/InputReadGrantsTests.cpp
+            unit/app/PopupWatchTests.cpp
             unit/app/JsSequenceTests.cpp
             unit/app/JsonFileTests.cpp
             unit/app/KeyHintModelTests.cpp
@@ -631,6 +633,7 @@ if(GS_BUILD_APP)
             unit/app/ProfileEditSessionTests.cpp
             unit/app/ProfileFormTests.cpp
             unit/app/ProfileLibraryTests.cpp
+            unit/app/ProfileVisionTests.cpp
             unit/app/ProfileTemplatesTests.cpp
             unit/app/QrPictureTests.cpp
             unit/app/RecordingConvertTests.cpp
@@ -776,6 +779,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/ControlChannel.h"
             "${PROJECT_SOURCE_DIR}/src/app/PointerMerge.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/PointerMerge.h"
+            "${PROJECT_SOURCE_DIR}/src/app/PopupWatch.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/PopupWatch.h"
             "${PROJECT_SOURCE_DIR}/src/app/CrashReport.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/Declarations.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/CrashReport.h"
@@ -950,6 +955,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/ProblemText.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ProblemText.h"
             "${PROJECT_SOURCE_DIR}/src/app/ProblemTextDevices.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/ProblemTextExtensions.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/ProblemTextExtensions.h"
             "${PROJECT_SOURCE_DIR}/src/app/ProblemTextScript.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/QrPicture.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/QrPicture.h"
@@ -1306,6 +1313,10 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app/MirrorInputItem.h"
         "${PROJECT_SOURCE_DIR}/src/app/PointerMerge.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/PointerMerge.h"
+        "${PROJECT_SOURCE_DIR}/src/app/PopupWatch.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/PopupWatch.h"
+        "${PROJECT_SOURCE_DIR}/src/app/WindowFit.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/WindowFit.h"
     )
     target_include_directories(gs_mirror_input_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/app"
                                                              "${PROJECT_SOURCE_DIR}/src/render/src")
@@ -1352,6 +1363,14 @@ if(GS_BUILD_APP)
         stability/PersistWriter.cpp
         "${PROJECT_SOURCE_DIR}/src/app/ComponentLibrary.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/ComponentLibrary.h"
+        "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabels.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabels.h"
+        "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabelsApi.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/BlueprintLabelsFamilies.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/KeyLabels.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/KeyLabels.h"
+        "${PROJECT_SOURCE_DIR}/src/app/PreviousNames.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/PreviousNames.h"
         "${PROJECT_SOURCE_DIR}/src/app/ControlChannel.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/ControlChannel.h"
         "${PROJECT_SOURCE_DIR}/src/app/Declarations.cpp"
@@ -1376,7 +1395,11 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app/ProblemText.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/ProblemText.h"
         "${PROJECT_SOURCE_DIR}/src/app/ProblemTextDevices.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/ProblemTextExtensions.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/ProblemTextExtensions.h"
         "${PROJECT_SOURCE_DIR}/src/app/ProblemTextScript.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/ScriptWorkbenchConsole.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/ScriptWorkbenchConsole.h"
         "${PROJECT_SOURCE_DIR}/src/app/ScriptWorkbenchFiles.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/ScriptWorkbenchFiles.h"
         "${PROJECT_SOURCE_DIR}/src/app/Settings.cpp"

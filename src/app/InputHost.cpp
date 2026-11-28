@@ -945,7 +945,57 @@ void InputHost::androidKey(const ControlChannel* channel, std::uint32_t keycode,
         return;
     }
     if (!sendKey(*lane->channel, keycode, down)) {
-        tellProblem(*lane, "a key press did not reach the phone");
+        tellProblem(*lane, "a key press did not reach the phone", InputOrigin::UserKey);
+    }
+}
+
+void InputHost::forwardKeyToFollowers(const std::shared_ptr<ControlChannel>& channel, const protocol::Key& key)
+{
+    if (channel == nullptr) {
+        return;
+    }
+    Lane* lane = find(channel.get());
+    if (lane == nullptr) {
+        if (!channel->send(key)) {
+            tellProblem(channel.get(), "a key press did not reach the phone", InputOrigin::UserKey);
+        }
+        return;
+    }
+    if (!lane->channel->send(key)) {
+        tellProblem(*lane, "a key press did not reach the phone", InputOrigin::UserKey);
+    }
+    for (Lane* follower : followersOf(*lane)) {
+        if (!follower->leaderActions.keys || follower->channel == nullptr) {
+            continue;
+        }
+        if (!follower->channel->send(key)) {
+            tellProblem(*follower, "a key press did not reach a following phone", InputOrigin::UserKey);
+        }
+    }
+}
+
+void InputHost::forwardTextToFollowers(const std::shared_ptr<ControlChannel>& channel, std::string_view text)
+{
+    if (channel == nullptr) {
+        return;
+    }
+    Lane* lane = find(channel.get());
+    if (lane == nullptr) {
+        if (!channel->type(text)) {
+            tellProblem(channel.get(), "typed text did not reach the phone", InputOrigin::UserText);
+        }
+        return;
+    }
+    if (!lane->channel->type(text)) {
+        tellProblem(*lane, "typed text did not reach the phone", InputOrigin::UserText);
+    }
+    for (Lane* follower : followersOf(*lane)) {
+        if (!follower->leaderActions.keys || follower->channel == nullptr) {
+            continue;
+        }
+        if (!follower->channel->type(text)) {
+            tellProblem(*follower, "typed text did not reach a following phone", InputOrigin::UserText);
+        }
     }
 }
 
@@ -1578,11 +1628,16 @@ void InputHost::warnTouch(Lane& lane, Microseconds now, std::string_view text)
     log::warning("input", "{}", text);
 }
 
-void InputHost::tellProblem(Lane& lane, std::string_view text)
+void InputHost::tellProblem(Lane& lane, std::string_view text, InputOrigin origin)
+{
+    tellProblem(lane.channel.get(), text, origin);
+}
+
+void InputHost::tellProblem(const ControlChannel* channel, std::string_view text, InputOrigin origin)
 {
     log::warning("input", "{}", text);
     if (m_callbacks.inputProblem) {
-        m_callbacks.inputProblem(lane.channel.get(), text);
+        m_callbacks.inputProblem(channel, origin, text);
     }
 }
 

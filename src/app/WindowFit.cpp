@@ -42,6 +42,33 @@ std::optional<QSize> windowSizeToSend(bool sizing, QSize pixels, QSize sent)
     return pixels;
 }
 
+bool pictureOwnsWindowSize(const WindowSizing& sizing) noexcept
+{
+    return sizing.resizable && !sizing.callerSized;
+}
+
+WindowSizing advance(WindowSizing sizing, SizingEvent event) noexcept
+{
+    sizing.callerSized = event == SizingEvent::Pin;
+    return sizing;
+}
+
+bool sizeChosenElsewhere(QSize became, QSize fitted) noexcept
+{
+    return became.isValid() && fitted.isValid() && became != fitted;
+}
+
+QRect frameInPixels(QRect frame, qreal ratio, QPoint origin) noexcept
+{
+    const qreal factor = ratio > 0 ? ratio : 1;
+    const auto point = [factor, origin](int x, int y) {
+        return QPoint(qRound((x - origin.x()) * factor) + origin.x(), qRound((y - origin.y()) * factor) + origin.y());
+    };
+    const QPoint left = point(frame.x(), frame.y());
+    const QPoint right = point(frame.x() + frame.width(), frame.y() + frame.height());
+    return {left, QSize(right.x() - left.x(), right.y() - left.y())};
+}
+
 QRect fitWindow(const settings::WindowPlacement& saved, const QList<QRect>& screens, QSize fallback, QSize minimum)
 {
     const bool placed = saved.width > 0 && saved.height > 0;

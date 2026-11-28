@@ -167,7 +167,7 @@ QStringList ConnectionStage::stepNames()
 
 ConnectionStage ConnectionStage::of(session::SessionPhase phase,
                                     const std::optional<session::SessionFailure>& failure, DeviceReach reach,
-                                    adb::DeviceState deviceState, bool pictureArrived)
+                                    bool pictureArrived)
 {
     ConnectionStage stage;
     stage.steps = stepNames();
@@ -194,7 +194,7 @@ ConnectionStage ConnectionStage::of(session::SessionPhase phase,
         stage.text = stage.steps.value(3);
         return stage;
     }
-    if (reach == DeviceReach::Online && deviceState == adb::DeviceState::Unauthorized) {
+    if (reach == DeviceReach::Unauthorized) {
         stage.step = 0;
         stage.waiting = true;
         stage.text = tr("Waiting for authorization");
@@ -246,6 +246,8 @@ std::vector<FixAction> Fixes::forFailure(const session::SessionFailure& failure,
         return {transportFix()};
     case session::FailureKind::DeployFailed:
         return {serverPackage ? retryFix() : reinstallFix()};
+    case session::FailureKind::HandshakeRejected:
+        return {failure.code == protocol::ErrorCode::VersionMismatch ? reinstallFix() : retryFix()};
     case session::FailureKind::LaunchFailed:
     case session::FailureKind::TunnelFailed:
     case session::FailureKind::ConnectFailed:
@@ -253,10 +255,6 @@ std::vector<FixAction> Fixes::forFailure(const session::SessionFailure& failure,
     case session::FailureKind::Timeout:
     case session::FailureKind::ConnectionLost:
     case session::FailureKind::DisplaySizeUnknown:
-        return {retryFix()};
-    case session::FailureKind::HandshakeRejected:
-        return failure.code == protocol::ErrorCode::VersionMismatch ? std::vector<FixAction>{}
-                                                                    : std::vector<FixAction>{retryFix()};
     case session::FailureKind::AdbUnavailable:
     case session::FailureKind::DeviceNotFound:
     case session::FailureKind::DeviceUnauthorized:
@@ -265,7 +263,7 @@ std::vector<FixAction> Fixes::forFailure(const session::SessionFailure& failure,
     case session::FailureKind::ShellUnreadable:
         break;
     }
-    return {};
+    return {retryFix()};
 }
 
 std::vector<FixAction> Fixes::videoEncoderFailed()
@@ -310,6 +308,30 @@ settings::LinkWay linkWayOf(std::optional<session::TransportKind> kind, bool wir
         return settings::LinkWay::Direct;
     }
     return wirelessSerial ? settings::LinkWay::Wireless : settings::LinkWay::Usb;
+}
+
+session::TransportChoice connectionMethodFor(settings::ConnectionMethod method, bool wireless) noexcept
+{
+    switch (method) {
+    case settings::ConnectionMethod::AdbTunnel:
+        return session::TransportChoice::AdbTunnel;
+    case settings::ConnectionMethod::WifiDirect:
+        return session::TransportChoice::WifiDirect;
+    case settings::ConnectionMethod::Auto:
+        break;
+    }
+    return wireless ? session::TransportChoice::WifiDirect : session::TransportChoice::AdbTunnel;
+}
+
+session::TransportChoice rowTransportFor(const RowTransport& row) noexcept
+{
+    if (row.special || row.running || row.chosenBeforeIdentity) {
+        return row.current;
+    }
+    if (row.own != settings::Transport::Default) {
+        return static_cast<session::TransportChoice>(row.own);
+    }
+    return connectionMethodFor(row.method, row.wireless);
 }
 
 bool rememberConnected(settings::DeviceSettings& device, settings::LinkWay way, const QString& address,

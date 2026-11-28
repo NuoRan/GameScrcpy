@@ -15,6 +15,7 @@
 #include <QString>
 #include <QStringList>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -232,6 +233,137 @@ TEST_CASE("tiling puts every mirror window on the work area without overlap and 
     CHECK(gs::app::tileWindows(screen, {}, 8).empty());
 }
 
+TEST_CASE("R12: the grid fit tells cells apart whose shapes add up to the same sum")
+{
+    constexpr double kFirst = 0.450;
+    constexpr double kSecond = 2.222;
+    constexpr double kThird = 0.5625;
+    constexpr double kFourth = 2.1095;
+    REQUIRE(kFirst + kSecond == doctest::Approx(kThird + kFourth));
+
+    GridCells unlike;
+    REQUIRE(unlike.add(u"a"_s, u"A"_s, kFirst, false));
+    REQUIRE(unlike.add(u"b"_s, u"B"_s, kSecond, false));
+    GridCells other;
+    REQUIRE(other.add(u"a"_s, u"A"_s, kThird, false));
+    REQUIRE(other.add(u"b"_s, u"B"_s, kFourth, false));
+
+    CHECK(unlike.fit(kTop, kChrome) != other.fit(kTop, kChrome));
+
+    GridCells swapped;
+    REQUIRE(swapped.add(u"a"_s, u"A"_s, kThird, false));
+    REQUIRE(swapped.add(u"b"_s, u"B"_s, kFourth, false));
+    CHECK(swapped.fit(kTop, kChrome) == other.fit(kTop, kChrome));
+
+    const gs::app::GridFit fit = unlike.fit(kTop, kChrome);
+    CHECK(fit.cells == 2);
+    REQUIRE(fit.aspects.size() == 2);
+    CHECK(fit.aspects[0] < fit.aspects[1]);
+    CHECK(fit.aspects[0] == 450);
+    CHECK(fit.aspects[1] == 2222);
+}
+
+TEST_CASE("R12: the grid fit alone decides the window size, whatever the number of known pictures")
+{
+    const std::vector<double> aspects{kPortrait, 0.0, kPortrait};
+    const std::vector<double> filled{kPortrait, kPortrait, kPortrait};
+    GridCells withUnknown = phonesIn(aspects);
+    GridCells allKnown = phonesIn(filled);
+    REQUIRE(withUnknown.fit(kTop, kChrome).cells == allKnown.fit(kTop, kChrome).cells);
+    CHECK(withUnknown.fit(kTop, kChrome) != allKnown.fit(kTop, kChrome));
+
+    REQUIRE(withUnknown.setAspect(u"1"_s, kPortrait));
+    CHECK(withUnknown.fit(kTop, kChrome) == allKnown.fit(kTop, kChrome));
+    CHECK(withUnknown.windowSize(kScreen, kTop, kChrome, kHeightShare) ==
+          allKnown.windowSize(kScreen, kTop, kChrome, kHeightShare));
+
+    GridCells turned = phonesIn(filled);
+    REQUIRE(turned.setAspect(u"2"_s, kLandscape));
+    CHECK(turned.fit(kTop, kChrome).cells == allKnown.fit(kTop, kChrome).cells);
+    CHECK(turned.fit(kTop, kChrome) != allKnown.fit(kTop, kChrome));
+    CHECK(turned.windowSize(kScreen, kTop, kChrome, kHeightShare) !=
+          allKnown.windowSize(kScreen, kTop, kChrome, kHeightShare));
+}
+
+TEST_CASE("R12: a cropped cell keeps its shape when the first frame arrives")
+{
+    const QSize raw(1920, 1080);
+    const QRectF crop(0.125, 0.0, 0.75, 1.0);
+    const QSize placedPicture(std::max(1, static_cast<int>(std::lround(raw.width() * crop.width()))),
+                              std::max(1, static_cast<int>(std::lround(raw.height() * crop.height()))));
+    const double placed = gs::app::cellAspect(placedPicture);
+    CHECK(placed == doctest::Approx(1440.0 / 1080.0));
+
+    GridCells cells = phonesIn({placed});
+    const QSize window = cells.windowSize(kScreen, kTop, kChrome, kHeightShare);
+    CHECK_FALSE(cells.setAspect(u"0"_s, gs::app::cellAspect(placedPicture)));
+    CHECK(cells.windowSize(kScreen, kTop, kChrome, kHeightShare) == window);
+    CHECK(gs::app::cellAspect(QSize()) == 0.0);
+    CHECK(gs::app::cellAspect(QSize(640, 288)) == doctest::Approx(640.0 / 288.0));
+}
+
+TEST_CASE("R12: the grid window size depends on the pictures the cells hold, not on the frame that came last")
+{
+    constexpr double kLandscapeWide = 16.0 / 9.0;
+    GridCells cells;
+    REQUIRE(cells.add(u"a"_s, u"A"_s, kPortrait, false));
+    REQUIRE(cells.add(u"b"_s, u"B"_s, kPortrait, false));
+    REQUIRE(cells.add(u"c"_s, u"C"_s, kPortrait, false));
+    const QSize first = cells.windowSize(kScreen, kTop, kChrome, kHeightShare);
+    CHECK(cells.windowSize(kScreen, kTop, kChrome, kHeightShare) == first);
+
+    REQUIRE(cells.setAspect(u"a"_s, kLandscapeWide));
+    const QSize turned = cells.windowSize(kScreen, kTop, kChrome, kHeightShare);
+    CHECK(turned != first);
+    CHECK(cells.windowSize(kScreen, kTop, kChrome, kHeightShare) == turned);
+
+    const gs::app::GridFit before = cells.fit(kTop, kChrome);
+    REQUIRE(cells.setAspect(u"a"_s, kPortrait));
+    const gs::app::GridFit after = cells.fit(kTop, kChrome);
+    CHECK_FALSE(before == after);
+    CHECK(cells.windowSize(kScreen, kTop, kChrome, kHeightShare) == first);
+}
+
+TEST_CASE("R12: closing the grid and opening it again gives the same window size for the same cells")
+{
+    const std::vector<double> aspects{kPortrait, kPortrait, kPortrait, kPortrait};
+    GridCells first = phonesIn(aspects);
+    const QSize size = first.windowSize(kScreen, kTop, kChrome, kHeightShare);
+
+    GridCells again = phonesIn(aspects);
+    again.layout(QRectF(0.0, kTop, size.width(), size.height() - kTop), kChrome);
+    CHECK(again.windowSize(kScreen, kTop, kChrome, kHeightShare) == size);
+
+    GridCells movedOut = phonesIn(aspects);
+    REQUIRE(movedOut.setSeparate(u"1"_s, true));
+    CHECK(movedOut.windowSize(kScreen, kTop, kChrome, kHeightShare) == size);
+
+    REQUIRE(movedOut.setSeparate(u"1"_s, false));
+    movedOut.layout(QRectF(0.0, kTop, 2562.0, size.height() - kTop), kChrome);
+    CHECK(movedOut.windowSize(kScreen, kTop, kChrome, kHeightShare) == size);
+}
+
+TEST_CASE("R12: on an ordinary screen the grid window is sized by its cells, never by the whole work area")
+{
+    const QRect area(0, 0, 2048, 1104);
+    const int shareHeight = static_cast<int>(std::ceil(area.height() * kHeightShare));
+    for (int count = 1; count <= 12; ++count) {
+        CAPTURE(count);
+        GridCells cells = phonesIn(std::vector<double>(static_cast<std::size_t>(count), kPortrait));
+        const QSize size = cells.windowSize(area.size(), kTop, kChrome, kHeightShare);
+        REQUIRE_FALSE(size.isEmpty());
+        CHECK(size != area.size());
+        CHECK(size.width() <= area.width());
+        CHECK(size.height() <= shareHeight);
+        CHECK(size.width() >= kChrome.margin * 2);
+    }
+    GridCells unknown = phonesIn({0.0, 0.0, 0.0, 0.0});
+    const QSize size = unknown.windowSize(area.size(), kTop, kChrome, kHeightShare);
+    REQUIRE_FALSE(size.isEmpty());
+    CHECK(size != area.size());
+    CHECK(size.height() <= shareHeight);
+}
+
 TEST_CASE("R10: tiling a portrait phone on a 125% screen keeps the window inside the logical work area")
 {
     const QRect area(0, 0, 2048, 1104);
@@ -243,6 +375,61 @@ TEST_CASE("R10: tiling a portrait phone on a 125% screen keeps the window inside
     CHECK(tiles.front().center().x() == area.center().x());
     CHECK(tiles.front().top() == area.top());
     CHECK(tiles.front().bottom() <= area.bottom());
+}
+
+TEST_CASE("R12: tiling the same windows twice gives the same rectangles, inside the work area")
+{
+    const QRect area(0, 0, 2048, 1104);
+    const std::vector<GridItem> four = phones(4, 288.0 / 640.0, QSizeF(0.0, 44.0));
+    const std::vector<QRect> once = gs::app::tileWindows(area, four, kGap);
+    const std::vector<QRect> twice = gs::app::tileWindows(area, four, kGap);
+    REQUIRE(once.size() == 4);
+    CHECK(once == twice);
+    for (const QRect& tile : once) {
+        CHECK(area.contains(tile));
+    }
+
+    const std::vector<GridItem> rotated = phones(4, 640.0 / 288.0, QSizeF(0.0, 44.0));
+    const std::vector<QRect> flat = gs::app::tileWindows(area, rotated, kGap);
+    CHECK(flat == gs::app::tileWindows(area, rotated, kGap));
+    for (const QRect& tile : flat) {
+        CHECK(area.contains(tile));
+    }
+}
+
+TEST_CASE("R12: tiling depends on the pictures the windows hold, not on the sizes they have now")
+{
+    const QRect area(0, 0, 2048, 1104);
+    const QSize chrome(0, 44);
+    const QSize portrait(288, 640);
+    const std::vector<QSize> pictures(4, portrait);
+    const std::vector<QSize> narrow(4, QSize(400, 900));
+    const std::vector<QSize> wide(4, QSize(1600, 700));
+
+    const auto itemsOf = [&chrome](const std::vector<QSize>& pictures, const std::vector<QSize>& windows) {
+        std::vector<GridItem> items;
+        for (std::size_t i = 0; i < pictures.size(); ++i) {
+            items.push_back({.aspect = gs::app::tileAspect(pictures[i], windows[i], chrome),
+                             .chrome = QSizeF(chrome)});
+        }
+        return items;
+    };
+
+    const std::vector<QRect> held = gs::app::tileWindows(area, itemsOf(pictures, narrow), kGap);
+    CHECK(held == gs::app::tileWindows(area, itemsOf(pictures, wide), kGap));
+    CHECK(held == gs::app::tileWindows(area, itemsOf(pictures, pictures), kGap));
+    REQUIRE(held.size() == 4);
+    for (const QRect& tile : held) {
+        CHECK(area.contains(tile));
+        CHECK(tile.width() - chrome.width() <= tile.height());
+    }
+
+    const std::vector<GridItem> unknown = itemsOf(std::vector<QSize>(4, QSize()), narrow);
+    for (const GridItem& item : unknown) {
+        CHECK(item.aspect == doctest::Approx(400.0 / (900.0 - chrome.height())));
+    }
+    CHECK(gs::app::tileAspect(QSize(), QSize(100, 40), chrome) == 0.0);
+    CHECK(gs::app::tileAspect(portrait, QSize(1600, 700), chrome) == doctest::Approx(288.0 / 640.0));
 }
 
 TEST_CASE("cells come and go with the phones, and the input target goes away with its cell (ADR-0096)")
@@ -511,7 +698,7 @@ TEST_CASE("ADR-0107: on a small work area the grid window stays inside it and ke
     CHECK(gs::app::gridWindowSize(QSize(), phones(2, kPortrait), {.top = kTop}, kHeightShare).isEmpty());
 }
 
-TEST_CASE("ADR-0107: a grid cell keeps whole frames per second, its sync role, and counts the pictures of known shape")
+TEST_CASE("ADR-0107: a grid cell keeps whole frames per second and its sync role")
 {
     GridCells cells;
     REQUIRE(cells.add(u"A"_s, u"Phone A"_s, kPortrait, false));
@@ -536,14 +723,6 @@ TEST_CASE("ADR-0107: a grid cell keeps whole frames per second, its sync role, a
     CHECK(cells.setSync(u"A"_s, {}));
     CHECK(cells.find(u"A"_s)->sync.role.isEmpty());
     CHECK_FALSE(cells.setSync(u"missing"_s, leads));
-
-    CHECK(cells.knownAspects() == 1);
-    CHECK(cells.setAspect(u"B"_s, kLandscape));
-    CHECK(cells.knownAspects() == 2);
-    CHECK(cells.setAspect(u"B"_s, kPortrait));
-    CHECK(cells.knownAspects() == 2);
-    CHECK(cells.remove(u"A"_s));
-    CHECK(cells.knownAspects() == 1);
 }
 
 TEST_CASE("ADR-0107: a press on a cell's menu button opens its menu without choosing the cell or making a double click")

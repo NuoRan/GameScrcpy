@@ -111,6 +111,7 @@ struct RecordingStart {
     QString profileName;
     bool sound = false;
     bool soundOnly = false;
+    bool operations = true;
     record::Container container = record::Container::Mp4;
     std::chrono::milliseconds limit{0};
     script::DeviceInfo device;

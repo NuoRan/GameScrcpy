@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ControlChannel.h"
+#include "DeviceReach.h"
 
 #include <gs/input/Profile.h>
 
@@ -37,12 +38,30 @@ struct SyncFollower {
     [[nodiscard]] bool sameAs(const SyncFollower& other) const noexcept;
 };
 
+enum class SyncReach { Unusable, Unauthorized, Online, ControlOnly, Mirroring };
+
+struct SyncPhoneFacts {
+    bool local = false;
+    bool plainPhone = false;
+    bool adbReady = false;
+    DeviceReach reach = DeviceReach::Missing;
+    bool sessionActive = false;
+    bool mirroring = false;
+};
+
+[[nodiscard]] SyncReach syncReachOf(const SyncPhoneFacts& facts) noexcept;
+[[nodiscard]] bool syncCanLead(SyncReach reach) noexcept;
+[[nodiscard]] bool syncCanFollow(SyncReach reach) noexcept;
+[[nodiscard]] bool syncKeepsFollowing(SyncReach reach) noexcept;
+[[nodiscard]] QString syncReachName(SyncReach reach);
+
 class SyncGroups
 {
 public:
     bool setFollowers(const QString& master, const QStringList& followers);
     bool setActions(const QString& master, const SyncActions& actions);
     bool keepOnly(const QStringList& present);
+    bool keepOnly(const QStringList& leaders, const QStringList& following);
 
     [[nodiscard]] const std::vector<SyncGroup>& groups() const noexcept { return m_groups; }
     [[nodiscard]] const SyncGroup* groupOf(const QString& serial) const;

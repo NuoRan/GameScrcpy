@@ -1,6 +1,8 @@
 #include "GridWindow.h"
 
 #include "MirrorInputItem.h"
+#include "PopupWatch.h"
+#include "WindowFit.h"
 
 #include <gs/platform/Cursor.h>
 #include <gs/platform/Foreground.h>
@@ -86,6 +88,7 @@ void GridWindow::attachOverlay(QQmlEngine& engine)
     overlay->setZ(kOverlayZ);
     overlay->setSize(size());
     m_overlay = overlay;
+    watchPopup(*overlay);
     const auto metric = [overlay](const char* name, double fallback) {
         const QVariant value = overlay->property(name);
         return value.isValid() ? value.toDouble() : fallback;
@@ -428,12 +431,8 @@ bool GridWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
 {
     if (eventType == "windows_generic_MSG" && message != nullptr) {
         const auto* msg = static_cast<const MSG*>(message);
-        if (msg->message == WM_ENTERSIZEMOVE) {
-            m_userSizing = true;
-        } else if (msg->message == WM_EXITSIZEMOVE) {
-            m_userSizing = false;
-        } else if (msg->message == WM_ACTIVATEAPP || msg->message == WM_ACTIVATE || msg->message == WM_SETFOCUS ||
-                   msg->message == WM_KILLFOCUS) {
+        if (msg->message == WM_ACTIVATEAPP || msg->message == WM_ACTIVATE || msg->message == WM_SETFOCUS ||
+            msg->message == WM_KILLFOCUS) {
             restoreClip();
         }
     }
@@ -481,7 +480,12 @@ bool GridWindow::routePress(const QMouseEvent& mouse, bool doubleClickEvent)
 
 bool GridWindow::popupOpen() const
 {
-    return m_overlay != nullptr && m_overlay->property("popupOpen").toBool();
+    return m_popup.open();
+}
+
+void GridWindow::watchPopup(QObject& overlay)
+{
+    m_popup.watch(&overlay, this, [this] { emit popupOpenChanged(); });
 }
 
 bool GridWindow::overlayTakes(QPointF at) const
@@ -533,7 +537,8 @@ void GridWindow::resizeEvent(QResizeEvent* event)
     if (m_hints != nullptr) {
         m_hints->setSize(size());
     }
-    if (m_userSizing && event->oldSize().isValid() && event->oldSize() != event->size()) {
+    if (event->oldSize().isValid() && event->oldSize() != event->size() &&
+        sizeChosenElsewhere(event->size(), m_fittedSize)) {
         m_userSized = true;
     }
     relayout();
@@ -574,20 +579,19 @@ void GridWindow::relayout()
 void GridWindow::fitGrid()
 {
     m_userSized = false;
-    m_fitted = Fit{};
+    m_fitted = GridFit{};
+    m_fittedSize = QSize();
+    if (windowStates().testAnyFlags(Qt::WindowMinimized | Qt::WindowMaximized | Qt::WindowFullScreen)) {
+        showNormal();
+        m_userSized = false;
+    }
     fitToCells();
-}
-
-GridWindow::Fit GridWindow::fitWanted() const
-{
-    return {.cells = m_cells.cells().size(), .known = m_cells.knownAspects()};
 }
 
 void GridWindow::fitToCells()
 {
-    const Fit key = fitWanted();
-    if (m_userSized || key == m_fitted ||
-        windowStates().testAnyFlags(Qt::WindowMinimized | Qt::WindowMaximized | Qt::WindowFullScreen)) {
+    const GridFit key = m_cells.fit(m_top, m_metrics);
+    if (m_userSized || windowStates().testAnyFlags(Qt::WindowMinimized | Qt::WindowMaximized | Qt::WindowFullScreen)) {
         return;
     }
     const QScreen* where = screen();
@@ -596,15 +600,21 @@ void GridWindow::fitToCells()
     }
     const QRect area = where->availableGeometry();
     const QSize grid = m_cells.windowSize(area.size(), m_top, m_metrics, kFitShare);
-    m_fitted = key;
     if (grid.isEmpty()) {
+        m_fitted = key;
+        m_fittedSize = QSize();
         return;
     }
     const QSize chosen = grid.expandedTo(minimumSize()).boundedTo(area.size());
+    if (key == m_fitted && chosen == m_fittedSize && chosen == size()) {
+        return;
+    }
     QRect placed(QPoint(0, 0), chosen);
     placed.moveCenter(m_placed ? geometry().center() : area.center());
     placed.moveLeft(std::clamp(placed.left(), area.left(), std::max(area.left(), area.right() + 1 - placed.width())));
     placed.moveTop(std::clamp(placed.top(), area.top(), std::max(area.top(), area.bottom() + 1 - placed.height())));
+    m_fitted = key;
+    m_fittedSize = chosen;
     if (chosen == size() && placed.topLeft() == position()) {
         return;
     }
@@ -620,7 +630,7 @@ void GridWindow::followFrame(const QString& serial)
     }
     const render::VideoItem* video = pane->second.video;
     const QSize frame = video->frameSize();
-    if (!frame.isEmpty() && m_cells.setAspect(serial, static_cast<double>(frame.width()) / frame.height())) {
+    if (!frame.isEmpty() && m_cells.setAspect(serial, cellAspect(frame))) {
         relayout();
         return;
     }

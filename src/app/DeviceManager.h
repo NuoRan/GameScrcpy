@@ -18,11 +18,13 @@
 #include "FileTransfers.h"
 #include "FilterBudget.h"
 #include "IdSpaces.h"
+#include "InputHost.h"
 #include "LatencyMeter.h"
 #include "NoticeGate.h"
 #include "PictureTouch.h"
 #include "ProblemText.h"
 #include "ProfileApply.h"
+#include "ProfileEditSession.h"
 #include "ProvidedDevice.h"
 #include "ScriptWorkbenchConsole.h"
 #include "ScreenshotWaits.h"
@@ -135,6 +137,7 @@ class SystemPanelService;
 enum class PanelReach : std::uint8_t;
 class UsbPhoneWatcher;
 class VisionWorkbench;
+struct VisionSetup;
 class CaptureCardWatcher;
 class CaptureFeed;
 class CaptureMatcher;
@@ -146,7 +149,6 @@ class TouchBoxSession;
 class KeymapBackgrounds;
 class GameStills;
 class RecordingListModel;
-class ProfileEditSession;
 struct StoredBackground;
 struct DevicePresentation;
 struct MediaSourceDevice;
@@ -158,6 +160,7 @@ class DeviceManager : public QAbstractListModel
     QML_SINGLETON
     Q_MOC_INCLUDE("ProfileEditSession.h")
     Q_MOC_INCLUDE("RecordingList.h")
+    Q_PROPERTY(bool startsInTray READ startsInTray CONSTANT FINAL)
     Q_PROPERTY(QString setupProblem READ setupProblem NOTIFY setupChanged FINAL)
     Q_PROPERTY(QString setupAction READ setupAction NOTIFY setupChanged FINAL)
     Q_PROPERTY(QString setupDetail READ setupDetail NOTIFY setupChanged FINAL)
@@ -345,6 +348,7 @@ public:
     Q_INVOKABLE void finishEditing(const QString& serial, bool save);
     Q_INVOKABLE bool editProfile(const QString& serial, const QString& id);
     Q_INVOKABLE gs::app::ProfileEditSession* editProfileAlone(const QString& id);
+    Q_INVOKABLE bool openProfileEditor(const QString& id);
     bool editProfileIn(const QString& serial, const QString& id, QString* problem);
     Q_INVOKABLE bool openDraftPreview(const QString& target);
     Q_INVOKABLE void applyDraftPreview(const QString& serial);
@@ -427,6 +431,8 @@ public:
     Q_INVOKABLE QString mainWindowCloseAction();
     Q_INVOKABLE bool keepRunningInTray();
     Q_INVOKABLE void quitFromMainWindow();
+    [[nodiscard]] bool startHiddenInTray();
+    [[nodiscard]] bool startsInTray() const noexcept { return m_startsInTray; }
     Q_INVOKABLE bool rememberCloseChoice(const QString& choice);
     Q_INVOKABLE QVariantList trayEntries();
     Q_INVOKABLE void chooseTrayEntry(const QVariantMap& entry);
@@ -508,6 +514,7 @@ signals:
     void mainWindowWanted();
     void trayMenuWanted();
     void tasksPageWanted(const QString& task);
+    void editorWanted(const QString& profileId, const QString& mode);
     void assistantWanted(const QString& serial);
     void usbDriverReady(const QString& name);
     void recordingFinished(const QVariantMap& info);
@@ -621,15 +628,12 @@ private:
         int instance = 0;
         QString model;
         adb::DeviceState state = adb::DeviceState::Unknown;
-        DeviceReach reach = DeviceReach::Offline;
+        DeviceReach reach = DeviceReach::Missing;
         bool listed = true;
         [[nodiscard]] const session::SessionState& session() const noexcept { return m_session; }
         QString manufacturer;
         Refusals refusals;
-        std::optional<protocol::AudioStatus> silenceStatus;
-        std::optional<QString> soundChannelProblem;
-        std::optional<QString> bulkChannelProblem;
-        bool silent = false;
+        SessionSound sound;
         bool muted = false;
         double volume = 1.0;
         bool screenOff = false;
@@ -639,6 +643,7 @@ private:
         session::TransportChoice transport = session::TransportChoice::AdbTunnel;
         QString deviceId;
         QString androidRelease;
+        int androidSdk = 0;
         QString marketName;
         bool identifying = false;
         QString identifyProblem;
@@ -674,6 +679,7 @@ private:
         QString phoneStatusText;
         PhoneInputBox inputBox;
         bool headless = false;
+        bool syncOpened = false;
         bool enterToCompanion = false;
         bool companionCursor = false;
         std::uint32_t companionApplied = 0;
@@ -743,7 +749,7 @@ private:
 
     [[nodiscard]] bool canConnect(const Row& row) const;
     [[nodiscard]] bool canServe(const Row& row) const;
-    [[nodiscard]] static bool syncable(const Row& row);
+    [[nodiscard]] SyncReach syncReach(const Row& row) const;
     [[nodiscard]] static bool streaming(const Row& row);
     [[nodiscard]] static bool serving(const Row& row);
     [[nodiscard]] static bool connecting(const Row& row);
@@ -794,15 +800,27 @@ private:
     void writeClipboardFor(const QString& serial, ScriptRuntime& runtime, quint64 request, const QString& text);
     void phoneClipboardRead(SessionController* controller, bool ok, const QString& text);
     [[nodiscard]] QString logicFolderOf(const Row& row) const;
+    [[nodiscard]] ProfileEditSession* makeEditSession(const QString& id);
+    void raiseEditWindow(QObject& window);
+    QObject* createEditWindow(gs::app::ProfileEditSession& session);
     ScriptWorkbench* openWorkbench(const QString& folder, const QString& name,
                                    const std::function<void(ScriptWorkbench&)>& prepare = {});
     bool showLogicIn(const QString& serial, const QString& id, QString* problem = nullptr);
     void attachLogic(const QString& serial, ProfileEditor& editor, const QString& folder, const QString& name);
+    void attachVision(const QString& serial, ProfileEditor& editor, const QString& profileId, const QString& name,
+                      const QString& folder);
     struct LogicBusy {
         QString text;
         bool warning = false;
     };
     LogicBusy releaseLogicFolder(const ProfileEditor* asking, const QString& folder, const QString& name);
+    LogicBusy releaseVisionFolder(const ProfileEditor* asking, const QString& folder, const QString& name);
+    [[nodiscard]] VisionSetup visionSetup(const QString& serial, const QString& profileId, const QString& name,
+                                          const QString& folder, bool draft);
+    [[nodiscard]] VisionWorkbench* newVisionWorkbench(const QString& serial, const QString& profileId,
+                                                      const QString& name, const QString& folder, bool draft);
+    [[nodiscard]] VisionWorkbench* visionBenchOf(const QString& folder) const;
+    void ensureVisionImages();
     [[nodiscard]] QString busyText() const;
     void refreshRows(const QStringList& changed, bool everything);
     void forgetProfile(const QString& id);
@@ -843,6 +861,7 @@ private:
     void mirrorClosed(const QString& serial);
     void foregroundChanged();
     void followFocus(Row& row, bool focused);
+    [[nodiscard]] bool keysMayReach(const Row& row, bool gridWindow) const;
     void applyKeymap();
     void followTrial(const QString& serial, bool switched);
     [[nodiscard]] MirrorWindow* mirrorOf(const QString& serial) const;
@@ -923,11 +942,13 @@ private:
     void closeVisionWorkbench(bool now);
     [[nodiscard]] QString showVisionWorkbench(const QString& serial, const QString& profileId, const QString& name,
                                               const QString& folder, bool draft);
+    [[nodiscard]] QString showVisionInEditor(const QString& serial, const QString& profileId);
     [[nodiscard]] QString visionPictureProblem(const QString& serial) const;
     void releaseMemoryAfter(QWindow& window);
     void releaseWindowMemory();
     void warnInputRefused(Row& row);
     void warnInputDropped(const QString& serial, const QString& text);
+    [[nodiscard]] QString inputProblemText(InputOrigin origin) const;
     void useUhidTouch(const QString& serial);
     void usbChanged();
     void connectAoa(Row& row);
@@ -997,7 +1018,9 @@ private:
     void finishProbe(const QString& captureSerial, bool compare);
     void matcherSuggested(int matcherTicket, const QString& captureSerial, const QString& deviceId, double score);
     [[nodiscard]] static bool isBoxRow(const Row& row) noexcept;
-    [[nodiscard]] static bool listedByAdb(const Row& row) noexcept;
+    [[nodiscard]] static bool ownsTransport(const Row& row) noexcept;
+    [[nodiscard]] session::TransportChoice transportOf(const Row& row, settings::ConnectionMethod method) const;
+    [[nodiscard]] static bool settingsRow(const Row& row) noexcept;
     [[nodiscard]] static bool noPictureOf(const Row& row) noexcept;
     void syncProvided();
     void syncSources();
@@ -1112,6 +1135,7 @@ private:
     std::vector<ScheduledStart> m_scheduledStarts;
     QTimer m_scheduleClock;
     bool m_trayNoticeShown = false;
+    bool m_startsInTray = false;
     bool m_quitting = false;
     QuitStage m_quitStage = QuitStage::Running;
     std::unique_ptr<UsbPhoneWatcher> m_usb;
@@ -1129,7 +1153,7 @@ private:
     std::unique_ptr<KeymapBackgrounds> m_backgrounds;
     std::unique_ptr<GameStills> m_stills;
     std::map<QString, RecordingListModel*> m_recordingLists;
-    std::map<QString, ProfileEditSession*> m_editSessions;
+    gs::app::ProfileEditBook m_editWindows;
     int m_publishedDevices = -1;
     int m_publishedMirroring = -1;
     QStringList m_publishedOnline;

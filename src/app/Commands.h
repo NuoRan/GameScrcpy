@@ -92,7 +92,9 @@ public:
     Q_INVOKABLE QStringList conflicts(const QString& id, const QString& keys) const;
     Q_INVOKABLE QStringList setShortcut(const QString& id, const QString& keys);
     Q_INVOKABLE void resetShortcut(const QString& id);
-    Q_INVOKABLE void resetAllShortcuts();
+    Q_INVOKABLE QVariantMap resetAllShortcuts();
+    Q_INVOKABLE QVariantMap resetShortcutGroup(bool device, const QString& title);
+    Q_INVOKABLE bool groupCustomized(bool device) const;
 
 public slots:
     void refresh();

@@ -1,19 +1,25 @@
 #include "ScriptWorkbenchFiles.h"
 
+#include "BlueprintLabels.h"
+#include "BlueprintModel.h"
 #include "ComponentLibrary.h"
 #include "ProblemText.h"
 #include "QtConversions.h"
+#include "ScriptWorkbenchConsole.h"
 
 #include <gs/bp/Api.h>
 #include <gs/bp/Blueprint.h>
 #include <gs/bp/Context.h>
 #include <gs/bp/Folder.h>
+#include <gs/bp/Starter.h>
 #include <gs/platform/AtomicFile.h>
 #include <gs/script/ApiFiles.h>
 
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QFileInfoList>
 #include <QJsonArray>
@@ -23,10 +29,16 @@
 #include <QJsonValue>
 #include <QRegularExpression>
 #include <QStringList>
+#include <QTextCursor>
+#include <QTextDocument>
 
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <iterator>
+#include <map>
+#include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -38,8 +50,10 @@ namespace {
 
 constexpr std::size_t kMostTreeEntries = 2000;
 constexpr std::size_t kMostTaskJsonBytes = std::size_t{1} << 16;
+constexpr qint64 kMostKeyFileBytes = qint64{1} << 22;
 constexpr int kMostTreeDepth = 12;
 constexpr qsizetype kMostWatchedFolders = 256;
+constexpr std::string_view kBom = "\xEF\xBB\xBF";
 
 constexpr auto kCodeSuffixes = std::to_array<std::u16string_view>({u"ts", u"mts", u"cts", u"js", u"mjs", u"cjs"});
 constexpr auto kImageSuffixes = std::to_array<std::u16string_view>({u"png", u"jpg", u"jpeg", u"bmp", u"gif", u"webp"});
@@ -137,20 +151,6 @@ bool forbiddenSegment(QStringView segment)
     }
     return std::ranges::any_of(segment,
                                [forbidden](QChar c) { return c.unicode() < 0x20 || forbidden.contains(c); });
-}
-
-class RawLabels final : public gs::bp::Labels
-{
-public:
-    [[nodiscard]] std::string text(std::string_view key) const override { return std::string(key); }
-    [[nodiscard]] std::string english(std::string_view key) const override { return std::string(key); }
-    [[nodiscard]] std::string keyName(std::string_view key) const override { return std::string(key); }
-};
-
-const gs::bp::Labels& rawLabels()
-{
-    static const RawLabels labels;
-    return labels;
 }
 
 }
@@ -361,11 +361,21 @@ LogicSnippet referenceSnippet(const QString& id)
     return {.text = head + QStringLiteral("\n});\n"), .caret = static_cast<int>(head.size())};
 }
 
+QString syntaxDetail(const QString& english)
+{
+    constexpr auto kPrefix = std::string_view{"syntax error: "};
+    const std::string text = english.toStdString();
+    if (!text.starts_with(kPrefix)) {
+        return english;
+    }
+    return QString::fromStdString(text.substr(kPrefix.size()));
+}
+
 QString localizedCheckMessage(const ScriptProblem& problem)
 {
     const QString& code = problem.code;
     if (code == QStringLiteral("GS0100")) {
-        return QCoreApplication::translate("ScriptCheck", "Syntax error: %1").arg(problem.message);
+        return QCoreApplication::translate("ScriptCheck", "Syntax error: %1").arg(syntaxDetail(problem.message));
     }
     if (!code.startsWith(u"GS")) {
         return problem.message;
@@ -377,6 +387,151 @@ QString localizedCheckMessage(const ScriptProblem& problem)
         return problem.message;
     }
     return ProblemText::of(text, problem.arguments).summary;
+}
+
+QString replayNoteOf(int operations, bool ok, const QString& name, const QString& ended)
+{
+    if (!ok) {
+        return QCoreApplication::translate("gs::app::ScriptWorkbench", "The logic failed on %1; the console shows why")
+            .arg(name);
+    }
+    if (operations == 0) {
+        return QCoreApplication::translate("gs::app::ScriptWorkbench",
+                                           "%1 has no operations, so there was nothing for the logic to react to")
+            .arg(name);
+    }
+    return QCoreApplication::translate("gs::app::ScriptWorkbench", "Ran on %1 up to %2 ms").arg(name, ended);
+}
+
+QString consoleSummaryOf(const gs::script::Report& report)
+{
+    const auto console = [](const char* text) { return QCoreApplication::translate("gs::app::ScriptRuntime", text); };
+    const QString module = QString::fromStdString(report.location.module);
+    const qint64 ran = static_cast<qint64>(report.duration.count() / 1000);
+    const qint64 limit = static_cast<qint64>(report.limit.count() / 1000);
+    switch (report.kind) {
+    case gs::script::ReportKind::Log:
+        return {};
+    case gs::script::ReportKind::ScriptLoaded:
+        return console("Loaded %1").arg(module);
+    case gs::script::ReportKind::ScriptFailed:
+        if (report.limit.count() > 0) {
+            return console("The script ran %1 ms without yielding and was stopped (limit %2 ms)").arg(ran).arg(limit);
+        }
+        return {};
+    case gs::script::ReportKind::TaskInterrupted:
+        return console("A task ran %1 ms without yielding and was stopped (limit %2 ms)").arg(ran).arg(limit);
+    case gs::script::ReportKind::SliceSpike:
+        return console("A task ran %1 ms without yielding (a warning above %2 ms)").arg(ran).arg(limit);
+    case gs::script::ReportKind::SustainedLoad:
+        return console("Scripts were busy %1 ms of the last %2 ms (a warning above %3 ms)")
+            .arg(ran)
+            .arg(static_cast<qint64>(report.window.count() / 1000))
+            .arg(limit);
+    case gs::script::ReportKind::MemoryWarning:
+        return console("Scripts use %1 MiB of memory (a warning above %2 MiB)")
+            .arg(QString::number(static_cast<double>(report.bytes) / (1024.0 * 1024.0), 'f', 1),
+                 QString::number(static_cast<double>(report.byteLimit) / (1024.0 * 1024.0), 'f', 1));
+    case gs::script::ReportKind::MemoryLimit:
+        return console("Scripts reached the %1 MiB memory limit and were stopped")
+            .arg(QString::number(static_cast<double>(report.byteLimit) / (1024.0 * 1024.0), 'f', 1));
+    case gs::script::ReportKind::TaskFailed:
+    case gs::script::ReportKind::UnhandledRejection:
+    case gs::script::ReportKind::TaskFinished:
+    case gs::script::ReportKind::TaskCancelled:
+    case gs::script::ReportKind::DebugHits:
+    case gs::script::ReportKind::DebugPaused:
+    case gs::script::ReportKind::DebugResumed:
+    case gs::script::ReportKind::DebugUnavailable:
+        break;
+    }
+    return {};
+}
+
+void localizeProblem(ScriptProblem& problem)
+{
+    const QString english = problem.message;
+    problem.message = localizedCheckMessage(problem);
+    if (problem.detail.isEmpty() && problem.message != english) {
+        problem.detail = english;
+    }
+}
+
+OpeningState openingStateOf(bool hasLogic, bool readDone, bool compiling)
+{
+    if (!hasLogic) {
+        return {};
+    }
+    if (!readDone) {
+        return {.step = OpeningStep::Reading, .done = false};
+    }
+    if (compiling) {
+        return {.step = OpeningStep::Compiling, .done = false};
+    }
+    return {};
+}
+
+QVariantMap openingProgressOf(const OpeningState& state, const QString& name)
+{
+    const int index = state.done ? static_cast<int>(kOpeningSteps) : static_cast<int>(state.step);
+    return {{QStringLiteral("step"), openingStepName(state.step)},
+            {QStringLiteral("index"), index},
+            {QStringLiteral("count"), static_cast<int>(kOpeningSteps)},
+            {QStringLiteral("done"), state.done},
+            {QStringLiteral("name"), name}};
+}
+
+bool debugReadyOf(bool openingComplete, bool canRun, bool taskWindow, bool debugging)
+{
+    if (taskWindow) {
+        return false;
+    }
+    return debugging || (openingComplete && canRun);
+}
+
+MigrationOffer migrationOfferOf(const gs::bp::MigrationState& state, const gs::bp::MigrationOfferView& offer)
+{
+    MigrationOffer made;
+    if (!state.needed || !state.problem.empty()) {
+        return made;
+    }
+    made.canMigrate = offer.needed;
+    for (const std::string& file : offer.written) {
+        made.written.append(toQString(file));
+    }
+    for (const std::string& file : offer.removed) {
+        made.removed.append(toQString(file));
+    }
+    if (!offer.problem.empty()) {
+        made.problem = ProblemText::of("blueprint.migrate-offer-problem", {toQString(offer.problem)}).summary;
+    }
+    return made;
+}
+
+QString folderStamp(const QString& folder)
+{
+    const QDir dir(folder);
+    const QFileInfoList files =
+        dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    QString stamp = QString::number(files.size());
+    qint64 newest = 0;
+    for (const QFileInfo& file : files) {
+        newest = std::max(newest, file.lastModified().toMSecsSinceEpoch());
+    }
+    return stamp + QStringLiteral(":") + QString::number(newest);
+}
+
+QString openingStepName(OpeningStep step)
+{
+    switch (step) {
+    case OpeningStep::Reading:
+        return QStringLiteral("reading");
+    case OpeningStep::Compiling:
+        return QStringLiteral("compiling");
+    case OpeningStep::None:
+        break;
+    }
+    return {};
 }
 
 QByteArray profileTsconfig()
@@ -487,6 +642,222 @@ QString keyControlOfFile(const QString& folder, QStringView path)
 
 namespace {
 
+struct KeyFileAsset {
+    bool read = false;
+    gs::bp::Asset asset;
+};
+
+struct KeyFileState {
+    QString path;
+    QString control;
+    bool keyDefault = false;
+    bool unreadable = false;
+    bool onDisk = true;
+    int blocks = 0;
+    int defaultBlocks = 0;
+};
+
+KeyFileAsset readKeyFile(const QString& folder, const QString& path)
+{
+    KeyFileAsset made;
+    QFile file(QDir(folder).filePath(path));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return made;
+    }
+    const QByteArray bytes = file.read(kMostKeyFileBytes);
+    const std::string text(bytes.constData(), static_cast<std::size_t>(bytes.size()));
+    const gs::bp::ReadResult read = gs::bp::readAsset(text);
+    if (!read.asset || read.asset->kind != gs::bp::AssetKind::Control) {
+        return made;
+    }
+    made.read = true;
+    made.asset = *read.asset;
+    return made;
+}
+
+int blocksOf(const gs::bp::Asset& asset)
+{
+    int blocks = 0;
+    for (const gs::bp::Graph& graph : asset.graphs) {
+        blocks += static_cast<int>(std::ranges::count_if(graph.nodes, [](const gs::bp::Node& node) {
+            return !gs::bp::isGhost(node);
+        }));
+    }
+    return blocks;
+}
+
+QString controlByFileName(const QString& path, const input::Profile& profile)
+{
+    const std::string name = gs::bp::baseNameOf(path.toStdString());
+    constexpr std::string_view kExtension = gs::bp::kExtension;
+    if (name.size() <= kExtension.size()) {
+        return {};
+    }
+    const std::string stem = name.substr(0, name.size() - kExtension.size());
+    for (const input::Control& control : profile.controls) {
+        if (gs::bp::keyFileStem(profile, control.id) == stem) {
+            return toQString(control.id);
+        }
+    }
+    return {};
+}
+
+KeyFileState stateOf(const QString& folder, const QString& path, const gs::bp::Context& environment,
+                     const input::Profile& profile, std::map<std::string, int, std::less<>>& defaultBlocks)
+{
+    KeyFileState state{.path = path};
+    const KeyFileAsset file = readKeyFile(folder, path);
+    if (file.read) {
+        state.control = toQString(file.asset.control);
+    }
+    if (state.control.isEmpty()) {
+        state.control = controlByFileName(path, profile);
+    }
+    state.unreadable = !file.read;
+    if (!file.read || state.control.isEmpty()) {
+        return state;
+    }
+    gs::bp::Asset probe = file.asset;
+    if (probe.control.empty()) {
+        probe.control = state.control.toStdString();
+    }
+    state.keyDefault = gs::bp::isControlStarter(probe, environment);
+    state.blocks = blocksOf(file.asset);
+    const std::string control = state.control.toStdString();
+    const auto known = defaultBlocks.find(control);
+    if (known == defaultBlocks.end()) {
+        state.defaultBlocks = blocksOf(gs::bp::controlStarter(environment, control));
+        defaultBlocks.emplace(control, state.defaultBlocks);
+    } else {
+        state.defaultBlocks = known->second;
+    }
+    return state;
+}
+
+}
+
+std::vector<PendingKeyFile> pendingKeyFiles(const QString& folder, const input::Profile& profile)
+{
+    std::vector<PendingKeyFile> pending;
+    const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(folder, QString());
+    if (environment == nullptr) {
+        return pending;
+    }
+    const gs::bp::FolderState state = gs::bp::readFolder(toPath(folder), &profile);
+    std::vector<std::string> taken;
+    std::set<std::string, std::less<>> have;
+    for (const gs::bp::FolderFile& file : state.files) {
+        if (file.role != gs::bp::FileRole::Key) {
+            continue;
+        }
+        taken.push_back(gs::bp::baseNameOf(file.file));
+        QString control = toQString(file.control);
+        if (control.isEmpty()) {
+            control = controlByFileName(toQString(file.file), profile);
+        }
+        if (!control.isEmpty()) {
+            have.insert(control.toStdString());
+        }
+    }
+    for (const gs::bp::ControlInfo& control : environment->controls) {
+        if (have.contains(control.id)) {
+            continue;
+        }
+        const std::string name = gs::bp::fileNameFor(gs::bp::keyFileStem(profile, control.id), taken);
+        taken.push_back(name);
+        pending.push_back(PendingKeyFile{.path = toQString(std::string(gs::bp::kKeyFolder) + "/" + name),
+                                         .control = toQString(control.id)});
+    }
+    return pending;
+}
+
+void markKeyFiles(ScriptTree& tree, const QString& folder, const input::Profile& profile, const QSet<QString>& collapsed)
+{
+    const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(folder, QString());
+    if (environment == nullptr) {
+        return;
+    }
+    const std::vector<PendingKeyFile> pending = pendingKeyFiles(folder, profile);
+    std::map<QString, PendingKeyFile, std::less<>> pendingByPath;
+    for (const PendingKeyFile& entry : pending) {
+        pendingByPath.emplace(entry.path, entry);
+    }
+    std::map<std::string, int, std::less<>> defaultBlocks;
+    for (ScriptFile& file : tree.files) {
+        if (file.folder || gs::bp::roleOfFile(file.path.toStdString()) != gs::bp::FileRole::Key) {
+            continue;
+        }
+        const KeyFileState state = stateOf(folder, file.path, *environment, profile, defaultBlocks);
+        file.keyFile = true;
+        file.control = state.control;
+        file.keyDefault = state.keyDefault;
+        file.unreadable = state.unreadable;
+        file.blocks = state.blocks;
+        file.defaultBlocks = state.defaultBlocks;
+        pendingByPath.erase(file.path);
+    }
+    if (pendingByPath.empty()) {
+        return;
+    }
+    const QString keyFolder = toQString(gs::bp::kKeyFolder);
+    const auto folderAt = std::ranges::find_if(tree.files, [&keyFolder](const ScriptFile& file) {
+        return file.depth == 0 && file.path == keyFolder;
+    });
+    const bool open = folderAt != tree.files.end() ? folderAt->open : !collapsed.contains(keyFolder);
+    std::vector<ScriptFile> rows;
+    if (folderAt == tree.files.end()) {
+        rows.push_back(ScriptFile{.path = keyFolder,
+                                  .name = keyFolder,
+                                  .depth = 0,
+                                  .folder = true,
+                                  .open = open,
+                                  .kind = ScriptFileKind::Other});
+    }
+    if (open) {
+        for (const auto& [path, entry] : pendingByPath) {
+            const std::string control = entry.control.toStdString();
+            const auto known = defaultBlocks.find(control);
+            const int blocks = known != defaultBlocks.end()
+                                 ? known->second
+                                 : blocksOf(gs::bp::controlStarter(*environment, control));
+            defaultBlocks.emplace(control, blocks);
+            rows.push_back(ScriptFile{.path = entry.path,
+                                      .name = QFileInfo(entry.path).fileName(),
+                                      .depth = 1,
+                                      .folder = false,
+                                      .open = true,
+                                      .kind = ScriptFileKind::Blueprint,
+                                      .keyFile = true,
+                                      .control = entry.control,
+                                      .keyDefault = true,
+                                      .onDisk = false,
+                                      .blocks = 0,
+                                      .defaultBlocks = blocks});
+        }
+    }
+    const std::size_t room = kMostTreeEntries > tree.files.size() ? kMostTreeEntries - tree.files.size() : 0;
+    if (rows.size() > room) {
+        tree.hiddenEntries += rows.size() - room;
+        rows.resize(room);
+    }
+    if (folderAt != tree.files.end()) {
+        tree.files.insert(std::next(folderAt), rows.begin(), rows.end());
+        return;
+    }
+    const auto comesAfter = [&keyFolder](const ScriptFile& file) {
+        if (file.depth != 0) {
+            return false;
+        }
+        if (!file.folder) {
+            return true;
+        }
+        return file.name.compare(keyFolder, Qt::CaseInsensitive) > 0;
+    };
+    tree.files.insert(std::ranges::find_if(tree.files, comesAfter), rows.begin(), rows.end());
+}
+
+namespace {
+
 std::shared_ptr<const gs::bp::Api> plainApi()
 {
     static const std::shared_ptr<const gs::bp::Api> api = [] {
@@ -504,15 +875,71 @@ std::shared_ptr<const gs::bp::Api> plainApi()
     return api;
 }
 
+const gs::bp::Labels& contextLabels()
+{
+    static const BlueprintLabels labels;
+    return labels;
+}
+
 }
 
 std::shared_ptr<const gs::bp::Context> blueprintContext(const QString& folder, const QString& module)
 {
-    std::shared_ptr<bp::Context> context = bp::readContext(toPath(folder), module.toStdString(), plainApi(), &rawLabels());
+    std::shared_ptr<bp::Context> context =
+        bp::readContext(toPath(folder), module.toStdString(), plainApi(), &contextLabels());
     if (ComponentLibrary* library = ComponentLibrary::instance()) {
         library->refineComponentContext(*context);
     }
     return context;
+}
+
+QString keyControlIn(const QString& folder, const QString& path, const QString& documentControl,
+                     const input::Profile& profile, const gs::bp::Context& environment)
+{
+    if (!environment.ownControl.empty()) {
+        return toQString(environment.ownControl);
+    }
+    if (!documentControl.isEmpty()) {
+        return documentControl;
+    }
+    if (const QString control = controlByFileName(path, profile); !control.isEmpty()) {
+        return control;
+    }
+    return toQString(gs::bp::controlOfKeyFile(toPath(folder), path.toStdString()));
+}
+
+bool replaceKeyDefault(BlueprintText& document, const QString& text)
+{
+    QTextDocument* editor = document.editor();
+    if (editor != nullptr) {
+        QTextCursor cursor(editor);
+        cursor.beginEditBlock();
+        cursor.select(QTextCursor::Document);
+        cursor.insertText(text);
+        cursor.endEditBlock();
+        return true;
+    }
+    const QString current = document.text();
+    const TextChange change{0, static_cast<int>(current.size()), text};
+    return document.edit(std::span<const TextChange>(&change, 1));
+}
+
+std::function<bool(const QString& text)> defaultLogicTest(const QString& folder, const QString& path,
+                                                          const input::Profile& profile,
+                                                          const gs::bp::Context& environment)
+{
+    if (gs::bp::roleOfFile(path.toStdString()) != gs::bp::FileRole::Key) {
+        return {};
+    }
+    auto held = std::make_shared<gs::bp::Context>(environment);
+    if (held->ownControl.empty()) {
+        held->ownControl = keyControlIn(folder, path, QString(), profile, environment).toStdString();
+    }
+    const std::shared_ptr<const gs::bp::Context> ready = held;
+    return [ready](const QString& text) {
+        const gs::bp::ReadResult read = gs::bp::readAsset(text.toStdString());
+        return read.asset.has_value() && gs::bp::isControlStarter(*read.asset, *ready);
+    };
 }
 
 QString blueprintStarter(gs::bp::AssetKind kind, const QString& folder, const QString& module, const QString& base)
@@ -609,6 +1036,10 @@ std::vector<NewFileEntry> newFileEntries(const QString& folder, const std::vecto
                 continue;
             }
             const QString path = QStringLiteral("controls/%1.gsbp").arg(control.id);
+            const bool exists = !missing(path);
+            const QString detail =
+                exists ? translated(QT_TRANSLATE_NOOP("ScriptWorkbenchFiles", "%1 · Already there")).arg(path)
+                       : path;
             entries.push_back(NewFileEntry{
                 .id = QStringLiteral("control:") + control.id,
                 .kind = QStringLiteral("blueprint"),
@@ -616,8 +1047,9 @@ std::vector<NewFileEntry> newFileEntries(const QString& folder, const std::vecto
                 .path = path,
                 .title = translated(QT_TRANSLATE_NOOP("ScriptWorkbenchFiles", "Component blueprint: %1"))
                              .arg(control.detail.isEmpty() ? control.id : control.detail),
-                .detail = path,
-                .icon = QStringLiteral("puzzle")});
+                .detail = detail,
+                .icon = QStringLiteral("puzzle"),
+                .existing = exists});
         }
     }
     entries.push_back(NewFileEntry{.id = QStringLiteral("code"),
@@ -644,10 +1076,40 @@ NewFileWrite writeNewFile(const QString& folder, const QString& path, const QStr
     if (!QDir().mkpath(QFileInfo(file).absolutePath())) {
         return NewFileWrite::Failed;
     }
-    if (const std::error_code error = platform::writeFileAtomically(toPath(file), contents.toStdString()); error) {
-        return platform::fileBusy(error) ? NewFileWrite::Busy : NewFileWrite::Failed;
+    switch (writeTextFile(file, contents, false, false)) {
+    case TextWrite::Written:
+        return NewFileWrite::Written;
+    case TextWrite::Busy:
+        return NewFileWrite::Busy;
+    case TextWrite::Failed:
+        break;
     }
-    return NewFileWrite::Written;
+    return NewFileWrite::Failed;
+}
+
+QByteArray encodedText(const QString& text, bool crlf, bool bom)
+{
+    QString written = text;
+    if (crlf) {
+        written.replace(u'\n', QStringLiteral("\r\n"));
+    }
+    QByteArray bytes = written.toUtf8();
+    if (bom) {
+        bytes.prepend(QByteArray(kBom.data(), static_cast<qsizetype>(kBom.size())));
+    }
+    return bytes;
+}
+
+TextWrite writeTextFile(const QString& file, const QString& text, bool crlf, bool bom)
+{
+    const QByteArray bytes = encodedText(text, crlf, bom);
+    if (const std::error_code error =
+            platform::writeFileAtomically(toPath(file), std::string_view(bytes.constData(),
+                                                                       static_cast<std::size_t>(bytes.size())));
+        error) {
+        return platform::fileBusy(error) ? TextWrite::Busy : TextWrite::Failed;
+    }
+    return TextWrite::Written;
 }
 
 }

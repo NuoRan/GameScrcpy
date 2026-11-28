@@ -1,3 +1,4 @@
+#include "BlueprintApi.h"
 #include "BlueprintLabels.h"
 
 #include <gs/bp/RuleText.h>
@@ -192,6 +193,24 @@ TEST_CASE("R12: every rule sentence has a finished Chinese translation that keep
         }
     }
     REQUIRE(missing == 0);
+}
+
+TEST_CASE("R12: the labels the workbench hands the blueprint compiler translate rule sentences too")
+{
+    const Application application;
+    const gs::bp::Labels* labels = gs::app::blueprintLabels();
+    REQUIRE(labels != nullptr);
+    CHECK(labels->rule("bp.defaultActionNotFirst") == "Default Action must come right after its event");
+
+    FakeTranslator translator("BlueprintRules");
+    translator.add("“{0}” does not exist", QStringLiteral("“{0}”不存在"));
+    translator.add("Default Action must come right after its event", QStringLiteral("默认行为必须紧跟它的事件"));
+    REQUIRE(QCoreApplication::installTranslator(&translator));
+    CHECK(labels->rule("bp.defaultActionNotFirst") == "默认行为必须紧跟它的事件");
+    CHECK(gs::bp::ruleText(labels, "bp.missingExternal", {"double"}) == "“double”不存在");
+    CHECK(gs::bp::ruleSentence("bp.missingExternal", {"double"}) == "“double” does not exist");
+    QCoreApplication::removeTranslator(&translator);
+    CHECK(labels->rule("bp.defaultActionNotFirst") == "Default Action must come right after its event");
 }
 
 TEST_CASE("R10: the extension services and key events the picker lists read their labels")

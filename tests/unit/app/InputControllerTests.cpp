@@ -1,5 +1,6 @@
 #include "ControlChannel.h"
 #include "InputController.h"
+#include "InputFocus.h"
 
 #include <doctest/doctest.h>
 
@@ -12,6 +13,7 @@
 
 using gs::app::ControlChannel;
 using gs::app::InputController;
+using gs::app::inputFocused;
 
 TEST_CASE("key mapping engages with a profile and focus, text input pauses it and ends with another device (INP-009)")
 {
@@ -65,4 +67,23 @@ TEST_CASE("the controller knows the keys a profile binds, including the default 
     CHECK_FALSE(controller.binds(*gs::input::parseSource("F11")));
     controller.setProfile(nullptr);
     CHECK_FALSE(controller.binds(*gs::input::parseSource("KeyF")));
+}
+
+TEST_CASE("R12: a popup open on the window that owns the picture keeps the key map from reaching the phone")
+{
+    constexpr std::uintptr_t kNeverInFront = 1;
+    InputController controller;
+    const auto channel = std::make_shared<ControlChannel>();
+    controller.setTarget(QStringLiteral("A"), channel, kNeverInFront);
+    controller.setProfile(std::make_shared<const gs::input::Profile>());
+    REQUIRE(controller.keymap());
+
+    controller.setFocused(inputFocused(false, true));
+    CHECK_FALSE(controller.engaged());
+
+    controller.setFocused(inputFocused(false, false));
+    CHECK(controller.engaged());
+
+    controller.setFocused(inputFocused(true, false));
+    CHECK_FALSE(controller.engaged());
 }

@@ -19,6 +19,7 @@
 #include <array>
 #include <memory>
 #include <optional>
+#include <vector>
 
 using gs::app::DebugRecord;
 
@@ -147,6 +148,138 @@ TEST_CASE("a debug record keeps the last five minutes and forgets them when debu
     CHECK_FALSE(record.recording());
     CHECK_FALSE(record.active());
     CHECK_FALSE(QFileInfo::exists(live));
+}
+
+TEST_CASE("R12: a frame whose file is gone is left out of the timeline and the moment, so no picture points at a deleted folder")
+{
+    const Application app;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    double clock = 20'000'000.0;
+    DebugRecord record;
+    record.setClock([&clock] { return clock; });
+    const QString live = QDir(root.path()).filePath(QStringLiteral(".live-gone"));
+
+    record.start(live);
+    record.addHits({stepHit(clock - 1000.0, QStringLiteral("3:5")), tapHit(clock - 500.0, 0.5, 0.25)});
+    record.addFrame(picture(Qt::red));
+    QVariantMap timeline = record.timeline();
+    REQUIRE(timeline.value(QStringLiteral("frames")).toList().size() == 1);
+    const QString frameFile =
+        timeline.value(QStringLiteral("frames")).toList().front().toMap().value(QStringLiteral("source")).toUrl()
+            .toLocalFile();
+    REQUIRE(QFileInfo::exists(frameFile));
+    CHECK(record.moment().value(QStringLiteral("frame")).toUrl().toLocalFile() == frameFile);
+
+    REQUIRE(QFile::remove(frameFile));
+    timeline = record.timeline();
+    CHECK(timeline.value(QStringLiteral("frames")).toList().isEmpty());
+    CHECK(record.moment().value(QStringLiteral("frame")).toUrl().isEmpty());
+
+    record.addFrame(picture(Qt::green));
+    timeline = record.timeline();
+    REQUIRE(timeline.value(QStringLiteral("frames")).toList().size() == 1);
+    const QString next = timeline.value(QStringLiteral("frames")).toList().front().toMap()
+                             .value(QStringLiteral("source")).toUrl().toLocalFile();
+    CHECK(QFileInfo::exists(next));
+    CHECK(next != frameFile);
+
+    record.refresh();
+    CHECK(record.timeline().value(QStringLiteral("frames")).toList().size() == 1);
+    record.stop();
+}
+
+TEST_CASE("R12: a frame in a folder another process cleared is left out of the timeline and the moment")
+{
+    const Application app;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    double clock = 20'000'000.0;
+    DebugRecord record;
+    record.setClock([&clock] { return clock; });
+    const QString live = QDir(root.path()).filePath(QStringLiteral(".live-cleared"));
+
+    record.start(live);
+    record.addHits({tapHit(clock - 500.0, 0.5, 0.25)});
+    record.addFrame(picture(Qt::red));
+    REQUIRE(record.timeline().value(QStringLiteral("frames")).toList().size() == 1);
+    REQUIRE(QDir(live).removeRecursively());
+
+    CHECK(record.timeline().value(QStringLiteral("frames")).toList().isEmpty());
+    CHECK(record.moment().value(QStringLiteral("frame")).toUrl().isEmpty());
+    record.stop();
+}
+
+TEST_CASE("R12: the saved debug records are listed with their name, time, length, steps, actions and a picture")
+{
+    const Application app;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    double clock = 30'000'000.0;
+    DebugRecord record;
+    record.setClock([&clock] { return clock; });
+    const QString live = QDir(root.path()).filePath(QStringLiteral(".live-list"));
+
+    record.start(live);
+    record.addHits({stepHit(clock - 4000.0, QStringLiteral("3:5")), stepHit(clock - 2000.0, QStringLiteral("4:5")),
+                    tapHit(clock - 1000.0, 0.5, 0.25)});
+    record.addFrame(picture(Qt::red));
+    const QString saved = record.save(root.path(), QString(), QStringLiteral("aa"));
+    REQUIRE_FALSE(saved.isEmpty());
+    record.stop();
+
+    const QString empty = record.save(root.path(), QString(), QStringLiteral("nothing"));
+    CHECK(empty.isEmpty());
+
+    const std::vector<DebugRecord::Kept> kept = DebugRecord::keptIn(QDir(root.path()).filePath(QStringLiteral("debug-records")));
+    REQUIRE(kept.size() == 1);
+    CHECK(kept[0].folder == QDir::cleanPath(saved));
+    CHECK(kept[0].name == QStringLiteral("aa"));
+    CHECK(kept[0].steps == 2);
+    CHECK(kept[0].events == 1);
+    CHECK(kept[0].frames == 1);
+    CHECK(kept[0].lengthMs == 4000);
+    CHECK_FALSE(kept[0].picture.isEmpty());
+    CHECK(QFileInfo::exists(QUrl(kept[0].picture).toLocalFile()));
+    CHECK(kept[0].madeAt.isValid());
+
+    CHECK(DebugRecord::keptIn(QDir(root.path()).filePath(QStringLiteral("missing"))).empty());
+    QTemporaryDir bare;
+    REQUIRE(bare.isValid());
+    QDir().mkpath(QDir(bare.path()).filePath(QStringLiteral("not-a-record")));
+    CHECK(DebugRecord::keptIn(bare.path()).empty());
+}
+
+TEST_CASE("R12: a saved record still shows a picture when its last frame file is gone")
+{
+    const Application app;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    double clock = 20'000'000.0;
+    DebugRecord record;
+    record.setClock([&clock] { return clock; });
+    const QString live = QDir(root.path()).filePath(QStringLiteral(".live-gone"));
+
+    record.start(live);
+    record.addFrame(picture(Qt::red));
+    clock += 1000.0;
+    record.addFrame(picture(Qt::blue));
+    const QString saved = record.save(root.path(), QString(), QStringLiteral("bb"));
+    REQUIRE_FALSE(saved.isEmpty());
+    record.stop();
+
+    const QString root_ = QDir(root.path()).filePath(QStringLiteral("debug-records"));
+    const std::vector<DebugRecord::Kept> before = DebugRecord::keptIn(root_);
+    REQUIRE(before.size() == 1);
+    REQUIRE_FALSE(before[0].picture.isEmpty());
+    const QString last = QUrl(before[0].picture).toLocalFile();
+    REQUIRE(QFile::remove(last));
+
+    const std::vector<DebugRecord::Kept> after = DebugRecord::keptIn(root_);
+    REQUIRE(after.size() == 1);
+    CHECK_FALSE(after[0].picture.isEmpty());
+    CHECK(after[0].picture != before[0].picture);
+    CHECK(QFileInfo::exists(QUrl(after[0].picture).toLocalFile()));
 }
 
 TEST_CASE("looking back shows that moment's picture, what was found and the values (SCR-016)")

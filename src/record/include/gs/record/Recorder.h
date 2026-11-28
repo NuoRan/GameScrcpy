@@ -25,6 +25,7 @@ struct RecorderOptions {
     std::chrono::microseconds limit{0};
     std::size_t mostEvents = script::kMostSessionEvents;
     std::size_t mostOperations = script::kMostSessionOperations;
+    bool operations = true;
     bool soundOnly = false;
     std::shared_ptr<const Clock> clock;
 };

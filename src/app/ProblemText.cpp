@@ -1,5 +1,7 @@
 #include "ProblemText.h"
 
+#include "ProblemTextExtensions.h"
+
 #include <gs/record/Recorder.h>
 
 #include <QCoreApplication>
@@ -71,7 +73,13 @@ constexpr Template kTemplates[] = {
     {"profile.wrong-version", QT_TRANSLATE_NOOP("Problem", "The profile was made for another version of the format."), 0},
     {"profile.invalid", QT_TRANSLATE_NOOP("Problem", "Something at %1 is not valid."), 1},
     {"profile.unusable", QT_TRANSLATE_NOOP("Problem", "The profile cannot be used."), 0},
+    {"profile.save-as-failed", QT_TRANSLATE_NOOP("Problem", "The profile could not be saved as a copy."), 0},
+    {"profile.save-as-unnamed", QT_TRANSLATE_NOOP("Problem", "Type a name for the copy first."), 0},
+    {"profile.save-as-busy",
+     QT_TRANSLATE_NOOP("Problem", "Another program is using the profile file, so the copy could not be made."), 0},
     {"blueprint.migrate-failed", QT_TRANSLATE_NOOP("Problem", "This profile's logic was not moved to one file per component"), 0},
+    {"blueprint.migrate-offer-problem",
+     QT_TRANSLATE_NOOP("Problem", "This profile's logic cannot be moved to one file per component: %1"), 1},
     {"blueprint.undo-migration-failed", QT_TRANSLATE_NOOP("Problem", "The profile's old logic files could not all be put back"), 0},
     {"task.import-unreadable", QT_TRANSLATE_NOOP("Problem", "The task cannot be read from where you chose it"), 0},
     {"task.import-not-a-task", QT_TRANSLATE_NOOP("Problem", "This is not a task: it has no task.json"), 0},
@@ -134,6 +142,8 @@ const std::span<const Template> allTemplates() noexcept
         std::vector<Template> made(std::begin(kTemplates), std::end(kTemplates));
         const std::span<const Template> devices = deviceProblemTemplates();
         made.insert(made.end(), devices.begin(), devices.end());
+        const std::span<const Template> extensions = extensionProblemTemplates();
+        made.insert(made.end(), extensions.begin(), extensions.end());
         const std::span<const Template> script = ProblemText::scriptTemplates();
         made.insert(made.end(), script.begin(), script.end());
         return made;

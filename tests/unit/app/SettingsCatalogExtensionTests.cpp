@@ -1,6 +1,7 @@
 #include "AppSettings.h"
 #include "ExtensionHost.h"
 #include "SettingsCatalog.h"
+#include "UndoActions.h"
 
 #include "unit/ext/TestFiles.h"
 
@@ -24,6 +25,7 @@ using gs::app::AppSettings;
 using gs::app::ExtensionHost;
 using gs::app::extensionSettingPath;
 using gs::app::SettingsCatalog;
+using gs::app::UndoActions;
 using namespace gs::ext::test;
 namespace fs = std::filesystem;
 
@@ -185,6 +187,41 @@ TEST_CASE("the extensions page is offered per device once an extension declares 
     CHECK(entryOf(catalog, "bob.near", "level").value(QStringLiteral("perDevice")).toBool());
     CHECK(entryOf(catalog, "bob.near", "tint").value(QStringLiteral("perDevice")).toBool());
     CHECK(catalog.perDevicePages().count(QStringLiteral("extensions")) == 1);
+}
+
+TEST_CASE("R12: restoring a card that holds an extension setting puts that setting back and can be undone")
+{
+    const Fixture fixture;
+    fixture.add("alice.flat", "Flat",
+                R"({"key": "glow", "type": "boolean", "title": "Glow", "default": false},
+                   {"key": "level", "type": "integer", "title": "Level", "min": 0, "max": 9, "default": 1,
+                    "scope": "device"})");
+    AppSettings settings(fixture.data);
+    ExtensionHost host(settings, {fixture.user, {}});
+    startUsable(host, 1);
+    SettingsCatalog catalog;
+    UndoActions undo;
+
+    const QString glow = extensionSettingPath("alice.flat", "glow");
+    const QString level = extensionSettingPath("alice.flat", "level");
+    REQUIRE(host.setValue(glow, true));
+    CHECK(host.values().value(glow).toBool());
+
+    const QVariantMap restored = catalog.restoreDefaults({glow, level}, QStringLiteral("Flat"));
+    CHECK(restored.value(QStringLiteral("count")).toInt() == 1);
+    CHECK_FALSE(host.values().value(glow).toBool());
+
+    CHECK(undo.undo(restored.value(QStringLiteral("id")).toString()).isEmpty());
+    CHECK(host.values().value(glow).toBool());
+
+    catalog.enterDevice(QStringLiteral("aid:1"), QStringLiteral("Pixel 8 Pro"));
+    REQUIRE(host.setDeviceValue(QStringLiteral("aid:1"), level, 7));
+    const QVariantMap onPhone = catalog.restoreDefaults({glow, level}, QStringLiteral("Flat"));
+    CHECK(onPhone.value(QStringLiteral("count")).toInt() == 1);
+    CHECK_FALSE(host.overrides().value(QStringLiteral("aid:1")).toMap().contains(level));
+
+    CHECK(undo.undo(onPhone.value(QStringLiteral("id")).toString()).isEmpty());
+    CHECK(host.overrides().value(QStringLiteral("aid:1")).toMap().value(level).toInt() == 7);
 }
 
 TEST_CASE("extension setting groups are listed by extension name in the interface language")

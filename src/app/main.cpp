@@ -515,6 +515,10 @@ int main(int argc, char* argv[])
     parser.addOption(dumpItems);
     const QCommandLineOption safeMode(u"safe-mode"_s, u"Start without loading any extension."_s);
     parser.addOption(safeMode);
+    const QCommandLineOption startHidden(
+        u"start-hidden"_s,
+        u"Start in the notification area, with no main window; the login entry uses this."_s);
+    parser.addOption(startHidden);
     const QCommandLineOption demoDevice(u"demo-device"_s,
                                         u"Add a demo device that plays the given recording in a loop; give it again "
                                         u"for each further demo device."_s,
@@ -602,6 +606,8 @@ int main(int argc, char* argv[])
     gs::media::routeFfmpegLog();
 
     gs::app::AppSettings settings(data);
+    settings.useAutostart(gs::app::systemAutostart());
+    settings.startAutostart();
     if (!parser.isSet(smokeTest) && !parser.isSet(gallery)) {
         settings.countLaunch();
     }
@@ -1073,12 +1079,17 @@ int main(int argc, char* argv[])
     if (parser.isSet(dumpItems)) {
         app.installEventFilter(new gs::app::ItemDump(parser.value(dumpItems), &app));
     }
+    const bool startsInTray = parser.isSet(startHidden) && devices.startHiddenInTray();
     engine.loadFromModule(u"GameScrcpy.App"_s, parser.isSet(gallery) ? u"Gallery"_s : u"Main"_s);
     if (auto* catalog = engine.singletonInstance<gs::app::SettingsCatalog*>("GameScrcpy.App", "SettingsCatalog")) {
         globalSearch.useCatalog(catalog);
     }
     if (auto* hub = engine.rootObjects().isEmpty() ? nullptr
                                                    : qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst())) {
+        if (startsInTray && hub->isVisible()) {
+            qWarning("the main window is up although the login entry asks for the notification area: the interface "
+                     "shows the window before it reads DeviceManager.startsInTray");
+        }
         if (parser.isSet(smokeTest)) {
             QObject::connect(hub, &QQuickWindow::frameSwapped, &app, [smokeGate] {
                 smokeGate->hubShown = true;

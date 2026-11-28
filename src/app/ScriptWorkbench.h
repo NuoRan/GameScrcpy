@@ -32,6 +32,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <deque>
 #include <functional>
 #include <span>
@@ -113,6 +114,7 @@ public:
 
     [[nodiscard]] bool load(QString& problem);
     [[nodiscard]] bool save(bool& busy);
+    [[nodiscard]] bool saveInto(const QString& folder, bool& busy) const;
     void whenDefault(std::function<bool(const QString& text)> isDefault);
     bool checkDisk();
     void setProblems(std::vector<ScriptProblem> problems);
@@ -264,9 +266,11 @@ class ScriptWorkbench final : public QObject
     Q_PROPERTY(QUrl recordingStill READ recordingStill NOTIFY recordingStillChanged FINAL)
     Q_PROPERTY(gs::app::RecordingListModel* recordings READ recordings NOTIFY recordListChanged FINAL)
     Q_PROPERTY(bool debugging READ debugging NOTIFY debugChanged FINAL)
+    Q_PROPERTY(bool debugReady READ debugReady NOTIFY debugChanged FINAL)
     Q_PROPERTY(QString debugProblem READ debugProblem NOTIFY debugChanged FINAL)
     Q_PROPERTY(gs::app::DebugRecord* debugRecord READ debugRecord CONSTANT FINAL)
     Q_PROPERTY(QUrl debugRecordsFolder READ debugRecordsFolder CONSTANT FINAL)
+    Q_PROPERTY(QVariantList debugRecords READ debugRecordList NOTIFY debugRecordsChanged FINAL)
     Q_PROPERTY(QString replayNote READ replayNote NOTIFY replayChanged FINAL)
     Q_PROPERTY(gs::app::LogicTests* tests READ tests CONSTANT FINAL)
     Q_PROPERTY(bool hasTests READ hasTests NOTIFY filesChanged FINAL)
@@ -301,6 +305,7 @@ public:
     [[nodiscard]] QString checkNotice() const { return m_checkNotice; }
     [[nodiscard]] QVariantMap references() const { return m_references; }
     [[nodiscard]] Q_INVOKABLE QStringList unsavedFiles() const;
+    [[nodiscard]] Q_INVOKABLE QVariantMap saveUnsavedInto(const QString& folder) const;
     [[nodiscard]] Q_INVOKABLE QVariantMap openScriptTexts() const;
     void showReferences(const QString& name);
     [[nodiscard]] QVariantList phones() const { return m_phoneList; }
@@ -384,12 +389,14 @@ public:
     Q_INVOKABLE void resume(quint64 pause, int mode);
     Q_INVOKABLE QString saveDebugRecord();
     Q_INVOKABLE bool openDebugRecord(const QUrl& folder);
+    [[nodiscard]] QVariantList debugRecordList() const;
     Q_INVOKABLE int openRecorded(const QString& path);
     Q_INVOKABLE int openSymbol(const QString& path, const QString& symbol);
     Q_INVOKABLE void pickOnPicture(const QString& node, const QString& pin, const QString& kind, const QString& prompt);
     [[nodiscard]] DebugRecord* debugRecord() noexcept { return &m_record; }
     [[nodiscard]] QUrl debugRecordsFolder() const;
     [[nodiscard]] bool debugging() const noexcept { return m_debugging; }
+    [[nodiscard]] bool debugReady() const noexcept { return m_debugReady; }
     [[nodiscard]] QString debugProblem() const { return m_debugProblem; }
     Q_INVOKABLE void runOnRecording(const QUrl& recording);
     Q_INVOKABLE void startRecording();
@@ -436,6 +443,7 @@ signals:
     void openingChanged();
     void progressChanged();
     void debugChanged();
+    void debugRecordsChanged();
     void debugHits(const QVariantList& hits);
     void debugPaused(const QVariantMap& pause);
     void debugResumed(quint64 pause);
@@ -455,6 +463,8 @@ private:
     void watch();
     void settled();
     void readProfile();
+    [[nodiscard]] QByteArray profileBytesNow() const;
+    int openPendingKeyFile(const QString& path);
     void scheduleCheck();
     void startCheck();
     void checkFinished();
@@ -465,6 +475,7 @@ private:
     void refreshPhones();
     void readLogic();
     void noteOpening();
+    void refreshDebugReady();
     void refreshRun();
     void refreshThumbnail();
     void followRecording();
@@ -485,6 +496,7 @@ private:
     ProfileNames m_names;
     QStringList m_controlIds;
     QByteArray m_profileBytes;
+    QString m_profileProblem;
     QByteArray m_libraryBytes;
     QByteArray m_componentBytes;
     std::vector<ScriptFile> m_files;
@@ -516,6 +528,12 @@ private:
     QString m_recordElapsed;
     bool m_recordWasOn = false;
     mutable QPointer<RecordingListModel> m_recordList;
+    struct MigrationOfferCache {
+        QString folder;
+        QString stamp;
+        gs::bp::MigrationOfferView offer;
+    };
+    mutable std::optional<MigrationOfferCache> m_offerCache;
     LogicTests m_tests;
     QTimer m_checkDelay;
     QTimer m_settle;
@@ -524,6 +542,7 @@ private:
     QVariantList m_phoneList;
     QString m_phone;
     bool m_debugging = false;
+    bool m_debugReady = false;
     QString m_debugProblem;
     bool m_frameBusy = false;
     std::uint64_t m_lastFrame = 0;
@@ -550,6 +569,7 @@ private:
     QVariantMap m_opening;
     QVariantMap m_progress;
     bool m_readDone = false;
+    bool m_openingPrepared = false;
     bool m_openingComplete = false;
     std::array<QColor, kScriptTokenKinds> m_colors;
 };

@@ -1,6 +1,7 @@
 #include "Fixture.h"
 
 #include <gs/bp/Blueprint.h>
+#include <gs/bp/Compile.h>
 #include <gs/bp/Nodes.h>
 #include <gs/bp/Rules.h>
 #include <gs/bp/Starter.h>
@@ -14,6 +15,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -293,6 +295,39 @@ TEST_CASE("R10: the starter writes the default graph of each kind")
     REQUIRE(pressed.graphs.front().nodes.size() == 3);
     CHECK(pressed.graphs.front().nodes[0].data["event"] == "onPress");
     CHECK(pressed.graphs.front().nodes[2].type == "get.control");
+}
+
+TEST_CASE("R12: the default logic comment keeps an untranslated title in the file and shows it translated")
+{
+    std::shared_ptr<Context> hold = context("controls/holdF.gsbp");
+    const Asset plain = Blueprint::starter(AssetKind::Control, *hold);
+    REQUIRE(plain.graphs.size() == 1);
+    REQUIRE(plain.graphs.front().comments.size() == 1);
+    CHECK(plain.graphs.front().comments.front().title == "Fire · Default logic");
+    CHECK(plain.graphs.front().comments.front().extra["titleKey"] == "starter:defaultLogicTitle");
+    CHECK(plain.graphs.front().comments.front().extra["titleName"] == "Fire");
+
+    KeyLabels translated;
+    translated.texts["starter:defaultLogicTitle"] = "%1 · 默认逻辑";
+    std::shared_ptr<Context> localized = context("controls/holdF.gsbp");
+    localized->labels = &translated;
+    const nlohmann::ordered_json page =
+        Blueprint(std::make_shared<const Asset>(plain), localized).graph("g1", {});
+    REQUIRE(page["comments"].size() == 1);
+    CHECK(page["comments"][0]["title"] == "Fire · 默认逻辑");
+    CHECK(isControlStarter(plain, *localized));
+    CHECK(isControlStarter(parse(writeAsset(plain)), *localized));
+
+    Asset retitled = plain;
+    retitled.graphs.front().comments.front().title = "Mine";
+    CHECK_FALSE(isControlStarter(retitled, *localized));
+    CHECK_FALSE(isControlStarter(retitled, *hold));
+
+    const nlohmann::ordered_json found = Blueprint(std::make_shared<const Asset>(plain), localized).find("默认");
+    REQUIRE(found.size() == 1);
+    CHECK(found[0]["node"] == "c1");
+    CHECK(found[0]["text"] == "Fire · 默认逻辑");
+    CHECK(Blueprint(std::make_shared<const Asset>(plain), hold).find("默认").empty());
 }
 
 TEST_CASE("R11: the starter of each control shape is the same thing the profile does without a blueprint")
@@ -1216,6 +1251,222 @@ TEST_CASE("R12: deleting without reconnecting keeps the wires of the blocks that
     CHECK(findNode(*removed.asset, "n4") != nullptr);
     CHECK(findNode(*removed.asset, "n4")->x == 820);
     CHECK_FALSE(current.blueprint.removeAndReconnect("g1", {"missing"}).asset != nullptr);
+}
+
+TEST_CASE("R12: every block the picker offers starts with values its own rules accept")
+{
+    const Asset empty = bp_test::parse(R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile",
+        "graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
+        {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""}],
+        "wires":[],"comments":[]}]})json");
+    Session current = session(empty);
+    const Graph* page = findGraph(current.blueprint.asset(), "g1");
+    REQUIRE(page != nullptr);
+    const std::vector<CatalogEntry> entries = gs::bp::catalog(current.blueprint.asset(), *page, *current.context, {},
+                                                              {}, {});
+    REQUIRE_FALSE(entries.empty());
+
+    int checked = 0;
+    for (const CatalogEntry& entry : entries) {
+        CAPTURE(entry.id);
+        if (entry.node.type.empty()) {
+            continue;
+        }
+        const Outcome added = current.blueprint.add("g1", entry.id, 200.0, 40.0, {}, {});
+        if (!added.ok()) {
+            continue;
+        }
+        const Asset& asset = *added.asset;
+        const Graph* graph = findGraph(asset, "g1");
+        REQUIRE(graph != nullptr);
+        const Node* node = findNode(asset, added.key);
+        REQUIRE(node != nullptr);
+        const NodeSpec spec = specOf(asset, *graph, *node, *current.context);
+        bool everyRequiredPinHasDefault = true;
+        for (const PinSpec& pin : spec.inputs) {
+            if (pin.exec || pin.optional) {
+                continue;
+            }
+            if (!typeHasDefault(asset, pin.type, current.context.get())) {
+                everyRequiredPinHasDefault = false;
+                continue;
+            }
+            if (!pin.defaultValue.is_number()) {
+                continue;
+            }
+            const double value = pin.defaultValue.get<double>();
+            CAPTURE(pin.id);
+            if (pin.min.has_value()) {
+                CHECK_MESSAGE(value >= *pin.min, entry.id);
+            }
+            if (pin.max.has_value()) {
+                CHECK_MESSAGE(value <= *pin.max, entry.id);
+            }
+        }
+        if (!everyRequiredPinHasDefault) {
+            continue;
+        }
+        ++checked;
+        for (const Diagnostic& diagnostic : validate(asset, *current.context)) {
+            if (diagnostic.code != "bp.requiredPin" || diagnostic.node != added.key) {
+                continue;
+            }
+            CAPTURE(diagnostic.pin);
+            CHECK_MESSAGE(false, entry.id);
+        }
+    }
+    CHECK(checked > 20);
+}
+
+TEST_CASE("R12: an event waiting block added from the picker waits an interval the runtime accepts")
+{
+    const Asset empty = bp_test::parse(R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile",
+        "graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
+        {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""}],
+        "wires":[],"comments":[]}]})json");
+    Session current = session(empty);
+    for (const auto& [id, member, pin] :
+         {std::tuple{"event.api:after", "after", "delayMs"}, std::tuple{"event.api:every", "every", "intervalMs"}}) {
+        CAPTURE(id);
+        const Outcome added = current.blueprint.add("g1", id, 200.0, 40.0, {}, {});
+        REQUIRE_MESSAGE(added.ok(), added.reason);
+        const Asset& asset = *added.asset;
+        const Node* node = findNode(asset, added.key);
+        REQUIRE(node != nullptr);
+        const Graph* graph = findGraph(asset, "g1");
+        REQUIRE(graph != nullptr);
+        const NodeSpec spec = specOf(asset, *graph, *node, *current.context);
+        const PinSpec* declared = inputPin(spec, pin);
+        REQUIRE(declared != nullptr);
+        REQUIRE(declared->defaultValue.is_number());
+        CHECK(declared->min.has_value());
+        CHECK(declared->max.has_value());
+        if (declared->min.has_value() && declared->max.has_value()) {
+            CHECK(declared->defaultValue.get<double>() >= *declared->min);
+            CHECK(declared->defaultValue.get<double>() <= *declared->max);
+            CHECK(declared->defaultValue.get<double>() >= 1.0);
+        }
+
+        const gs::bp::CompileResult compiled =
+            gs::bp::compile(asset, *current.context, {.module = std::string("logic.gsbp")});
+        const std::string firstProblem =
+            compiled.diagnostics.empty() ? std::string() : compiled.diagnostics.front().text;
+        INFO(firstProblem);
+        REQUIRE(compiled.ok);
+        CHECK(compiled.javascript.find("globalThis." + std::string(member) + "(0,") == std::string::npos);
+        CHECK(compiled.javascript.find("globalThis." + std::string(member) + "(undefined,") == std::string::npos);
+    }
+}
+
+TEST_CASE("R12: a waiting block whose constant is 0 is reported before the logic runs")
+{
+    for (const auto& [type, member, pin] :
+         {std::tuple{"event.api:after", "after", "delayMs"}, std::tuple{"event.api:every", "every", "intervalMs"}}) {
+        CAPTURE(type);
+        nlohmann::json file = nlohmann::json::parse(R"json({"format":"gamescrcpy.blueprint","version":1,
+            "kind":"profile","graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
+            {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""}],
+            "wires":[],"comments":[]}]})json");
+        nlohmann::json node{{"id", "n2"},
+                            {"type", "event.api"},
+                            {"x", 200.0},
+                            {"y", 40.0},
+                            {"data", {{"member", member}}},
+                            {"values", {{pin, 0}}},
+                            {"comment", ""}};
+        file["graphs"][0]["nodes"].push_back(node);
+        const Asset asset = bp_test::parse(file.dump());
+        const std::vector<Diagnostic> diagnostics = validate(asset, *bp_test::context());
+        const auto reported = std::ranges::find(diagnostics, std::string("bp.valueRange"), &Diagnostic::code);
+        REQUIRE_MESSAGE(reported != diagnostics.end(), type);
+        CHECK(reported->node == "n2");
+        CHECK(reported->pin == pin);
+        CHECK(reported->severity == Severity::Error);
+
+        const Asset empty = bp_test::parse(R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile",
+            "graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
+            {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""}],
+            "wires":[],"comments":[]}]})json");
+        Session current = session(empty);
+        const Outcome added = current.blueprint.add("g1", type, 200.0, 40.0, {}, {});
+        REQUIRE_MESSAGE(added.ok(), added.reason);
+        const Outcome refused = current.blueprint.setValue(added.key, pin, 0);
+        CHECK_FALSE(refused.ok());
+        CHECK_FALSE(refused.reason.empty());
+    }
+}
+
+TEST_CASE("R12: a constant a wire covers is not reported for its range, since the wire supplies the value")
+{
+    const Asset asset = bp_test::parse(R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile",
+        "variables":[{"id":"v1","name":"wait","type":"int","default":250}],
+        "graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
+        {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""},
+        {"id":"n2","type":"event.api","x":200,"y":40,"data":{"member":"after"},"values":{"delayMs":0},"comment":""},
+        {"id":"n3","type":"var.get","x":40,"y":160,"data":{"variable":"v1"},"values":{},"comment":""}],
+        "wires":[{"from":["n1","then"],"to":["n2","exec"]},{"from":["n3","value"],"to":["n2","delayMs"]}],
+        "comments":[]}]})json");
+
+    const std::vector<Diagnostic> covered = validate(asset, *bp_test::context());
+    CHECK(std::ranges::find(covered, std::string("bp.valueRange"), &Diagnostic::code) == covered.end());
+
+    nlohmann::json bare = nlohmann::json::parse(R"json({"format":"gamescrcpy.blueprint","version":1,
+        "kind":"profile","graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
+        {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""},
+        {"id":"n2","type":"event.api","x":200,"y":40,"data":{"member":"after"},"values":{"delayMs":0},"comment":""}],
+        "wires":[{"from":["n1","then"],"to":["n2","exec"]}],"comments":[]}]})json");
+    const std::vector<Diagnostic> alone = validate(bp_test::parse(bare.dump()), *bp_test::context());
+    CHECK(std::ranges::find(alone, std::string("bp.valueRange"), &Diagnostic::code) != alone.end());
+}
+
+TEST_CASE("R12: a pin the rules only bound on one side says which side, not a range with an empty end")
+{
+    const std::vector<std::tuple<std::string, std::string, std::string, double>> wanted{
+        {"flow.waitUntil", "interval", "bp.valueAtLeast", 0.0}};
+    for (const auto& [type, pin, code, value] : wanted) {
+        CAPTURE(type);
+        nlohmann::json file = nlohmann::json::parse(R"json({"format":"gamescrcpy.blueprint","version":1,
+            "kind":"profile","graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
+            {"id":"n1","type":"event.load","x":0,"y":0,"data":{},"values":{},"comment":""},
+            {"id":"n2","type":"flow.waitUntil","x":200,"y":40,"data":{},"values":{},"comment":""}],
+            "wires":[{"from":["n1","then"],"to":["n2","exec"]}],"comments":[]}]})json");
+        file["graphs"][0]["nodes"][1]["type"] = type;
+        file["graphs"][0]["nodes"][1]["values"][pin] = value;
+        const std::vector<Diagnostic> found = validate(bp_test::parse(file.dump()), *bp_test::context());
+        const auto reported = std::ranges::find(found, code, &Diagnostic::code);
+        REQUIRE(reported != found.end());
+        CHECK(reported->pin == pin);
+        CHECK(reported->args.size() == std::size_t{1});
+        CAPTURE(reported->text);
+        CHECK(reported->text.find("This value must be") == 0);
+        CHECK(reported->text.find(" to ") == std::string::npos);
+        CHECK(std::ranges::find(found, std::string("bp.valueRange"), &Diagnostic::code) == found.end());
+    }
+}
+
+TEST_CASE("R12: a block cannot be spliced between an event and its default action, and the wire after it still takes one")
+{
+    Session current = session(bp_test::parse(R"json({"format":"gamescrcpy.blueprint","version":1,
+        "kind":"control","control":"fire","graphs":[{"id":"g1","kind":"event","name":"Events","nodes":[
+        {"id":"n1","type":"event.control","x":40,"y":60,"data":{"event":"onPress"},"values":{},"comment":""},
+        {"id":"n2","type":"default.action","x":300,"y":60,"data":{},"values":{},"comment":""},
+        {"id":"n3","type":"flow.stop","x":560,"y":60,"data":{},"values":{},"comment":""}],
+        "wires":[{"from":["n1","then"],"to":["n2","exec"]},{"from":["n2","then"],"to":["n3","exec"]}],
+        "comments":[]}]})json"));
+    const std::string eventToDefault = "n1:then>n2:exec";
+    const Outcome blocked = current.blueprint.insertBlockOnWire(eventToDefault, "flow.doOnce");
+    CHECK_FALSE(blocked.ok());
+    CHECK(blocked.reason == "The default action always comes first in its event");
+
+    const Outcome added = current.blueprint.add("g1", "flow.doOnce", 450, 200, {}, {});
+    REQUIRE_MESSAGE(added.ok(), added.reason);
+    const Blueprint withBlock = applied(current, added);
+    const Outcome nodeBlocked = withBlock.insertOnWire(eventToDefault, added.key);
+    CHECK_FALSE(nodeBlocked.ok());
+    CHECK(nodeBlocked.reason == "The default action always comes first in its event");
+
+    const Outcome after = current.blueprint.insertBlockOnWire("n2:then>n3:exec", "flow.doOnce");
+    REQUIRE_MESSAGE(after.ok(), after.reason);
 }
 
 TEST_CASE("R12: a block goes on a wire that exists, and the wire it replaced is gone")

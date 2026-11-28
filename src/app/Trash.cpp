@@ -69,6 +69,16 @@ bool inside(const QString& path, const std::filesystem::path& folder)
     return cleaned.startsWith(root.endsWith(u'/') ? root : root + u'/', Qt::CaseInsensitive);
 }
 
+bool plainKey(const QString& key)
+{
+    if (key.isEmpty()) {
+        return false;
+    }
+    return std::ranges::all_of(key, [](QChar letter) {
+        return (letter >= u'a' && letter <= u'z') || (letter >= u'0' && letter <= u'9') || letter == u'-';
+    });
+}
+
 bool moveAcrossVolumes(const std::filesystem::path& from, const std::filesystem::path& to,
                        std::error_code& error)
 {
@@ -95,6 +105,33 @@ bool moveAcrossVolumes(const std::filesystem::path& from, const std::filesystem:
         return false;
     }
     return true;
+}
+
+std::error_code writeNote(const std::filesystem::path& folder, const QString& kind, const QString& name,
+                          const QString& owner, const QString& original, const QDateTime& at,
+                          const QJsonObject& extra)
+{
+    const QJsonObject info{{QStringLiteral("format"), QString::fromLatin1(kFormat)},
+                           {QStringLiteral("version"), kFormatVersion},
+                           {QStringLiteral("kind"), kind},
+                           {QStringLiteral("name"), name},
+                           {QStringLiteral("owner"), owner},
+                           {QStringLiteral("path"), QDir::toNativeSeparators(original)},
+                           {QStringLiteral("extra"), extra},
+                           {QStringLiteral("deletedAt"), at.toString(Qt::ISODateWithMs)}};
+    const std::string bytes = QJsonDocument(info).toJson(QJsonDocument::Indented).toStdString();
+    return platform::writeFileAtomically(folder / toPath(QString::fromLatin1(kInfoFile)), bytes);
+}
+
+QJsonObject insideOf(const std::filesystem::path& folder, const QJsonObject& also)
+{
+    QJsonObject left;
+    for (auto each = also.begin(); each != also.end(); ++each) {
+        if (std::filesystem::exists(folder / toPath(QStringLiteral("also-") + each.key()))) {
+            left.insert(each.key(), each.value());
+        }
+    }
+    return left;
 }
 
 }
@@ -203,6 +240,20 @@ std::filesystem::path Trash::folderOf(const QString& id) const
     return m_root / toPath(id);
 }
 
+bool Trash::move(const std::filesystem::path& from, const std::filesystem::path& to,
+                 std::error_code& error) const
+{
+    if (m_mover) {
+        return m_mover(from, to, error);
+    }
+    return moveAcrossVolumes(from, to, error);
+}
+
+void Trash::setMover(Mover mover)
+{
+    m_mover = std::move(mover);
+}
+
 UndoActions* Trash::undoService() const
 {
     return m_undo != nullptr ? m_undo : UndoActions::instance();
@@ -231,19 +282,11 @@ void Trash::setKeepDays(int days)
 TrashPut Trash::keep(const QString& path, const QString& kind, const QString& name,
                      const QString& owner)
 {
-    TrashPut outcome = keepQuiet(path, kind, name, owner);
-    if (outcome.ok()) {
-        if (UndoActions* undo = undoService()) {
-            const QString kept = outcome.id;
-            undo->record(QStringLiteral("delete"), tr("Deleted “%1”").arg(name), [this, kept] {
-                return restore(kept);
-            });
-        }
-    }
-    return outcome;
+    return keep(path, kind, name, owner, {}, true);
 }
 
-TrashPut Trash::keepQuiet(const QString& path, const QString& kind, const QString& name, const QString& owner)
+TrashPut Trash::keep(const QString& path, const QString& kind, const QString& name, const QString& owner,
+                     const QJsonObject& extra, bool withUndo, const QVariantMap& alsoMove)
 {
     TrashPut outcome;
     const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(path));
@@ -257,6 +300,22 @@ TrashPut Trash::keepQuiet(const QString& path, const QString& kind, const QStrin
         outcome.problem = ProblemText::of("trash.item-in-trash").summary;
         setLastProblem(outcome.problem);
         return outcome;
+    }
+    QJsonObject also;
+    for (auto each = alsoMove.constBegin(); each != alsoMove.constEnd(); ++each) {
+        if (!plainKey(each.key())) {
+            outcome.problem = ProblemText::of("trash.bad-name").summary;
+            setLastProblem(outcome.problem);
+            return outcome;
+        }
+        const QString other = QDir::cleanPath(QDir::fromNativeSeparators(each.value().toString()));
+        if (other.isEmpty() || !QFileInfo::exists(other)) {
+            continue;
+        }
+        if (inside(other, m_root)) {
+            continue;
+        }
+        also.insert(each.key(), QDir::toNativeSeparators(other));
     }
 
     const QDateTime now = QDateTime::currentDateTimeUtc();
@@ -276,29 +335,11 @@ TrashPut Trash::keepQuiet(const QString& path, const QString& kind, const QStrin
         setLastProblem(outcome.problem);
         return outcome;
     }
-    if (!moveAcrossVolumes(source, payload, error)) {
-        std::error_code cleanup;
-        std::filesystem::remove_all(folder, cleanup);
-        qWarning("could not move %s into the trash: %s", qUtf8Printable(QDir::toNativeSeparators(clean)),
-                 error.message().c_str());
-        outcome.problem = ProblemText::of("trash.move-failed", {name}).summary;
-        setLastProblem(outcome.problem);
-        return outcome;
+    QJsonObject stored = extra;
+    if (!also.isEmpty()) {
+        stored.insert(QStringLiteral("also"), also);
     }
-
-    const QJsonObject info{{QStringLiteral("format"), QString::fromLatin1(kFormat)},
-                           {QStringLiteral("version"), kFormatVersion},
-                           {QStringLiteral("kind"), kind},
-                           {QStringLiteral("name"), name},
-                           {QStringLiteral("owner"), owner},
-                           {QStringLiteral("path"), QDir::toNativeSeparators(clean)},
-                           {QStringLiteral("deletedAt"), now.toString(Qt::ISODateWithMs)}};
-    const std::string bytes = QJsonDocument(info).toJson(QJsonDocument::Indented).toStdString();
-    const std::error_code written =
-        platform::writeFileAtomically(folder / toPath(QString::fromLatin1(kInfoFile)), bytes);
-    if (written) {
-        std::error_code putBack;
-        moveAcrossVolumes(payload, source, putBack);
+    if (const std::error_code written = writeNote(folder, kind, name, owner, clean, now, stored); written) {
         std::error_code cleanup;
         std::filesystem::remove_all(folder, cleanup);
         qWarning("could not write the note of %s in the trash: %s",
@@ -307,55 +348,171 @@ TrashPut Trash::keepQuiet(const QString& path, const QString& kind, const QStrin
         setLastProblem(outcome.problem);
         return outcome;
     }
+    if (!move(source, payload, error)) {
+        std::error_code cleanup;
+        std::filesystem::remove_all(folder, cleanup);
+        qWarning("could not move %s into the trash: %s", qUtf8Printable(QDir::toNativeSeparators(clean)),
+                 error.message().c_str());
+        outcome.problem = ProblemText::of("trash.move-failed", {name}).summary;
+        setLastProblem(outcome.problem);
+        return outcome;
+    }
+    const auto putBack = [this, &folder, &source, &payload](const QJsonObject& moved) {
+        QStringList stuck;
+        std::error_code back;
+        if (!move(payload, source, back)) {
+            stuck.append(QString::fromLatin1(kPayloadName));
+        }
+        for (auto each = moved.begin(); each != moved.end(); ++each) {
+            const std::filesystem::path held = folder / toPath(QStringLiteral("also-") + each.key());
+            back.clear();
+            if (!move(held, toPath(each.value().toString()), back)) {
+                stuck.append(each.key());
+            }
+        }
+        return stuck;
+    };
+    QJsonObject moved;
+    for (auto each = also.begin(); each != also.end(); ++each) {
+        const std::filesystem::path held = folder / toPath(QStringLiteral("also-") + each.key());
+        if (!move(toPath(each.value().toString()), held, error)) {
+            qWarning("could not move %s into the trash: %s",
+                     qUtf8Printable(each.value().toString()), error.message().c_str());
+            if (putBack(moved).isEmpty()) {
+                std::error_code cleanup;
+                std::filesystem::remove_all(folder, cleanup);
+                outcome.problem = ProblemText::of("trash.move-failed", {name}).summary;
+            } else {
+                QJsonObject note = extra;
+                note.insert(QStringLiteral("also"), insideOf(folder, also));
+                static_cast<void>(writeNote(folder, kind, name, owner, clean, now, note));
+                reload();
+                qWarning("could not put everything of %s back, so %s stays in the trash at %s",
+                         qUtf8Printable(QDir::toNativeSeparators(clean)), qUtf8Printable(name),
+                         qUtf8Printable(QDir::toNativeSeparators(pathText(folder))));
+                outcome.problem = ProblemText::of("trash.move-failed-kept", {name}).summary;
+            }
+            setLastProblem(outcome.problem);
+            return outcome;
+        }
+        moved.insert(each.key(), each.value());
+    }
 
     outcome.id = id;
     setLastProblem({});
     reload();
 
+    if (UndoActions* undo = undoService(); withUndo && undo != nullptr) {
+        const QString kept = id;
+        undo->record(QStringLiteral("delete"), tr("Deleted “%1”").arg(name), [this, kept] {
+            return restore(kept);
+        });
+    }
     return outcome;
+}
+
+QVariantMap Trash::extraOf(const QString& id) const
+{
+    const TrashEntry* entry = find(id);
+    return entry != nullptr ? entry->extra.toVariantMap() : QVariantMap{};
 }
 
 QString Trash::restore(const QString& id)
 {
-    return putBack(id).problem;
+    return restoreTraced(id).problem;
 }
 
-TrashRestore Trash::putBack(const QString& id)
+TrashRestore Trash::restoreTraced(const QString& id)
 {
-    TrashRestore outcome;
     const TrashEntry* entry = find(id);
     if (entry == nullptr) {
-        outcome.problem = ProblemText::of("trash.restore-gone").summary;
-        return outcome;
+        return {ProblemText::of("trash.restore-gone").summary, {}};
     }
-    const std::filesystem::path payload = folderOf(id) / toPath(QString::fromLatin1(kPayloadName));
-    if (!std::filesystem::exists(payload) || entry->originalPath.isEmpty()) {
-        outcome.problem = ProblemText::of("trash.restore-gone").summary;
-        return outcome;
+    const std::filesystem::path folder = folderOf(id);
+    const QString name = entry->name;
+    const QString originalPath = entry->originalPath;
+    const std::filesystem::path payload = folder / toPath(QString::fromLatin1(kPayloadName));
+    const QJsonObject also = entry->extra.value(QStringLiteral("also")).toObject();
+    const bool hasPayload = std::filesystem::exists(payload);
+    if (!hasPayload && also.isEmpty()) {
+        return {ProblemText::of("trash.restore-gone").summary, {}};
     }
-    QString target = QDir::cleanPath(QDir::fromNativeSeparators(entry->originalPath));
-    if (std::filesystem::exists(toPath(target))) {
-        target = freeNeighbour(target);
+    QString target;
+    if (hasPayload) {
+        if (originalPath.isEmpty()) {
+            return {ProblemText::of("trash.restore-gone").summary, {}};
+        }
+        target = QDir::cleanPath(QDir::fromNativeSeparators(originalPath));
+        if (std::filesystem::exists(toPath(target))) {
+            target = freeNeighbour(target);
+        }
+        if (target.isEmpty()) {
+            return {ProblemText::of("trash.restore-failed", {name}).summary, {}};
+        }
+        std::error_code made;
+        std::filesystem::create_directories(toPath(target).parent_path(), made);
+        std::error_code error;
+        if (!move(payload, toPath(target), error)) {
+            qWarning("could not put %s back: %s", qUtf8Printable(QDir::toNativeSeparators(target)),
+                     error.message().c_str());
+            return {ProblemText::of("trash.restore-failed", {name}).summary, {}};
+        }
     }
-    if (target.isEmpty()) {
-        outcome.problem = ProblemText::of("trash.restore-failed", {entry->name}).summary;
-        return outcome;
+    QJsonObject stuck;
+    for (auto each = also.begin(); each != also.end(); ++each) {
+        const std::filesystem::path stored = folder / toPath(QStringLiteral("also-") + each.key());
+        if (!std::filesystem::exists(stored)) {
+            continue;
+        }
+        std::error_code back;
+        if (!move(stored, toPath(each.value().toString()), back)) {
+            qWarning("could not put %s back: %s", qUtf8Printable(each.value().toString()),
+                     back.message().c_str());
+            stuck.insert(each.key(), each.value());
+        }
     }
-    std::error_code error;
-    std::filesystem::create_directories(toPath(target).parent_path(), error);
-    error = {};
-    if (!moveAcrossVolumes(payload, toPath(target), error)) {
-        qWarning("could not put %s back: %s", qUtf8Printable(QDir::toNativeSeparators(target)),
-                 error.message().c_str());
-        outcome.problem = ProblemText::of("trash.restore-failed", {entry->name}).summary;
-        return outcome;
+    if (stuck.isEmpty()) {
+        std::error_code ignored;
+        std::filesystem::remove_all(folder, ignored);
+        reload();
+        if (hasPayload) {
+            emit restored(target);
+        }
+        return {.problem = {}, .left = {}, .path = target};
     }
-    std::error_code ignored;
-    std::filesystem::remove_all(folderOf(id), ignored);
+    if (hasPayload) {
+        std::error_code again;
+        if (!move(toPath(target), payload, again)) {
+            qWarning("could not put %s back into the trash: %s",
+                     qUtf8Printable(QDir::toNativeSeparators(target)), again.message().c_str());
+        }
+    }
+    QJsonObject left;
+    for (auto each = stuck.begin(); each != stuck.end(); ++each) {
+        if (std::filesystem::exists(folder / toPath(QStringLiteral("also-") + each.key()))) {
+            left.insert(each.key(), each.value());
+        }
+    }
+    QJsonObject held = entry->extra;
+    if (left.isEmpty()) {
+        held.remove(QStringLiteral("also"));
+    } else {
+        held.insert(QStringLiteral("also"), left);
+    }
+    static_cast<void>(writeNote(folder, entry->kind, name, entry->owner, originalPath, entry->deletedAt, held));
     reload();
-    emit restored(target);
-    outcome.path = target;
-    return outcome;
+    QStringList names;
+    for (auto each = left.begin(); each != left.end(); ++each) {
+        names.append(each.key());
+    }
+    const bool payloadBack = hasPayload && std::filesystem::exists(payload);
+    if (names.isEmpty()) {
+        return {ProblemText::of("trash.restore-failed", {name}).summary, names};
+    }
+    if (payloadBack) {
+        return {ProblemText::of("trash.restore-blocked", {name, names.join(QStringLiteral(", "))}).summary, names};
+    }
+    return {ProblemText::of("trash.restore-partly", {name, names.join(QStringLiteral(", "))}).summary, names};
 }
 
 QString Trash::empty()
@@ -430,6 +587,7 @@ bool Trash::readEntry(const std::filesystem::path& folder, TrashEntry& entry) co
     entry.name = info.value(QStringLiteral("name")).toString();
     entry.owner = info.value(QStringLiteral("owner")).toString();
     entry.originalPath = info.value(QStringLiteral("path")).toString();
+    entry.extra = info.value(QStringLiteral("extra")).toObject();
     entry.deletedAt = readDeletedAt(info.value(QStringLiteral("deletedAt")).toString());
     if (!entry.deletedAt.isValid()) {
         std::error_code ignored;

@@ -5,6 +5,7 @@
 #include "DiagnosticsOverlay.h"
 #include "KeyHintModel.h"
 #include "PictureZoom.h"
+#include "PopupWatch.h"
 #include "ProfileEditor.h"
 #include "ScriptWorkbench.h"
 #include "SettingsPerDevice.h"
@@ -167,6 +168,7 @@ bool MirrorWindow::nativeEvent(const QByteArray& eventType, void* message, qintp
             m_lastProposal = QRect();
             if (msg->message == WM_ENTERSIZEMOVE) {
                 m_sizing = true;
+                m_sizeOwner = advance(m_sizeOwner, SizingEvent::Unpin);
             } else {
                 m_sizing = false;
                 windowSizeSettled();
@@ -368,6 +370,7 @@ void MirrorWindow::attachOverlay(QQmlEngine& engine)
     overlay->setProperty("extensionNotice", m_extensionNotice);
     overlay->setProperty("pictureItem", QVariant::fromValue<QObject*>(m_video));
     m_overlay = overlay;
+    watchPopup(*overlay);
     connect(overlay, SIGNAL(pinnedBarHeightChanged()), this, SLOT(followPinnedBar()));
     connect(overlay, SIGNAL(editingMetricsChanged()), this, SLOT(followEditingMetrics()));
     connect(overlay, SIGNAL(pictureFocusWanted()), this, SLOT(focusPicture()));
@@ -375,6 +378,16 @@ void MirrorWindow::attachOverlay(QQmlEngine& engine)
     followPinnedBar();
     setProfile(m_profile, m_lockKey, m_profileId, m_profileName);
     followPhoneHints();
+}
+
+bool MirrorWindow::popupOpen() const
+{
+    return m_popup.open();
+}
+
+void MirrorWindow::watchPopup(QObject& overlay)
+{
+    m_popup.watch(&overlay, this, [this] { emit popupOpenChanged(); });
 }
 
 void MirrorWindow::setTypingFollowsPhone(bool on)
@@ -1621,10 +1634,7 @@ void MirrorWindow::followWindowState()
 void MirrorWindow::fitToPicture()
 {
     const QRectF content = m_video->contentRect();
-    if (content.isEmpty() || screen() == nullptr || !plain(windowStates()) || m_logicShown) {
-        return;
-    }
-    if (m_followWindow) {
+    if (content.isEmpty() || screen() == nullptr || !plain(windowStates())) {
         return;
     }
     if (m_mini) {
@@ -1632,6 +1642,9 @@ void MirrorWindow::fitToPicture()
         if (target != size()) {
             resize(target);
         }
+        return;
+    }
+    if (!pictureOwnsWindowSize(m_sizeOwner) || m_followWindow || m_logicShown) {
         return;
     }
     const qreal aspect = content.width() / content.height();
@@ -1676,10 +1689,16 @@ void MirrorWindow::showAtActualSize()
     applyActualSize();
 }
 
+void MirrorWindow::pinSize()
+{
+    m_sizeOwner = advance(m_sizeOwner, SizingEvent::Pin);
+}
+
 void MirrorWindow::applyActualSize()
 {
     const QSize target = actualPixelWindowSize();
     if (!target.isEmpty()) {
+        m_sizeOwner = advance(m_sizeOwner, SizingEvent::Unpin);
         resize(target);
     }
 }

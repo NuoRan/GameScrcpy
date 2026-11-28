@@ -197,6 +197,7 @@ int runReplayCommand(const std::vector<std::wstring_view>& args)
                           {"lines", lines},
                           {"machines", machines},
                           {"ended", static_cast<double>(run.result.ended.count()) / 1000.0},
+                          {"operations", run.result.operations},
                           {"reachedLimit", run.result.reachedLimit},
                           {"diverged", run.result.diverged}}
                          .dump(2)

@@ -16,6 +16,11 @@ constexpr std::string_view kApps = "device.apps";
 constexpr std::string_view kMapping = "mapping";
 constexpr std::string_view kRead = "input.read";
 constexpr std::string_view kNotify = "notify";
+constexpr std::string_view kHardware = "hardware";
+constexpr std::string_view kNetwork = "network";
+constexpr std::string_view kListen = "network.listen";
+constexpr std::string_view kSpeechListen = "speech.listen";
+constexpr std::string_view kMediaRead = "media.read";
 
 struct Named {
     std::string_view name;
@@ -117,6 +122,14 @@ constexpr Named kEventKinds[] = {
     {"nodes", {{}, false}},
     {"extEvent", {{}, false}},
     {"mcp", {{}, false}},
+    {"ui", {{}, false}},
+    {"hardware", {kHardware, false}},
+    {"job", {{}, false}},
+    {"net", {kListen, false}},
+    {"netSocket", {kNetwork, false}},
+    {"speech", {kSpeechListen, false}},
+    {"media", {kMediaRead, false}},
+    {"extService", {{}, false}},
 };
 
 }

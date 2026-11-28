@@ -5,6 +5,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,6 +28,12 @@ struct TypeProp {
     bool optional = false;
     bool readonly = false;
     bool method = false;
+};
+
+struct ApiRange {
+    std::optional<double> least;
+    std::optional<double> most;
+    std::optional<double> usual;
 };
 
 struct TypeNode {
@@ -66,6 +73,7 @@ struct ApiMember {
     TypeRef returns;
     std::size_t order = 0;
     std::vector<std::vector<TypeParam>> overloads;
+    std::map<std::string, ApiRange, std::less<>> ranges;
 };
 
 struct ApiInterface {

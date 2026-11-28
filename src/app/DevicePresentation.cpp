@@ -25,7 +25,7 @@ int stageOf(SessionPhase phase)
 }
 
 DevicePresentation DevicePresentation::of(SessionPhase phase, const std::optional<session::SessionFailure>& failure,
-                                          DeviceReach reach, adb::DeviceState state)
+                                          DeviceReach reach)
 {
     switch (phase) {
     case SessionPhase::Streaming:
@@ -48,21 +48,18 @@ DevicePresentation DevicePresentation::of(SessionPhase phase, const std::optiona
     switch (reach) {
     case DeviceReach::Reconnecting:
         return {tr("Reconnecting"), Tone::Warn, -1, false, 2};
+    case DeviceReach::Unauthorized:
+        return {tr("Waiting for authorization"), Tone::Warn, -1, false, 3};
     case DeviceReach::Offline:
+        return {tr("Offline"), Tone::Bad, -1, false, 4};
+    case DeviceReach::Unusable:
+        return {tr("Unavailable"), Tone::Idle, -1, false, 4};
+    case DeviceReach::Missing:
         return {tr("Not detected"), Tone::Idle, -1, false, 4};
     case DeviceReach::Online:
         break;
     }
-    switch (state) {
-    case adb::DeviceState::Device:
-        return {tr("Online"), Tone::Ok, -1, false, 2};
-    case adb::DeviceState::Unauthorized:
-        return {tr("Waiting for authorization"), Tone::Warn, -1, false, 3};
-    case adb::DeviceState::Offline:
-        return {tr("Offline"), Tone::Bad, -1, false, 4};
-    default:
-        return {tr("Unavailable"), Tone::Idle, -1, false, 4};
-    }
+    return {tr("Online"), Tone::Ok, -1, false, 2};
 }
 
 DevicePresentation DevicePresentation::withoutWindow()
@@ -91,15 +88,15 @@ DevicePresentation DevicePresentation::ofAoa(SessionPhase phase, const std::opti
                                              DeviceReach reach, bool driverReady)
 {
     if (phase != SessionPhase::Idle && phase != SessionPhase::Stopped) {
-        return of(phase, failure, reach, adb::DeviceState::Device);
+        return of(phase, failure, reach);
     }
     if (reach != DeviceReach::Online) {
-        return of(phase, failure, reach, adb::DeviceState::Unknown);
+        return of(phase, failure, reach);
     }
     if (!driverReady) {
         return {tr("Needs a driver"), Tone::Warn, -1, false, 3};
     }
-    return of(phase, failure, reach, adb::DeviceState::Device);
+    return of(phase, failure, reach);
 }
 
 QString DevicePresentation::nameOf(const QString& marketName, const QString& manufacturer, const QString& model)

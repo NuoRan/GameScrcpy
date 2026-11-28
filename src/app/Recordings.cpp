@@ -659,6 +659,7 @@ Expected<std::shared_ptr<record::Recorder>, ProblemText::Message> Recordings::st
                                                                     .frameRate = begin.frameRate,
                                                                     .limit = std::chrono::duration_cast<
                                                                         std::chrono::microseconds>(begin.limit),
+                                                                    .operations = begin.operations,
                                                                     .soundOnly = begin.soundOnly});
     if (!recorder) {
         return makeUnexpected(ProblemText::forRecording(recorder.error().code,

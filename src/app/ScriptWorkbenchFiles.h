@@ -3,14 +3,18 @@
 #include "ScriptWorkbenchApi.h"
 
 #include <gs/bp/Asset.h>
+#include <gs/bp/Migrate.h>
+#include <gs/script/Report.h>
 
 #include <QByteArray>
 #include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QStringView>
+#include <QVariantMap>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -21,6 +25,8 @@ struct Context;
 
 namespace gs::app {
 
+class BlueprintText;
+
 enum class ScriptFileKind : std::uint8_t { Code, Blueprint, Text, Image, Profile, Other };
 
 struct ScriptFile {
@@ -30,6 +36,13 @@ struct ScriptFile {
     bool folder = false;
     bool open = true;
     ScriptFileKind kind = ScriptFileKind::Other;
+    bool keyFile = false;
+    QString control;
+    bool keyDefault = false;
+    bool unreadable = false;
+    bool onDisk = true;
+    int blocks = 0;
+    int defaultBlocks = 0;
 };
 
 struct ScriptTree {
@@ -113,16 +126,67 @@ struct LogicSnippet {
 
 [[nodiscard]] LogicSnippet referenceSnippet(const QString& id);
 [[nodiscard]] QString localizedCheckMessage(const ScriptProblem& problem);
+void localizeProblem(ScriptProblem& problem);
+[[nodiscard]] QString replayNoteOf(int operations, bool ok, const QString& name, const QString& ended);
+[[nodiscard]] QString consoleSummaryOf(const gs::script::Report& report);
+
+enum class OpeningStep : std::uint8_t { None, Reading, Compiling };
+
+inline constexpr std::size_t kOpeningSteps = 2;
+
+struct OpeningState {
+    OpeningStep step = OpeningStep::None;
+    bool done = true;
+};
+
+[[nodiscard]] OpeningState openingStateOf(bool hasLogic, bool readDone, bool compiling);
+
+[[nodiscard]] QVariantMap openingProgressOf(const OpeningState& state, const QString& name);
+
+[[nodiscard]] bool debugReadyOf(bool openingComplete, bool canRun, bool taskWindow, bool debugging);
+
+struct MigrationOffer {
+    bool canMigrate = false;
+    QStringList written;
+    QStringList removed;
+    QString problem;
+};
+
+[[nodiscard]] MigrationOffer migrationOfferOf(const gs::bp::MigrationState& state,
+                                              const gs::bp::MigrationOfferView& offer);
+
+[[nodiscard]] QString folderStamp(const QString& folder);
+
+QString openingStepName(OpeningStep step);
 
 enum class LogicWrite : std::uint8_t { Written, Exists, Busy, Failed };
 enum class NewFileWrite : std::uint8_t { Written, Exists, Busy, Failed };
+enum class TextWrite : std::uint8_t { Written, Busy, Failed };
 enum class FileNameMode : std::uint8_t { Code, Any };
+
+[[nodiscard]] QByteArray encodedText(const QString& text, bool crlf, bool bom);
+[[nodiscard]] TextWrite writeTextFile(const QString& file, const QString& text, bool crlf, bool bom);
 
 [[nodiscard]] LogicWrite writeStarterLogic(const QString& folder, const QStringList& controlIds);
 [[nodiscard]] QString checkedFileName(const QString& typed, QString& problem,
                                       FileNameMode mode = FileNameMode::Code);
 [[nodiscard]] QString renamedFilePath(QStringView path, const QString& typed, QString& problem);
 [[nodiscard]] QString keyControlOfFile(const QString& folder, QStringView path);
+
+struct PendingKeyFile {
+    QString path;
+    QString control;
+};
+
+[[nodiscard]] std::vector<PendingKeyFile> pendingKeyFiles(const QString& folder, const input::Profile& profile);
+void markKeyFiles(ScriptTree& tree, const QString& folder, const input::Profile& profile, const QSet<QString>& collapsed);
+
+[[nodiscard]] QString keyControlIn(const QString& folder, const QString& path, const QString& documentControl,
+                                   const input::Profile& profile, const gs::bp::Context& environment);
+[[nodiscard]] bool replaceKeyDefault(BlueprintText& document, const QString& text);
+[[nodiscard]] std::function<bool(const QString& text)>
+defaultLogicTest(const QString& folder, const QString& path, const input::Profile& profile,
+                 const gs::bp::Context& environment);
 
 struct NewFileEntry {
     QString id;
@@ -132,6 +196,7 @@ struct NewFileEntry {
     QString title;
     QString detail;
     QString icon;
+    bool existing = false;
 };
 
 [[nodiscard]] std::vector<NewFileEntry> newFileEntries(const QString& folder,

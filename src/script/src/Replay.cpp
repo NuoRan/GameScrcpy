@@ -687,6 +687,8 @@ ReplayResult replay(const ReplayOptions& options, RecordingServices& services, M
     result.ended = clock.now();
     engine.shutdown();
     result.loaded = loaded;
+    result.operations = static_cast<std::size_t>(std::ranges::count_if(
+        options.events, [](const SessionEvent& event) { return event.kind == SessionEventKind::Press; }));
     return result;
 }
 

@@ -299,6 +299,50 @@ TEST_CASE("R10 BP-APP-101 a .gsbp document publishes its pages and the graph")
     CHECK_FALSE(model.sidebar().isEmpty());
 }
 
+TEST_CASE("R12: undo and redo republish the graph and the sidebar from the text they restored")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    REQUIRE(model.page() == QStringLiteral("g1"));
+    REQUIRE(nodeCount(model) == 2);
+    CHECK_FALSE(sidebarText(model).isEmpty());
+
+    int graphSignals = 0;
+    QObject::connect(&model, &BlueprintModel::graphChanged, &model, [&graphSignals] { ++graphSignals; });
+
+    CHECK(model.add(QStringLiteral("flow.delay"), 600.0, 60.0, QString(), QString())
+              .value(QStringLiteral("problem"))
+              .toString()
+              .isEmpty());
+    const int afterAdd = nodeCount(model);
+    CHECK(afterAdd == 3);
+    graphSignals = 0;
+
+    CHECK(model.undo());
+    QCoreApplication::processEvents();
+    CHECK(model.graph().value(QStringLiteral("nodes")).toList().size() == 2);
+    CHECK(nodeCount(model) == 2);
+    CHECK(graphSignals > 0);
+    CHECK(text.text() == kBlueprint);
+
+    graphSignals = 0;
+    CHECK(model.redo());
+    QCoreApplication::processEvents();
+    CHECK(nodeCount(model) == 3);
+    CHECK(graphSignals > 0);
+    CHECK(text.text().contains(QStringLiteral("flow.delay")));
+
+    CHECK(model.renameMember(QStringLiteral("graph:g1"), QStringLiteral("Renamed")).isEmpty());
+    CHECK(sidebarText(model).contains(QStringLiteral("Renamed")));
+    CHECK(model.undo());
+    QCoreApplication::processEvents();
+    CHECK_FALSE(sidebarText(model).contains(QStringLiteral("Renamed")));
+    CHECK(sidebarText(model).contains(QStringLiteral("Event Graph")));
+}
+
 TEST_CASE("R10 BP-APP-102 one edit writes the whole file once and undo restores it")
 {
     const Application application;
@@ -1299,6 +1343,28 @@ const QString kMemberBlueprint = QStringLiteral(
 const QString kGraphBlueprint = QStringLiteral(
     R"json({"format":"gamescrcpy.blueprint","version":1,"kind":"profile","graphs":[{"id":"g1","kind":"event","name":"Main","nodes":[{"id":"n1","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]},{"id":"g2","kind":"event","name":"Battle","nodes":[{"id":"n2","type":"event.load","x":40,"y":60,"data":{},"values":{},"comment":""}],"wires":[],"comments":[]}]})json");
 
+}
+
+TEST_CASE("R12: undoing a delete brings the sidebar entry back without switching files")
+{
+    const Application application;
+    FakeText text(kMemberBlueprint);
+    BlueprintModel model;
+    model.setDocument(&text);
+    REQUIRE(model.ready());
+    REQUIRE(sidebarText(model).contains(QStringLiteral("\"def:Target\"")));
+
+    int graphSignals = 0;
+    QObject::connect(&model, &BlueprintModel::graphChanged, &model, [&graphSignals] { ++graphSignals; });
+    CHECK(model.deleteMember(QStringLiteral("def:Target")).isEmpty());
+    CHECK_FALSE(sidebarText(model).contains(QStringLiteral("\"def:Target\"")));
+
+    graphSignals = 0;
+    CHECK(model.undo());
+    QCoreApplication::processEvents();
+    CHECK(sidebarText(model).contains(QStringLiteral("\"def:Target\"")));
+    CHECK(graphSignals > 0);
+    CHECK(text.text() == kMemberBlueprint);
 }
 
 TEST_CASE("R10 BP-APP-120 the sidebar's members are renamed and deleted through the model")

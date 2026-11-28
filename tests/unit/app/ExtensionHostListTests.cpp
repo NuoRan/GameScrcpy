@@ -1,6 +1,8 @@
 #include "AppSettings.h"
 #include "ExtensionHelp.h"
 #include "ExtensionHost.h"
+#include "Trash.h"
+#include "UndoActions.h"
 
 #include "unit/ext/TestFiles.h"
 
@@ -9,6 +11,10 @@
 
 #include <doctest/doctest.h>
 
+#include <QDateTime>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMetaType>
 #include <QSet>
 #include <QString>
@@ -18,10 +24,12 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 using gs::app::AppSettings;
@@ -313,6 +321,248 @@ TEST_CASE("removing deletes a user extension from disk and from the list but ref
     CHECK(idsOf(host) == QStringList{QStringLiteral("gamescrcpy.glow")});
     CHECK_FALSE(settings.extensions().contains("alice.glow"));
     CHECK(host.filters("").empty());
+}
+
+TEST_CASE("R12: removing an extension puts its folder, its settings and its data in the trash, and undo brings all three back")
+{
+    const Fixture fixture;
+    fixture.add(fixture.user, "alice.glow", "1.0.0");
+    writeFile(fixture.data / "settings.json",
+              R"({"format": "gamescrcpy.settings", "version": 1,
+                  "extensions": {"alice.glow": {"enabled": true, "values": {"strength": 0.25}}}})");
+    writeFile(fixture.user / ".consent/alice.glow.json", "{}");
+    writeFile(fixture.data / "script-store/.extensions/alice.glow/main/phone.json", R"({"n": 3})");
+    AppSettings settings(fixture.data);
+    ExtensionHost host(settings, {.user = fixture.user, .data = fixture.data});
+    host.start(false);
+    gs::app::UndoActions undo;
+    gs::app::Trash trash(fixture.data / "trash", gs::app::Trash::kDefaultKeepDays, &undo);
+    REQUIRE(host.enable(QStringLiteral("alice.glow"), true));
+    REQUIRE(settings.extensions().contains("alice.glow"));
+    CHECK(undo.count() == 0);
+
+    REQUIRE(host.remove(QStringLiteral("alice.glow"), QStringLiteral("1.0.0")));
+    CHECK_FALSE(fs::exists(fixture.user / "alice.glow/1.0.0"));
+    CHECK_FALSE(fs::exists(fixture.data / "script-store/.extensions/alice.glow"));
+    CHECK_FALSE(settings.extensions().contains("alice.glow"));
+    REQUIRE(trash.count() == 1);
+    CHECK(trash.entries().front().kind == QStringLiteral("extension"));
+    REQUIRE(undo.count() == 1);
+    CHECK(undo.latest().value(QStringLiteral("kind")).toString() == QStringLiteral("remove-extension"));
+
+    const QString undoId = undo.latest().value(QStringLiteral("id")).toString();
+    CHECK(undo.undo(undoId).isEmpty());
+    CHECK(fs::exists(fixture.user / "alice.glow/1.0.0/manifest.json"));
+    CHECK(fs::exists(fixture.data / "script-store/.extensions/alice.glow/main/phone.json"));
+    REQUIRE(settings.extensions().contains("alice.glow"));
+    CHECK(settings.extensions().at("alice.glow").enabled);
+    CHECK(settings.extensions().at("alice.glow").values.at("strength") == gs::app::settings::Scalar{0.25});
+    const QStringList restored = idsOf(host);
+    CHECK(restored.contains(QStringLiteral("alice.glow")));
+    CHECK(trash.count() == 0);
+}
+
+TEST_CASE("R12: undoing a removal that cannot bring the script data back keeps the settings out and says what stayed in "
+          "the trash")
+{
+    const Fixture fixture;
+    fixture.add(fixture.user, "alice.glow", "1.0.0");
+    writeFile(fixture.data / "settings.json",
+              R"({"format": "gamescrcpy.settings", "version": 1,
+                  "extensions": {"alice.glow": {"enabled": true, "values": {"strength": 0.5}}}})");
+    writeFile(fixture.data / "script-store/.extensions/alice.glow/main/phone.json", R"({"n": 3})");
+    AppSettings settings(fixture.data);
+    ExtensionHost host(settings, {.user = fixture.user, .data = fixture.data});
+    host.start(false);
+    gs::app::UndoActions undo;
+    gs::app::Trash trash(fixture.data / "trash", gs::app::Trash::kDefaultKeepDays, &undo);
+    REQUIRE(host.enable(QStringLiteral("alice.glow"), true));
+    REQUIRE(host.remove(QStringLiteral("alice.glow"), QStringLiteral("1.0.0")));
+    REQUIRE(trash.count() == 1);
+    const QString kept = trash.entries().front().id;
+
+    trash.setMover([](const fs::path& from, const fs::path& to, std::error_code& error) {
+        if (from.filename() == L"also-store") {
+            error = std::make_error_code(std::errc::permission_denied);
+            return false;
+        }
+        std::filesystem::rename(from, to, error);
+        if (!error) {
+            return true;
+        }
+        if (error != std::errc::cross_device_link) {
+            return false;
+        }
+        error.clear();
+        std::filesystem::copy(from, to, std::filesystem::copy_options::recursive, error);
+        if (error) {
+            return false;
+        }
+        std::error_code removed;
+        std::filesystem::remove_all(from, removed);
+        error = removed;
+        return !error;
+    });
+    const QString problem = undo.undo(undo.latest().value(QStringLiteral("id")).toString());
+    CHECK_FALSE(problem.isEmpty());
+    CHECK_FALSE(settings.extensions().contains("alice.glow"));
+    CHECK(trash.count() == 1);
+    CHECK(trash.entries().front().id == kept);
+    CHECK(fs::exists(fixture.data / "trash" / kept.toStdWString() / "item/manifest.json"));
+    CHECK(fs::exists(fixture.data / "trash" / kept.toStdWString() / "also-store/main/phone.json"));
+    CHECK_FALSE(fs::exists(fixture.user / "alice.glow/1.0.0"));
+}
+
+TEST_CASE("R12: an undo whose settings snapshot cannot be read brings the files back, says the settings did not come "
+          "back, and logs why")
+{
+    const Fixture fixture;
+    fixture.add(fixture.user, "alice.glow", "1.0.0");
+    writeFile(fixture.data / "settings.json",
+              R"({"format": "gamescrcpy.settings", "version": 1,
+                  "extensions": {"alice.glow": {"enabled": true, "values": {"strength": 0.5}}}})");
+    AppSettings settings(fixture.data);
+    ExtensionHost host(settings, {.user = fixture.user, .data = fixture.data});
+    host.start(false);
+    gs::app::UndoActions undo;
+    gs::app::Trash trash(fixture.data / "trash", gs::app::Trash::kDefaultKeepDays, &undo);
+    REQUIRE(host.enable(QStringLiteral("alice.glow"), true));
+    REQUIRE(host.remove(QStringLiteral("alice.glow"), QStringLiteral("1.0.0")));
+    REQUIRE(trash.count() == 1);
+    const QString kept = trash.entries().front().id;
+    const fs::path note = fixture.data / "trash" / kept.toStdWString() / "trash.json";
+    REQUIRE(fs::exists(note));
+    QFile file(QString::fromStdWString(note.wstring()));
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    QJsonObject info = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    QJsonObject extra = info.value(QStringLiteral("extra")).toObject();
+    extra.insert(QStringLiteral("settings"), QStringLiteral("{not json"));
+    info.insert(QStringLiteral("extra"), extra);
+    REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write(QJsonDocument(info).toJson());
+    file.close();
+    trash.reload();
+
+    const QString problem = undo.undo(undo.latest().value(QStringLiteral("id")).toString());
+    CHECK_FALSE(problem.isEmpty());
+    CHECK(fs::exists(fixture.user / "alice.glow/1.0.0/manifest.json"));
+    CHECK_FALSE(settings.extensions().contains("alice.glow"));
+    CHECK(trash.count() == 0);
+}
+
+TEST_CASE("R12: an uninstall whose folder stays in the trash no longer lists the extension")
+{
+    const Fixture fixture;
+    fixture.add(fixture.user, "alice.glow", "1.0.0");
+    writeFile(fixture.data / "script-store/.extensions/alice.glow/main/phone.json", R"({"n": 3})");
+    AppSettings settings(fixture.data);
+    ExtensionHost host(settings, {.user = fixture.user, .data = fixture.data});
+    host.start(false);
+    REQUIRE(idsOf(host).contains(QStringLiteral("alice.glow")));
+    gs::app::UndoActions undo;
+    gs::app::Trash trash(fixture.data / "trash", gs::app::Trash::kDefaultKeepDays, &undo);
+    trash.setMover([](const fs::path& from, const fs::path& to, std::error_code& error) {
+        if (to.filename().wstring().starts_with(L"also-") || from.filename() == fs::path(L"item")) {
+            error = std::make_error_code(std::errc::permission_denied);
+            return false;
+        }
+        std::filesystem::rename(from, to, error);
+        if (!error) {
+            return true;
+        }
+        if (error != std::errc::cross_device_link) {
+            return false;
+        }
+        error.clear();
+        std::filesystem::copy(from, to, std::filesystem::copy_options::recursive, error);
+        if (error) {
+            return false;
+        }
+        std::error_code removed;
+        std::filesystem::remove_all(from, removed);
+        error = removed;
+        return !error;
+    });
+    CHECK_FALSE(host.remove(QStringLiteral("alice.glow"), QStringLiteral("1.0.0")));
+    CHECK_FALSE(idsOf(host).contains(QStringLiteral("alice.glow")));
+    REQUIRE(trash.count() == 1);
+    const QString kept = trash.entries().front().id;
+    CHECK(fs::exists(fixture.data / "trash" / kept.toStdWString() / "item/manifest.json"));
+    CHECK_FALSE(fs::exists(fixture.user / "alice.glow/1.0.0"));
+    CHECK(undo.count() == 0);
+}
+
+TEST_CASE("R12: an extension removed and not put back is deleted for good when the trash next clears it out")
+{
+    const Fixture fixture;
+    fixture.add(fixture.user, "alice.glow", "1.0.0");
+    AppSettings settings(fixture.data);
+    ExtensionHost host(settings, {.user = fixture.user, .data = fixture.data});
+    host.start(false);
+    gs::app::UndoActions undo;
+    gs::app::Trash trash(fixture.data / "trash", gs::app::Trash::kDefaultKeepDays, &undo);
+    REQUIRE(host.remove(QStringLiteral("alice.glow"), QStringLiteral("1.0.0")));
+    REQUIRE(trash.count() == 1);
+    const QString kept = trash.entries().front().id;
+    const fs::path folder = fixture.data / "trash" / kept.toStdWString();
+    REQUIRE(fs::exists(folder));
+
+    const fs::path info = folder / "trash.json";
+    REQUIRE(fs::exists(info));
+    QFile file(QString::fromStdWString(info.wstring()));
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    QJsonObject note = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    note.insert(QStringLiteral("deletedAt"),
+                QDateTime::currentDateTimeUtc().addDays(-40).toString(Qt::ISODate));
+    REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write(QJsonDocument(note).toJson());
+    file.close();
+    trash.reload();
+
+    CHECK(trash.purge() == 1);
+    CHECK(trash.count() == 0);
+    CHECK_FALSE(fs::exists(folder));
+
+    writeFile(fixture.data / "fresh/profile.json", "{}");
+    REQUIRE(trash.keep(QString::fromStdWString((fixture.data / "fresh").wstring()),
+                       QStringLiteral("task"), QStringLiteral("Fresh"), QString())
+                .ok());
+    REQUIRE(trash.count() == 1);
+    CHECK(trash.purge() == 0);
+    CHECK(trash.count() == 1);
+}
+
+TEST_CASE("R12: a kept-out item that is older than the keep days leaves when the keep days are set, and the note and "
+          "the folder go with it")
+{
+    const Fixture fixture;
+    const fs::path folder = fixture.data / "stale";
+    writeFile(folder / "profile.json", "{}");
+    gs::app::UndoActions undo;
+    gs::app::Trash trash(fixture.data / "trash", 0, &undo);
+    const gs::app::TrashPut put = trash.keep(QString::fromStdWString(folder.wstring()), QStringLiteral("profile"),
+                                             QStringLiteral("Stale"), QString());
+    REQUIRE(put.ok());
+    REQUIRE(trash.count() == 1);
+    const fs::path stored = fixture.data / "trash" / put.id.toStdWString();
+    REQUIRE(fs::exists(stored / "trash.json"));
+
+    QFile file(QString::fromStdWString((stored / "trash.json").wstring()));
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    QJsonObject note = QJsonDocument::fromJson(file.readAll()).object();
+    file.close();
+    note.insert(QStringLiteral("deletedAt"), QDateTime::currentDateTimeUtc().addDays(-40).toString(Qt::ISODate));
+    REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    file.write(QJsonDocument(note).toJson());
+    file.close();
+    trash.reload();
+    REQUIRE(trash.count() == 1);
+
+    trash.setKeepDays(30);
+    CHECK(trash.count() == 0);
+    CHECK_FALSE(fs::exists(stored));
 }
 
 TEST_CASE("ADR-0112: removing the last installed version of an extension forgets its AppContainer, and a version that stays keeps it")

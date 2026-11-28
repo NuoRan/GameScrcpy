@@ -8623,6 +8623,18 @@
         <translation>个数必须在 {0} 到 {1} 之间</translation>
     </message>
     <message>
+        <source>This value must be from {0} to {1}</source>
+        <translation>这个值必须在 {0} 到 {1} 之间</translation>
+    </message>
+    <message>
+        <source>This value must be {0} or more</source>
+        <translation>这个值必须大于或等于 {0}</translation>
+    </message>
+    <message>
+        <source>This value must be {0} or less</source>
+        <translation>这个值必须小于或等于 {0}</translation>
+    </message>
+    <message>
         <source>Default Action must come right after its event</source>
         <translation>照常动作必须紧跟在它的事件后面</translation>
     </message>

@@ -12,6 +12,7 @@
 #include "QtConversions.h"
 #include "RecordingList.h"
 #include "Recordings.h"
+#include "ScriptWorkbenchFiles.h"
 #include "Trash.h"
 
 #include <gs/bp/Blueprint.h>
@@ -37,6 +38,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QPointer>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -51,6 +53,7 @@
 #include <QTextDocument>
 #include <QThreadPool>
 #include <QUrl>
+#include <QtLogging>
 
 #include <algorithm>
 #include <filesystem>
@@ -380,25 +383,20 @@ bool ScriptDocument::save(bool& busy)
         emit saved();
         return true;
     }
-    QString text = m_text;
-    if (m_crlf) {
-        text.replace(u'\n', QStringLiteral("\r\n"));
-    }
-    QByteArray bytes = text.toUtf8();
-    if (m_bom) {
-        bytes.prepend(kBom.data(), static_cast<qsizetype>(kBom.size()));
-    }
     if (m_fresh && !QDir().mkpath(QFileInfo(absolutePath()).absolutePath())) {
         return false;
     }
-    if (const std::error_code error = platform::writeFileAtomically(
-            toPath(absolutePath()), std::string_view(bytes.constData(), static_cast<std::size_t>(bytes.size())));
-        error) {
-        busy = platform::fileBusy(error);
+    switch (writeTextFile(absolutePath(), m_text, m_crlf, m_bom)) {
+    case TextWrite::Written:
+        break;
+    case TextWrite::Busy:
+        busy = true;
+        return false;
+    case TextWrite::Failed:
         return false;
     }
     const bool wasDirty = dirty();
-    m_disk = bytes;
+    m_disk = encodedText(m_text, m_crlf, m_bom);
     m_saved = m_text;
     m_fresh = false;
     setChangedOnDisk(false);
@@ -407,6 +405,31 @@ bool ScriptDocument::save(bool& busy)
     }
     emit saved();
     return true;
+}
+
+bool ScriptDocument::saveInto(const QString& folder, bool& busy) const
+{
+    busy = false;
+    if (image() || readOnly()) {
+        return false;
+    }
+    if (m_isDefault && m_isDefault(m_text)) {
+        return true;
+    }
+    const QString file = QDir(folder).filePath(m_path);
+    if (!QDir().mkpath(QFileInfo(file).absolutePath())) {
+        return false;
+    }
+    switch (writeTextFile(file, m_text, m_crlf, m_bom)) {
+    case TextWrite::Written:
+        return true;
+    case TextWrite::Busy:
+        busy = true;
+        return false;
+    case TextWrite::Failed:
+        break;
+    }
+    return false;
 }
 
 void ScriptDocument::whenDefault(std::function<bool(const QString& text)> isDefault)
@@ -866,11 +889,17 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
             m_checkLimit.stop();
             m_checkNotice = tr("Problems are not checked: gs.exe did not start");
             emit checkingChanged();
+            noteOpening();
         }
     });
     connect(&m_types, &QProcess::finished, this, [this] {
         scheduleCheck();
         noteOpening();
+    });
+    connect(&m_types, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            noteOpening();
+        }
     });
     connect(&m_replay, &QProcess::finished, this, &ScriptWorkbench::replayFinished);
     connect(&m_replay, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
@@ -970,13 +999,8 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
 
 void ScriptWorkbench::prepare()
 {
-    m_opening.insert(QStringLiteral("step"), m_hasLogic ? QStringLiteral("reading") : QString());
-    m_opening.insert(QStringLiteral("index"), m_hasLogic ? 1 : 3);
-    m_opening.insert(QStringLiteral("count"), 3);
-    m_opening.insert(QStringLiteral("done"), !m_hasLogic);
-    m_opening.insert(QStringLiteral("name"), m_name);
-    m_openingComplete = !m_hasLogic;
-    emit openingChanged();
+    m_openingPrepared = true;
+    noteOpening();
     QMetaObject::invokeMethod(this, &ScriptWorkbench::readLogic, Qt::QueuedConnection);
 }
 
@@ -993,40 +1017,22 @@ void ScriptWorkbench::readLogic()
 void ScriptWorkbench::noteOpening()
 {
     if (m_openingComplete) {
+        refreshDebugReady();
         return;
     }
-    const bool reading = !m_readDone && m_hasLogic;
     const bool compiling = checking() || m_types.state() != QProcess::NotRunning;
-    const auto running = std::ranges::find_if(m_phoneStates, [this](const LogicPhone& phone) {
-        return phone.started && (m_task.isEmpty() ? sameFolder(phone.folder, m_folder) : true);
-    });
-    const bool linked = running != m_phoneStates.end();
-    const bool connecting = m_hasLogic && m_task.isEmpty() && !linked;
-    const QString step = reading     ? QStringLiteral("reading")
-                         : compiling ? QStringLiteral("compiling")
-                         : connecting ? QStringLiteral("connecting")
-                                      : QString();
-    const QString phone = linked ? running->name : QString();
-    const bool done = step.isEmpty();
-    const int index = reading ? 1 : compiling ? 2 : 3;
-    if (m_opening.value(QStringLiteral("step")).toString() == step &&
-        m_opening.value(QStringLiteral("done")).toBool() == done &&
-        m_opening.value(QStringLiteral("phone")).toString() == phone &&
-        m_opening.value(QStringLiteral("name")).toString() == m_name) {
-        return;
+    const OpeningState state = openingStateOf(m_hasLogic, m_readDone, compiling);
+    QVariantMap progress = openingProgressOf(state, m_name);
+    if (progress != m_opening) {
+        m_opening = std::move(progress);
+        emit openingChanged();
     }
-    m_opening.insert(QStringLiteral("step"), step);
-    m_opening.insert(QStringLiteral("index"), index);
-    m_opening.insert(QStringLiteral("count"), 3);
-    m_opening.insert(QStringLiteral("done"), done);
-    m_opening.insert(QStringLiteral("phone"), phone);
-    m_opening.insert(QStringLiteral("name"), m_name);
-    emit openingChanged();
-    if (done) {
+    if (state.done) {
         m_openingComplete = true;
         qInfo("logic window for %s: open after %lld ms", qUtf8Printable(m_folder),
               static_cast<long long>(m_openClock.isValid() ? m_openClock.elapsed() : -1));
     }
+    refreshDebugReady();
 }
 
 ScriptWorkbench::~ScriptWorkbench()
@@ -1246,11 +1252,28 @@ int ScriptWorkbench::open(const QString& path)
         return index;
     }
     if (!QFileInfo(QDir(m_folder).filePath(clean)).isFile()) {
-        return -1;
+        return openPendingKeyFile(clean);
     }
     ScriptDocument* document = new ScriptDocument(*this, m_folder, clean, fileKindOf(clean), this);
     document->setKeyControl(keyControlOfFile(m_folder, clean));
     return adopt(document, clean);
+}
+
+int ScriptWorkbench::openPendingKeyFile(const QString& path)
+{
+    if (gs::bp::roleOfFile(path.toStdString()) != gs::bp::FileRole::Key) {
+        return -1;
+    }
+    const input::LoadResult loaded = input::loadProfile(profileBytesNow().toStdString());
+    if (!loaded.ok()) {
+        return -1;
+    }
+    for (const PendingKeyFile& pending : pendingKeyFiles(m_folder, loaded.profile)) {
+        if (samePath(pending.path, path)) {
+            return openKeyFile(pending.control);
+        }
+    }
+    return -1;
 }
 
 int ScriptWorkbench::openControl(const QString& id)
@@ -1417,7 +1440,7 @@ int ScriptWorkbench::openControlBlueprint(const QString& id)
 
 int ScriptWorkbench::openKeyFile(const QString& control)
 {
-    const input::LoadResult loaded = input::loadProfile(m_profileBytes.toStdString());
+    const input::LoadResult loaded = input::loadProfile(profileBytesNow().toStdString());
     if (!loaded.ok()) {
         return -1;
     }
@@ -1507,6 +1530,25 @@ QVariantMap ScriptWorkbench::migrationState() const
     const gs::bp::MigrationState state = gs::bp::migrationState(toPath(m_folder));
     QVariantMap made = migrationResultOf(state);
     made.insert(QStringLiteral("notice"), state.done && !state.noticeSeen);
+    gs::bp::MigrationOfferView offer;
+    if (state.needed && state.problem.empty()) {
+        const QString stamp = folderStamp(m_folder);
+        if (m_offerCache.has_value() && m_offerCache->folder == m_folder && m_offerCache->stamp == stamp) {
+            offer = m_offerCache->offer;
+        } else {
+            offer = gs::bp::migrationPlan(toPath(m_folder));
+            m_offerCache = MigrationOfferCache{.folder = m_folder, .stamp = stamp, .offer = offer};
+        }
+    } else {
+        m_offerCache.reset();
+    }
+    const MigrationOffer shown = migrationOfferOf(state, offer);
+    made.insert(QStringLiteral("canMigrate"), shown.canMigrate);
+    made.insert(QStringLiteral("offerWritten"), shown.written);
+    made.insert(QStringLiteral("offerRemoved"), shown.removed);
+    if (!shown.problem.isEmpty()) {
+        made.insert(QStringLiteral("offerProblem"), shown.problem);
+    }
     if (!state.problem.empty()) {
         const ProblemText::Message message = ProblemText::of("blueprint.migrate-failed", {}, toQString(state.problem));
         made.insert(QStringLiteral("problem"), message.summary);
@@ -1578,26 +1620,19 @@ bool ScriptWorkbench::restoreKeyDefault(const QString& path)
         return false;
     }
     const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(m_folder, path);
-    if (environment == nullptr || environment->ownControl.empty()) {
+    if (environment == nullptr) {
         return false;
     }
-    const QString text = toQString(gs::bp::writeAsset(gs::bp::Blueprint::starter(gs::bp::AssetKind::Control,
-                                                                                *environment)));
-    QTextDocument* editor = document->editor();
-    if (editor != nullptr) {
-        QTextCursor cursor(editor);
-        cursor.beginEditBlock();
-        cursor.select(QTextCursor::Document);
-        cursor.insertText(text);
-        cursor.endEditBlock();
-    } else {
-        const QString current = document->text();
-        const TextChange change{0, static_cast<int>(current.size()), text};
-        if (!document->edit(std::span<const TextChange>(&change, 1))) {
-            return false;
-        }
+    const input::LoadResult loaded = input::loadProfile(profileBytesNow().toStdString());
+    if (!loaded.ok()) {
+        return false;
     }
-    return true;
+    const QString control = keyControlIn(m_folder, path, document->keyControl(), loaded.profile, *environment);
+    if (control.isEmpty()) {
+        return false;
+    }
+    const QString text = toQString(gs::bp::writeAsset(gs::bp::controlStarter(*environment, control.toStdString())));
+    return replaceKeyDefault(*document, text);
 }
 
 void ScriptWorkbench::locateKeyInKeymap()
@@ -1663,26 +1698,7 @@ int ScriptWorkbench::openFresh(const QString& path, const QString& initial, Scri
     }
     auto* document = new ScriptDocument(*this, m_folder, path, kind, this);
     document->markFresh(initial);
-    if (kind == ScriptFileKind::Blueprint) {
-        const QString folder = m_folder;
-        const QString module = path;
-        document->whenDefault([folder, module](const QString& text) {
-            const std::shared_ptr<const gs::bp::Context> context = blueprintContext(folder, module);
-            if (context == nullptr) {
-                return false;
-            }
-            const gs::bp::ReadResult read = gs::bp::readAsset(text.toStdString());
-            if (!read.asset) {
-                return false;
-            }
-            const gs::bp::Blueprint blueprint(std::make_shared<const gs::bp::Asset>(*read.asset), context);
-            return blueprint.isDefault();
-        });
-    }
     const int index = adopt(document, path);
-    if (index >= 0) {
-        connect(document, &ScriptDocument::saved, this, &ScriptWorkbench::rescan, Qt::SingleShotConnection);
-    }
     return index;
 }
 
@@ -1700,10 +1716,21 @@ int ScriptWorkbench::adopt(ScriptDocument* document, const QString& clean)
         emit notify(problem, QStringLiteral("warn"));
         return -1;
     }
+    if (document->blueprint() && gs::bp::roleOfFile(clean.toStdString()) == gs::bp::FileRole::Key) {
+        const input::LoadResult loaded = input::loadProfile(profileBytesNow().toStdString());
+        const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(m_folder, clean);
+        if (environment != nullptr) {
+            document->whenDefault(defaultLogicTest(m_folder, clean, loaded.profile, *environment));
+        }
+    }
     document->setProblems(problemsFor(clean));
     connect(document, &ScriptDocument::dirtyChanged, this, &ScriptWorkbench::dirtyChanged);
     m_documents.append(document);
     emit documentsChanged();
+    if (!m_openingPrepared) {
+        m_readDone = true;
+        noteOpening();
+    }
     watch();
     setCurrent(m_documents.size() - 1);
     return m_current;
@@ -1747,6 +1774,7 @@ bool ScriptWorkbench::save(int index)
     }
     if (wrote) {
         scheduleCheck();
+        rescan();
         if (document->blueprint()) {
             startTypes();
         }
@@ -1772,6 +1800,7 @@ bool ScriptWorkbench::saveAll()
     }
     if (wrote) {
         scheduleCheck();
+        rescan();
         if (blueprint) {
             startTypes();
         }
@@ -1807,7 +1836,8 @@ QVariantList ScriptWorkbench::newFileMenu() const
                                 {QStringLiteral("path"), entry.path},
                                 {QStringLiteral("title"), entry.title},
                                 {QStringLiteral("detail"), entry.detail},
-                                {QStringLiteral("icon"), entry.icon}});
+                                {QStringLiteral("icon"), entry.icon},
+                                {QStringLiteral("existing"), entry.existing}});
     }
     return list;
 }
@@ -2095,9 +2125,11 @@ void ScriptWorkbench::debug(bool on)
     if (on == m_debugging) {
         return;
     }
-    if (on && (!m_canRun || !m_task.isEmpty())) {
-        emit notify(m_task.isEmpty() ? m_runNote : tr("Tasks are debugged from their logic once they are running"),
-                    QStringLiteral("warn"));
+    if (on && !debugReadyOf(m_openingComplete, m_canRun, !m_task.isEmpty(), m_debugging)) {
+        const QString why = !m_task.isEmpty()   ? tr("Tasks are debugged from their logic once they are running")
+                            : !m_openingComplete ? tr("The logic is still opening")
+                                                 : m_runNote;
+        emit notify(why, QStringLiteral("warn"));
         return;
     }
     if (on) {
@@ -2123,6 +2155,7 @@ void ScriptWorkbench::debug(bool on)
         stopDebugRecord();
     }
     emit debugChanged();
+    refreshDebugReady();
 }
 
 void ScriptWorkbench::stopDebugRecord()
@@ -2174,6 +2207,24 @@ QUrl ScriptWorkbench::debugRecordsFolder() const
     return QUrl::fromLocalFile(root);
 }
 
+QVariantList ScriptWorkbench::debugRecordList() const
+{
+    const QLocale locale;
+    QVariantList list;
+    for (const DebugRecord::Kept& record : DebugRecord::keptIn(debugRecordsRoot())) {
+        list.append(QVariantMap{{QStringLiteral("folder"), record.folder},
+                                {QStringLiteral("name"), record.name},
+                                {QStringLiteral("when"), record.madeAt.toString(Qt::ISODate)},
+                                {QStringLiteral("whenText"), locale.toString(record.madeAt, QLocale::ShortFormat)},
+                                {QStringLiteral("lengthMs"), record.lengthMs},
+                                {QStringLiteral("steps"), record.steps},
+                                {QStringLiteral("events"), record.events},
+                                {QStringLiteral("frames"), record.frames},
+                                {QStringLiteral("picture"), record.picture}});
+    }
+    return list;
+}
+
 QString ScriptWorkbench::saveDebugRecord()
 {
     if (!m_record.recording()) {
@@ -2187,6 +2238,7 @@ QString ScriptWorkbench::saveDebugRecord()
         return {};
     }
     emit notify(tr("Saved the last 5 minutes to %1").arg(QDir::toNativeSeparators(folder)), QStringLiteral("info"));
+    emit debugRecordsChanged();
     return folder;
 }
 
@@ -2438,7 +2490,9 @@ void ScriptWorkbench::sawRecordingDone(const QVariantMap& info)
     m_lastRecording = QUrl::fromLocalFile(QDir::fromNativeSeparators(folder));
     m_lastRecordingNote = tr("Recorded %1 · %2").arg(info.value(QStringLiteral("duration")).toString(),
                                                      info.value(QStringLiteral("size")).toString());
-    addConsoleLine(tr("Recorded %1; run the logic on it with Run on a recording").arg(m_lastRecordingNote),
+    addConsoleLine(tr("Recorded %1 · %2; run the logic on it with Run on a recording")
+                       .arg(info.value(QStringLiteral("duration")).toString(),
+                            info.value(QStringLiteral("size")).toString()),
                    log::Level::Info);
     emit recordingChanged();
     followRecording();
@@ -2523,8 +2577,8 @@ void ScriptWorkbench::replayFinished()
     emit replayMachines(machines);
     const bool ok = result.value(QStringLiteral("ok")).toBool();
     const QString ended = QString::number(result.value(QStringLiteral("ended")).toDouble());
-    m_replayNote = ok ? tr("Ran on %1 up to %2 ms").arg(m_replayName, ended)
-                      : tr("The logic failed on %1; the console shows why").arg(m_replayName);
+    const int operations = result.value(QStringLiteral("operations")).toInt(-1);
+    m_replayNote = replayNoteOf(operations, ok, m_replayName, ended);
     addConsoleLine(m_replayNote, ok ? log::Level::Info : log::Level::Error);
     emit replayChanged();
 }
@@ -2583,7 +2637,28 @@ void ScriptWorkbench::setColors(const QVariantMap& colors)
 
 void ScriptWorkbench::rescan()
 {
-    const ScriptTree tree = scriptTree(m_folder, m_collapsed);
+    ScriptTree tree = scriptTree(m_folder, m_collapsed);
+    const QByteArray profileBytes = profileBytesNow();
+    const input::LoadResult loaded = input::loadProfile(profileBytes.toStdString());
+    QString problem;
+    if (!loaded.ok()) {
+        const auto failed = std::ranges::find_if(loaded.diagnostics, [](const input::Diagnostic& each) {
+            return each.severity == input::Severity::Error;
+        });
+        problem = failed == loaded.diagnostics.end() || failed->detail.empty()
+                      ? QStringLiteral("the file cannot be read")
+                      : toQString(failed->detail);
+    }
+    if (problem != m_profileProblem) {
+        m_profileProblem = problem;
+        if (!problem.isEmpty()) {
+            qWarning("the profile %s cannot be read: %s",
+                     qUtf8Printable(QDir(m_folder).filePath(QStringLiteral("profile.json"))), qUtf8Printable(problem));
+        }
+    }
+    if (loaded.ok()) {
+        markKeyFiles(tree, m_folder, loaded.profile, m_collapsed);
+    }
     m_files = tree.files;
     QVariantList list;
     for (const ScriptFile& file : m_files) {
@@ -2592,7 +2667,14 @@ void ScriptWorkbench::rescan()
                                 {QStringLiteral("depth"), file.depth},
                                 {QStringLiteral("folder"), file.folder},
                                 {QStringLiteral("open"), file.open},
-                                {QStringLiteral("kind"), kindName(file)}});
+                                {QStringLiteral("kind"), kindName(file)},
+                                {QStringLiteral("keyFile"), file.keyFile},
+                                {QStringLiteral("control"), file.control},
+                                {QStringLiteral("modified"), file.keyFile && !file.keyDefault && !file.unreadable},
+                                {QStringLiteral("default"), file.keyFile && file.keyDefault},
+                                {QStringLiteral("unreadable"), file.keyFile && file.unreadable},
+                                {QStringLiteral("onDisk"), file.onDisk},
+                                {QStringLiteral("extraBlocks"), file.blocks - file.defaultBlocks}});
     }
     const bool hadLogic = m_hasLogic;
     m_hasLogic = !logicEntryIn(m_folder).isEmpty() || controlBlueprintsIn(m_folder);
@@ -2682,20 +2764,25 @@ void ScriptWorkbench::settled()
     }
 }
 
-void ScriptWorkbench::readProfile()
+QByteArray ScriptWorkbench::profileBytesNow() const
 {
     std::string contents;
     if (platform::readFile(toPath(QDir(m_folder).filePath(QStringLiteral("profile.json"))), kMostProfileBytes, contents,
                            platform::WhenBusy::GiveUp)) {
-        return;
+        return m_profileBytes;
     }
-    const QByteArray bytes(contents.data(), static_cast<qsizetype>(contents.size()));
+    return QByteArray(contents.data(), static_cast<qsizetype>(contents.size()));
+}
+
+void ScriptWorkbench::readProfile()
+{
+    const QByteArray bytes = profileBytesNow();
     if (bytes == m_profileBytes) {
         return;
     }
     const bool first = m_profileBytes.isEmpty();
     m_profileBytes = bytes;
-    const input::LoadResult loaded = input::loadProfile(contents);
+    const input::LoadResult loaded = input::loadProfile(bytes.toStdString());
     if (!loaded.ok()) {
         return;
     }
@@ -2733,6 +2820,7 @@ void ScriptWorkbench::startCheck()
     if (!QFileInfo::exists(program)) {
         m_checkNotice = tr("Problems are not checked: gs.exe is missing next to GameScrcpy");
         emit checkingChanged();
+        noteOpening();
         return;
     }
     m_checkAgain = false;
@@ -2763,7 +2851,7 @@ void ScriptWorkbench::checkFinished()
         m_checkNotice.clear();
         m_checkedPrint = m_checkPrint;
         for (ScriptProblem& problem : outcome.problems) {
-            problem.message = localizedCheckMessage(problem);
+            localizeProblem(problem);
         }
         setProblems(std::move(outcome.problems));
         break;
@@ -2872,6 +2960,31 @@ QStringList ScriptWorkbench::unsavedFiles() const
     return files;
 }
 
+QVariantMap ScriptWorkbench::saveUnsavedInto(const QString& folder) const
+{
+    QStringList written;
+    QString firstProblem;
+    bool busy = false;
+    for (const ScriptDocument* document : m_documents.all()) {
+        if (!document->dirty() || document->recorded() || document->readOnly()) {
+            continue;
+        }
+        bool busyHere = false;
+        if (!document->saveInto(folder, busyHere)) {
+            busy = busyHere;
+            if (firstProblem.isEmpty()) {
+                firstProblem = document->name();
+            }
+            continue;
+        }
+        written.append(document->path());
+    }
+    return {{QStringLiteral("ok"), firstProblem.isEmpty()},
+            {QStringLiteral("busy"), busy},
+            {QStringLiteral("written"), written},
+            {QStringLiteral("failed"), firstProblem}};
+}
+
 QVariantMap ScriptWorkbench::openScriptTexts() const
 {
     QVariantMap texts;
@@ -2914,7 +3027,11 @@ void ScriptWorkbench::showReferences(const QString& name)
 void ScriptWorkbench::startTypes()
 {
     const QString program = tool();
-    if (m_types.state() != QProcess::NotRunning || !QFileInfo::exists(program)) {
+    if (m_types.state() != QProcess::NotRunning) {
+        return;
+    }
+    if (!QFileInfo::exists(program)) {
+        noteOpening();
         return;
     }
     m_types.setWorkingDirectory(m_folder);
@@ -2946,7 +3063,6 @@ void ScriptWorkbench::refreshPhones()
     }
     refreshRun();
     followRecording();
-    noteOpening();
 }
 
 void ScriptWorkbench::refreshRun()
@@ -2987,6 +3103,17 @@ void ScriptWorkbench::refreshRun()
     m_logicState = state;
     m_lastError = error;
     emit runChanged();
+    refreshDebugReady();
+}
+
+void ScriptWorkbench::refreshDebugReady()
+{
+    const bool ready = debugReadyOf(m_openingComplete, m_canRun, !m_task.isEmpty(), m_debugging);
+    if (ready == m_debugReady) {
+        return;
+    }
+    m_debugReady = ready;
+    emit debugChanged();
 }
 
 void ScriptWorkbench::refreshThumbnail()

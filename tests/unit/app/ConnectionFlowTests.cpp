@@ -55,7 +55,7 @@ TEST_CASE("R12: the four connection steps name what the card shows and follow th
     for (const auto& [phase, step] : stages) {
         CAPTURE(step);
         const ConnectionStage shown =
-            ConnectionStage::of(phase, std::nullopt, DeviceReach::Online, DeviceState::Device, false);
+            ConnectionStage::of(phase, std::nullopt, DeviceReach::Online, false);
         REQUIRE_FALSE(shown.empty());
         CHECK(shown.step == step);
         CHECK_FALSE(shown.done);
@@ -67,13 +67,13 @@ TEST_CASE("R12: the four connection steps name what the card shows and follow th
 TEST_CASE("R12: the picture step is only done once a frame has arrived, and mirroring says which step it sits in")
 {
     const auto connected =
-        ConnectionStage::of(SessionPhase::Streaming, std::nullopt, DeviceReach::Online, DeviceState::Device, false);
+        ConnectionStage::of(SessionPhase::Streaming, std::nullopt, DeviceReach::Online, false);
     CHECK(connected.step == 3);
     CHECK_FALSE(connected.done);
     CHECK(connected.text == ConnectionStage::stepNames().value(3));
 
     const auto pictured =
-        ConnectionStage::of(SessionPhase::Streaming, std::nullopt, DeviceReach::Online, DeviceState::Device, true);
+        ConnectionStage::of(SessionPhase::Streaming, std::nullopt, DeviceReach::Online, true);
     CHECK(pictured.step == 3);
     CHECK(pictured.done);
     CHECK_FALSE(pictured.failed);
@@ -84,39 +84,37 @@ TEST_CASE("R12: a failure points at the step it stopped in, and an unlisted fail
     SessionFailure refused = failed(FailureKind::TunnelFailed);
     refused.phase = SessionPhase::Connecting;
     const ConnectionStage atConnect =
-        ConnectionStage::of(SessionPhase::Failed, refused, DeviceReach::Online, DeviceState::Device, false);
+        ConnectionStage::of(SessionPhase::Failed, refused, DeviceReach::Online, false);
     CHECK(atConnect.failed);
     CHECK(atConnect.step == 2);
 
     const ConnectionStage lost = ConnectionStage::of(SessionPhase::Failed, failed(FailureKind::ConnectionLost),
-                                                     DeviceReach::Online, DeviceState::Device, false);
+                                                     DeviceReach::Online, false);
     CHECK(lost.failed);
     CHECK(lost.step == 3);
 
     const ConnectionStage gone = ConnectionStage::of(SessionPhase::Failed, failed(FailureKind::DeviceNotFound),
-                                                     DeviceReach::Offline, DeviceState::Device, false);
+                                                     DeviceReach::Offline, false);
     CHECK(gone.failed);
     CHECK(gone.step == 0);
 
     const ConnectionStage deploy = ConnectionStage::of(SessionPhase::Failed, failed(FailureKind::DeployFailed),
-                                                       DeviceReach::Online, DeviceState::Device, false);
+                                                       DeviceReach::Online, false);
     CHECK(deploy.step == 1);
 }
 
 TEST_CASE("R12: a phone waiting for the USB debugging tap is the first step and waits there")
 {
     const ConnectionStage waiting =
-        ConnectionStage::of(SessionPhase::Idle, std::nullopt, DeviceReach::Online, DeviceState::Unauthorized, false);
+        ConnectionStage::of(SessionPhase::Idle, std::nullopt, gs::app::deviceReachOf(DeviceState::Unauthorized), false);
     REQUIRE_FALSE(waiting.empty());
     CHECK(waiting.step == 0);
     CHECK(waiting.waiting);
     CHECK_FALSE(waiting.done);
     CHECK(waiting.text.contains(QStringLiteral("authorization")));
 
-    CHECK(ConnectionStage::of(SessionPhase::Idle, std::nullopt, DeviceReach::Offline, DeviceState::Device, false)
-              .empty());
-    CHECK(ConnectionStage::of(SessionPhase::Idle, std::nullopt, DeviceReach::Online, DeviceState::Device, false)
-              .empty());
+    CHECK(ConnectionStage::of(SessionPhase::Idle, std::nullopt, DeviceReach::Offline, false).empty());
+    CHECK(ConnectionStage::of(SessionPhase::Idle, std::nullopt, DeviceReach::Online, false).empty());
 }
 
 TEST_CASE("R12: an encoder that will not encode offers the lower resolution and H.264, and nothing else")
@@ -182,7 +180,10 @@ TEST_CASE("R12: a failure another attempt may cure offers trying again, which is
     SessionFailure mismatched = failed(FailureKind::HandshakeRejected);
     CHECK(Fixes::forFailure(mismatched).front().kind == FixKind::Retry);
     mismatched.code = gs::protocol::ErrorCode::VersionMismatch;
-    CHECK(Fixes::forFailure(mismatched).empty());
+    const std::vector<FixAction> reinstall = Fixes::forFailure(mismatched);
+    REQUIRE(reinstall.size() == 1);
+    CHECK(reinstall.front().kind == FixKind::Download);
+    CHECK(reinstall.front().id == QString::fromLatin1(gs::app::kFixReinstall));
 }
 
 TEST_CASE("R12: a server component that cannot be installed is retried, or a missing one sends the user to the download")
@@ -205,13 +206,27 @@ TEST_CASE("R12: a server component that cannot be installed is retried, or a mis
     CHECK(shown.value(QStringLiteral("url")).toString() == QString::fromLatin1(gs::app::kReinstallPage));
 }
 
-TEST_CASE("R12: a failure another attempt cannot cure offers nothing, and the phone's own state is not one of them")
+TEST_CASE("R12: every failure offers at least one action, and the phone's own state is retried once it is back")
 {
+    for (auto kind = static_cast<std::uint8_t>(FailureKind::AdbUnavailable);
+         kind <= static_cast<std::uint8_t>(FailureKind::ShellUnreadable); ++kind) {
+        const FailureKind each = static_cast<FailureKind>(kind);
+        CAPTURE(static_cast<int>(each));
+        const std::vector<FixAction> actions = Fixes::forFailure(failed(each));
+        REQUIRE_FALSE(actions.empty());
+        for (const FixAction& action : actions) {
+            CHECK_FALSE(action.id.isEmpty());
+            CHECK_FALSE(action.title.isEmpty());
+        }
+    }
     for (const FailureKind kind : {FailureKind::AdbUnavailable, FailureKind::DeviceNotFound,
                                    FailureKind::DeviceUnauthorized, FailureKind::DeviceOffline,
                                    FailureKind::UnsupportedAndroid, FailureKind::ShellUnreadable}) {
         CAPTURE(static_cast<int>(kind));
-        CHECK(Fixes::forFailure(failed(kind)).empty());
+        const std::vector<FixAction> actions = Fixes::forFailure(failed(kind));
+        REQUIRE(actions.size() == 1);
+        CHECK(actions.front().kind == FixKind::Retry);
+        CHECK(actions.front().id == QString::fromLatin1(gs::app::kFixRetry));
     }
 }
 
@@ -324,6 +339,69 @@ TEST_CASE("R12: the way a session went is the way the record keeps, and the reco
     CHECK(gs::app::rememberConnected(device, LinkWay::Usb, QString(), 200));
     CHECK(device.lastLink == LinkWay::Usb);
     CHECK(device.lastAddress.empty());
+}
+
+TEST_CASE("R12: the connection method setting decides the way a phone without one of its own is reached")
+{
+    using gs::app::settings::ConnectionMethod;
+    using gs::session::TransportChoice;
+
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::AdbTunnel, false) == TransportChoice::AdbTunnel);
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::AdbTunnel, true) == TransportChoice::AdbTunnel);
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::WifiDirect, false) == TransportChoice::WifiDirect);
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::WifiDirect, true) == TransportChoice::WifiDirect);
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::Auto, false) == TransportChoice::AdbTunnel);
+    CHECK(gs::app::connectionMethodFor(ConnectionMethod::Auto, true) == TransportChoice::WifiDirect);
+}
+
+TEST_CASE("R12: the way one phone is reached comes from its own record, then the setting, and waits while it runs")
+{
+    using gs::app::RowTransport;
+    using gs::app::settings::ConnectionMethod;
+    using gs::app::settings::Transport;
+    using gs::session::TransportChoice;
+
+    RowTransport row;
+    row.wireless = false;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::AdbTunnel);
+
+    row.wireless = true;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::WifiDirect);
+
+    row.method = ConnectionMethod::AdbTunnel;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::AdbTunnel);
+
+    row.own = Transport::WifiDirect;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::WifiDirect);
+
+    row.own = Transport::AdbTunnel;
+    row.method = ConnectionMethod::Auto;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::AdbTunnel);
+
+    row.own = Transport::Auto;
+    row.wireless = false;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::Auto);
+
+    row.chosenBeforeIdentity = true;
+    row.current = TransportChoice::WifiDirect;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::WifiDirect);
+
+    row.chosenBeforeIdentity = false;
+    row.running = true;
+    row.current = TransportChoice::AdbTunnel;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::AdbTunnel);
+
+    row.running = false;
+    row.special = true;
+    row.current = TransportChoice::WifiDirect;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::WifiDirect);
+
+    row.current = TransportChoice::AdbTunnel;
+    row.special = false;
+    row.own = Transport::Default;
+    row.wireless = true;
+    row.method = ConnectionMethod::Auto;
+    CHECK(gs::app::rowTransportFor(row) == TransportChoice::WifiDirect);
 }
 
 TEST_CASE("R12: the record of the last connection is written and read again from the device file")

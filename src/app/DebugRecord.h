@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QDateTime>
 #include <QImage>
 #include <QObject>
 #include <QString>
@@ -10,6 +11,7 @@
 
 #include <deque>
 #include <functional>
+#include <vector>
 
 namespace gs::app {
 
@@ -63,6 +65,19 @@ public:
     Q_INVOKABLE void close();
     [[nodiscard]] QString codeFolder() const { return m_opened ? m_code : QString(); }
     [[nodiscard]] QString recordedFile(const QString& path) const;
+
+    struct Kept {
+        QString folder;
+        QString name;
+        QDateTime madeAt;
+        qint64 lengthMs = 0;
+        int steps = 0;
+        int events = 0;
+        int frames = 0;
+        QString picture;
+    };
+
+    [[nodiscard]] static std::vector<Kept> keptIn(const QString& root);
 
 signals:
     void changed();

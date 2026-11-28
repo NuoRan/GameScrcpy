@@ -1,6 +1,7 @@
 #include "gs/bp/Rules.h"
 
 #include "CodeTypes.h"
+#include "CompileShared.h"
 #include "Families.h"
 #include "MacroShared.h"
 #include "TimelineShared.h"
@@ -13,6 +14,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <iterator>
 #include <map>
@@ -118,6 +120,57 @@ private:
 {
     return type == "function.entry" || type == "state.entry" || type == "macro.entry" || type == "tunnel.entry"
         || type == "macro.exit" || type == "tunnel.exit";
+}
+
+std::string limitText(double value)
+{
+    if (std::floor(value) == value && std::fabs(value) < 1e15) {
+        return std::to_string(static_cast<long long>(value));
+    }
+    std::string text = std::to_string(value);
+    while (!text.empty() && text.back() == '0') {
+        text.pop_back();
+    }
+    if (!text.empty() && text.back() == '.') {
+        text.pop_back();
+    }
+    return text;
+}
+
+void add(std::vector<Diagnostic>& list, Severity severity, std::string_view code, std::string_view graph,
+         std::string_view node, std::string_view pin, std::vector<std::string> args);
+
+void checkRange(const Graph& graph, const Node& node, const PinSpec& pin, std::vector<Diagnostic>& out)
+{
+    if (!pin.min.has_value() && !pin.max.has_value()) {
+        return;
+    }
+    if (!node.values.is_object()) {
+        return;
+    }
+    const auto found = node.values.find(pin.id);
+    if (found == node.values.end() || !found->is_number()) {
+        return;
+    }
+    if (detail::wireTo(graph, node.id, pin.id) != nullptr) {
+        return;
+    }
+    const double value = found->get<double>();
+    const bool below = pin.min.has_value() && value < *pin.min;
+    const bool above = pin.max.has_value() && value > *pin.max;
+    if (!below && !above) {
+        return;
+    }
+    if (pin.min.has_value() && pin.max.has_value()) {
+        add(out, Severity::Error, "bp.valueRange", graph.id, node.id, pin.id,
+            {limitText(*pin.min), limitText(*pin.max)});
+        return;
+    }
+    if (pin.min.has_value()) {
+        add(out, Severity::Error, "bp.valueAtLeast", graph.id, node.id, pin.id, {limitText(*pin.min)});
+        return;
+    }
+    add(out, Severity::Error, "bp.valueAtMost", graph.id, node.id, pin.id, {limitText(*pin.max)});
 }
 
 [[nodiscard]] bool isImpure(const NodeSpec& spec, const Node& node)
@@ -1126,7 +1179,11 @@ void checkGraph(const Asset& asset, const Graph& graph, const Context& context,
             continue;
         }
         for (const PinSpec& pin : nodeSpec.inputs) {
-            if (pin.exec || pin.optional || asset.kind == AssetKind::Interface) {
+            if (pin.exec || asset.kind == AssetKind::Interface) {
+                continue;
+            }
+            checkRange(graph, node, pin, out);
+            if (pin.optional) {
                 continue;
             }
             if (hasWireInto(graph, node.id, pin.id) || hasValue(node, pin.id)) {

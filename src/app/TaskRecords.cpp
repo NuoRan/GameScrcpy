@@ -443,10 +443,15 @@ QString TaskRecords::begin(const QString& task, const QString& name, const QStri
                  QString::fromStdString(error.message()).toUtf8().constData());
         return {};
     }
-    m_runs.push_back(std::move(entry));
-    m_live.insert(run.id);
+    const QString id = run.id;
+    m_runs.insert(std::ranges::find_if(m_runs,
+                                       [&entry](const Summary& each) {
+                                           return each.run.startedMs < entry.run.startedMs;
+                                       }),
+                  std::move(entry));
+    m_live.insert(id);
     publish();
-    return run.id;
+    return id;
 }
 
 TaskRecords::Summary* TaskRecords::find(const QString& runId)
@@ -520,7 +525,10 @@ void TaskRecords::end(const QString& runId, const QString& result, const QString
     if (!run.steps.empty()) {
         run.steps.back().durationMs = std::max<qint64>(0, finished - run.steps.back().startedMs);
     }
-    static_cast<void>(writeRun(*summary));
+    if (!writeRun(*summary)) {
+        qWarning("the end of a run of %s cannot be written to %s", qUtf8Printable(run.name),
+                 qUtf8Printable(QDir::toNativeSeparators(pathText(summary->folder / "run.json"))));
+    }
     m_live.erase(runId);
     prune();
     publish();
@@ -711,9 +719,10 @@ bool TaskRecords::clearTask(const QString& task)
     if (kept.empty()) {
         return true;
     }
+    const quint64 serial = holdClearedRuns(std::move(kept));
     if (UndoActions* undo = UndoActions::instance()) {
-        undo->record(QStringLiteral("clear-task-history"), tr("Cleared the run records"),
-                     [this, kept = std::move(kept)] { return restoreRuns(kept); });
+        m_clearedUndo = undo->record(QStringLiteral("clear-task-history"), tr("Cleared the run records"),
+                                     [this, serial] { return restoreClearedRunsAt(serial); });
     }
     return true;
 }
@@ -730,11 +739,47 @@ bool TaskRecords::clearAll()
     if (kept.empty()) {
         return true;
     }
+    const quint64 serial = holdClearedRuns(std::move(kept));
     if (UndoActions* undo = UndoActions::instance()) {
-        undo->record(QStringLiteral("clear-task-history"), tr("Cleared all the run records"),
-                     [this, kept = std::move(kept)] { return restoreRuns(kept); });
+        m_clearedUndo = undo->record(QStringLiteral("clear-task-history"), tr("Cleared all the run records"),
+                                     [this, serial] { return restoreClearedRunsAt(serial); });
     }
     return true;
+}
+
+quint64 TaskRecords::holdClearedRuns(TaskRecordsClear kept)
+{
+    if (UndoActions* undo = UndoActions::instance(); undo != nullptr && !m_clearedUndo.isEmpty()) {
+        undo->dismiss(m_clearedUndo);
+    }
+    m_clearedUndo.clear();
+    m_cleared = std::move(kept);
+    ++m_clearedSerial;
+    emit canRestoreClearedRunsChanged();
+    return m_clearedSerial;
+}
+
+QString TaskRecords::restoreClearedRuns()
+{
+    if (m_cleared.runs.empty()) {
+        return {};
+    }
+    if (UndoActions* undo = UndoActions::instance(); undo != nullptr && !m_clearedUndo.isEmpty()) {
+        undo->dismiss(m_clearedUndo);
+    }
+    m_clearedUndo.clear();
+    TaskRecordsClear kept = std::move(m_cleared);
+    m_cleared = {};
+    emit canRestoreClearedRunsChanged();
+    return restoreRuns(kept);
+}
+
+QString TaskRecords::restoreClearedRunsAt(quint64 serial)
+{
+    if (m_cleared.runs.empty() || serial != m_clearedSerial) {
+        return {};
+    }
+    return restoreClearedRuns();
 }
 
 TaskRecordsClear TaskRecords::keepRuns(const QString& task)
@@ -767,8 +812,8 @@ TaskRecordsClear TaskRecords::keepRuns(const QString& task)
             kept.problem = ProblemText::of("trash.move-failed", {each.run.name}).summary;
             break;
         }
-        const TrashPut put = m_trash->keepQuiet(pathText(each.folder), QStringLiteral("task-records"),
-                                                each.run.name, each.run.phone);
+        const TrashPut put = m_trash->keep(pathText(each.folder), QStringLiteral("task-records"), each.run.name,
+                                           each.run.phone, {}, false);
         if (!put.ok()) {
             kept.problem = put.problem;
             break;
@@ -780,7 +825,7 @@ TaskRecordsClear TaskRecords::keepRuns(const QString& task)
         setProblem(kept.problem);
         if (m_trash != nullptr) {
             for (std::size_t j = 0; j < moved.size(); ++j) {
-                const TrashRestore returned = m_trash->putBack(moved[j].trashId);
+                const TrashRestore returned = m_trash->restoreTraced(moved[j].trashId);
                 if (!returned.ok()) {
                     qWarning("a run folder put in Recently deleted could not be put back: %s",
                              qUtf8Printable(returned.problem));
@@ -819,7 +864,7 @@ QString TaskRecords::restoreRuns(const TaskRecordsClear& kept)
     }
     QString problem;
     for (const TaskRecordsClear::Kept& each : kept.runs) {
-        const TrashRestore back = m_trash->putBack(each.trashId);
+        const TrashRestore back = m_trash->restoreTraced(each.trashId);
         if (!back.ok()) {
             if (problem.isEmpty()) {
                 problem = back.problem;
@@ -827,7 +872,29 @@ QString TaskRecords::restoreRuns(const TaskRecordsClear& kept)
             continue;
         }
         if (find(each.run.id) == nullptr) {
-            m_runs.push_back(Summary{.run = each.run, .folder = toPath(back.path)});
+            TaskRunRecord run = each.run;
+            bool moved = false;
+            for (TaskRunStep& step : run.steps) {
+                if (step.frame.isEmpty()) {
+                    continue;
+                }
+                const std::filesystem::path name = toPath(step.frame).filename();
+                const std::filesystem::path here = toPath(back.path) / name;
+                std::error_code present;
+                if (std::filesystem::is_regular_file(here, present) && !present && pathText(here) != step.frame) {
+                    step.frame = pathText(here);
+                    moved = true;
+                }
+            }
+            m_runs.push_back(Summary{.run = std::move(run), .folder = toPath(back.path)});
+            if (moved && !writeRun(m_runs.back())) {
+                qWarning("the run of %s came back to %s, but its run.json cannot be written with the new picture "
+                         "paths",
+                         qUtf8Printable(each.run.name), qUtf8Printable(QDir::toNativeSeparators(back.path)));
+                if (problem.isEmpty()) {
+                    problem = ProblemText::of("task-records.restore-unsaved", {each.run.name}).summary;
+                }
+            }
         }
     }
     std::ranges::stable_sort(m_runs, [](const Summary& left, const Summary& right) {

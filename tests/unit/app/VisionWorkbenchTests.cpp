@@ -871,3 +871,98 @@ TEST_CASE("R10: deleting a region that a template and a colour look inside is un
     CHECK(rig.saved().findColor("Color 1")->region == "Region 1");
     CHECK(rig.read(QStringLiteral("res/Template 1.png")) == pictureBefore);
 }
+
+TEST_CASE("R12: two vision workbenches on one folder keep their own pictures, so closing one leaves the other whole")
+{
+    const Application app;
+    const FramePtr picture = buttons();
+    const auto snapshots = std::make_shared<media::FrameSnapshots>();
+    snapshots->offer(*picture, 1000, 1);
+    Bench rig(snapshots);
+    VisionWorkbench& first = *rig.bench;
+    first.setFrozen(true);
+    REQUIRE(waitFor([&] { return first.frozen(); }));
+    REQUIRE(first.addTemplate(0.2, 0.25, 0.2, 0.15) == QStringLiteral("Template 1"));
+    const QString frozenKey = first.frozenKey();
+    const QString firstKey = first.templates().front().toMap().value(QStringLiteral("picture")).toString();
+    REQUIRE_FALSE(frozenKey.isEmpty());
+    REQUIRE_FALSE(firstKey.isEmpty());
+
+    VisionSetup setup{.profileId = QStringLiteral("daily"),
+                      .profileName = QStringLiteral("Daily"),
+                      .folder = rig.folder(),
+                      .phone = QString()};
+    auto second = std::make_unique<VisionWorkbench>(std::move(setup));
+    REQUIRE(second->templates().size() == 1);
+    const QString secondKey = second->templates().front().toMap().value(QStringLiteral("picture")).toString();
+    REQUIRE_FALSE(secondKey.isEmpty());
+    CHECK(secondKey != firstKey);
+
+    VisionImageProvider provider;
+    QSize size;
+    CHECK_FALSE(provider.requestImage(firstKey, &size, QSize()).isNull());
+    CHECK_FALSE(provider.requestImage(secondKey, &size, QSize()).isNull());
+
+    second.reset();
+    CHECK_FALSE(provider.requestImage(firstKey, &size, QSize()).isNull());
+    CHECK(provider.requestImage(secondKey, &size, QSize()).isNull());
+}
+
+TEST_CASE("R12: changes a workbench could not save are written into another folder, and the workbench and its own folder stay as they were")
+{
+    const Application app;
+    const FramePtr picture = buttons();
+    const auto snapshots = std::make_shared<media::FrameSnapshots>();
+    snapshots->offer(*picture, 1000, 1);
+    Bench rig(snapshots);
+    VisionWorkbench& bench = *rig.bench;
+    bench.setFrozen(true);
+    REQUIRE(waitFor([&] { return bench.frozen(); }));
+    REQUIRE(bench.addTemplate(0.2, 0.25, 0.2, 0.15) == QStringLiteral("Template 1"));
+    REQUIRE(bench.addPoint(0.5, 0.5) == QStringLiteral("Point 1"));
+    REQUIRE(bench.saved());
+    const QByteArray cut = rig.read(QStringLiteral("res/Template 1.png"));
+    REQUIRE_FALSE(cut.isEmpty());
+
+    QTemporaryDir other;
+    REQUIRE(other.isValid());
+    const std::filesystem::path copy = std::filesystem::path(other.path().toStdWString()) / "copy";
+    std::filesystem::copy(rig.folder(), copy, std::filesystem::copy_options::recursive);
+    const QByteArray broken = QByteArrayLiteral("{\"format\": \"gamescrcpy.resources\"");
+    rig.write(QStringLiteral("res/resources.json"), broken);
+
+    CHECK(bench.rename(QStringLiteral("template"), QStringLiteral("Template 1"), QStringLiteral("开始按钮")).isEmpty());
+    CHECK(bench.addPoint(0.25, 0.75) == QStringLiteral("Point 2"));
+    REQUIRE_FALSE(bench.saved());
+    const script::Resources unsaved = bench.resources();
+
+    const QVariantMap moved = bench.saveUnsavedInto(QString::fromStdWString(copy.wstring()));
+    CHECK(moved.value(QStringLiteral("ok")).toBool());
+    CHECK_FALSE(moved.value(QStringLiteral("busy")).toBool());
+    const script::LoadedResources written = script::loadResources(copy / "res" / "resources.json");
+    REQUIRE(written);
+    CHECK(*written == unsaved);
+    QFile renamed(QString::fromStdWString((copy / "res").wstring()) + QStringLiteral("/开始按钮.png"));
+    REQUIRE(renamed.open(QIODevice::ReadOnly));
+    CHECK(renamed.readAll() == cut);
+    CHECK_FALSE(std::filesystem::exists(copy / "res" / "Template 1.png"));
+
+    CHECK_FALSE(bench.saved());
+    CHECK(bench.resources() == unsaved);
+    CHECK(rig.read(QStringLiteral("res/resources.json")) == broken);
+    CHECK(rig.has(QStringLiteral("Template 1.png")));
+    CHECK_FALSE(rig.has(QStringLiteral("开始按钮.png")));
+}
+
+TEST_CASE("R12: a workbench with nothing unsaved writes nothing into another folder")
+{
+    const Application app;
+    Bench rig;
+    REQUIRE(rig.bench->addPoint(0.5, 0.5) == QStringLiteral("Point 1"));
+    REQUIRE(rig.bench->saved());
+    QTemporaryDir other;
+    REQUIRE(other.isValid());
+    const QVariantMap moved = rig.bench->saveUnsavedInto(other.path());
+    CHECK(moved.value(QStringLiteral("ok")).toBool());
+    CHECK_FALSE(std::filesystem::exists(std::filesystem::path(other.path().toStdWString()) / "res"));
+}

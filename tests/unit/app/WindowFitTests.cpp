@@ -105,3 +105,84 @@ TEST_CASE("R12: a window size is sent once the drag has ended, never during it, 
     CHECK(windowSizeToSend(false, {1601, 900}, {1600, 900}) == std::optional<QSize>(QSize(1601, 900)));
     CHECK_FALSE(windowSizeToSend(false, {}, {}).has_value());
 }
+
+TEST_CASE("R12: a window whose size something else picked does not resize itself to the picture")
+{
+    using gs::app::WindowSizing;
+    CHECK(gs::app::pictureOwnsWindowSize(WindowSizing{.resizable = true, .callerSized = false}));
+    CHECK_FALSE(gs::app::pictureOwnsWindowSize(WindowSizing{.resizable = false, .callerSized = false}));
+    CHECK_FALSE(gs::app::pictureOwnsWindowSize(WindowSizing{.resizable = true, .callerSized = true}));
+    CHECK_FALSE(gs::app::pictureOwnsWindowSize(gs::app::advance(WindowSizing{.resizable = true},
+                                                                gs::app::SizingEvent::Pin)));
+}
+
+TEST_CASE("R12: the size of a mirror window belongs to the picture until tiling or the user takes it over")
+{
+    using gs::app::advance;
+    using gs::app::pictureOwnsWindowSize;
+    using gs::app::SizingEvent;
+    using gs::app::WindowSizing;
+
+    WindowSizing sizing{.resizable = true};
+    CHECK(pictureOwnsWindowSize(sizing));
+
+    sizing = advance(sizing, SizingEvent::Pin);
+    CHECK_FALSE(pictureOwnsWindowSize(sizing));
+    sizing = advance(sizing, SizingEvent::Pin);
+    CHECK_FALSE(pictureOwnsWindowSize(sizing));
+    sizing = advance(sizing, SizingEvent::Unpin);
+    CHECK(pictureOwnsWindowSize(sizing));
+
+    CHECK_FALSE(pictureOwnsWindowSize(WindowSizing{.resizable = false}));
+    CHECK_FALSE(advance(WindowSizing{.resizable = false}, SizingEvent::Unpin).callerSized);
+}
+
+TEST_CASE("R12: a size the grid window did not fit itself counts as the user's, however it was chosen")
+{
+    using gs::app::sizeChosenElsewhere;
+    CHECK(sizeChosenElsewhere(QSize(900, 700), QSize(1200, 800)));
+    CHECK_FALSE(sizeChosenElsewhere(QSize(1200, 800), QSize(1200, 800)));
+    CHECK_FALSE(sizeChosenElsewhere(QSize(1200, 800), QSize()));
+    CHECK_FALSE(sizeChosenElsewhere(QSize(), QSize(1200, 800)));
+    CHECK(sizeChosenElsewhere(QSize(1200, 800), QSize(1201, 800)));
+}
+
+TEST_CASE("R12: a work area in logical pixels becomes whole native pixels without losing a row")
+{
+    using gs::app::frameInPixels;
+    const QPoint origin(0, 0);
+    CHECK(frameInPixels(QRect(0, 0, 2048, 1104), 1.25, origin) == QRect(0, 0, 2560, 1380));
+    CHECK(frameInPixels(QRect(0, 0, 1920, 1040), 1.0, origin) == QRect(0, 0, 1920, 1040));
+    CHECK(frameInPixels(QRect(0, 0, 100, 100), 0.0, origin) == QRect(0, 0, 100, 100));
+
+    const QRect tile = frameInPixels(QRect(0, 0, 2048, 1104), 1.25, origin);
+    CHECK(tile.top() == 0);
+    CHECK(tile.bottom() == 1379);
+    CHECK(tile.width() == 2560);
+
+    CHECK(frameInPixels(QRect(0, 1, 2048, 1103), 1.25, origin) == QRect(0, 1, 2560, 1379));
+    CHECK(frameInPixels(QRect(0, 0, 1, 1), 1.25, origin) == QRect(0, 0, 1, 1));
+}
+
+TEST_CASE("R12: a second screen keeps its own place, so only the size of a tile is scaled")
+{
+    using gs::app::frameInPixels;
+    const QRect right(1920, 0, 2560, 1400);
+    const QRect tile = frameInPixels(right, 1.75, right.topLeft());
+    CHECK(tile.topLeft() == QPoint(1920, 0));
+    CHECK(tile.width() == 4480);
+    CHECK(tile.height() == 2450);
+
+    const QRect half = frameInPixels(QRect(1920, 0, 1280, 700), 1.75, right.topLeft());
+    CHECK(half.topLeft() == QPoint(1920, 0));
+    CHECK(half.width() == 2240);
+    CHECK(half.height() == 1225);
+
+    const QRect below(0, 1400, 1920, 1080);
+    const QRect lower = frameInPixels(QRect(0, 1400, 1920, 1080), 1.5, below.topLeft());
+    CHECK(lower.topLeft() == QPoint(0, 1400));
+    CHECK(lower.width() == 2880);
+    CHECK(lower.height() == 1620);
+
+    CHECK(frameInPixels(QRect(1920, 0, 100, 100), 1.0, right.topLeft()) == QRect(1920, 0, 100, 100));
+}

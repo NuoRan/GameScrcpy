@@ -510,30 +510,90 @@ void Commands::resetShortcut(const QString& id)
     storeShortcuts();
 }
 
-void Commands::resetAllShortcuts()
+QVariantMap Commands::resetAllShortcuts()
 {
     const std::size_t kept = std::erase_if(
         m_kept, [this](const auto& entry) { return m_table.find(QString::fromStdString(entry.first)) != nullptr; });
     if (m_user.empty() && kept == 0) {
-        return;
+        return {};
     }
     const ShortcutMap before = m_user;
     const ShortcutMap keptBefore = m_kept;
     m_user.clear();
     rebuildShortcuts();
     storeShortcuts();
-    if (UndoActions* undo = UndoActions::instance()) {
-        const ShortcutMap snapshot = before;
-        const ShortcutMap keptSnapshot = keptBefore;
-        undo->record(QStringLiteral("reset-all-shortcuts"), tr("Restored the default shortcuts"), [this, snapshot,
-                                                                                               keptSnapshot] {
-            m_user = snapshot;
-            m_kept = keptSnapshot;
-            rebuildShortcuts();
-            storeShortcuts();
-            return QString{};
-        });
+    UndoActions* undo = UndoActions::instance();
+    if (undo == nullptr) {
+        return {};
     }
+    const QString text = tr("Restored the default shortcuts");
+    const ShortcutMap snapshot = before;
+    const ShortcutMap keptSnapshot = keptBefore;
+    const QString id = undo->record(QStringLiteral("reset-all-shortcuts"), text, [this, snapshot, keptSnapshot] {
+        m_user = snapshot;
+        m_kept = keptSnapshot;
+        rebuildShortcuts();
+        storeShortcuts();
+        return QString{};
+    });
+    return {{QStringLiteral("id"), id}, {QStringLiteral("text"), text}};
+}
+
+bool Commands::groupCustomized(bool device) const
+{
+    const auto& commands = m_table.all();
+    for (const Command& command : commands) {
+        if ((command.target == CommandTarget::Device) != device) {
+            continue;
+        }
+        const std::string id = command.id.toStdString();
+        if (m_user.contains(id) || m_kept.contains(id)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+QVariantMap Commands::resetShortcutGroup(bool device, const QString& title)
+{
+    ShortcutMap before;
+    ShortcutMap keptBefore;
+    for (const Command& command : m_table.all()) {
+        if ((command.target == CommandTarget::Device) != device) {
+            continue;
+        }
+        const std::string id = command.id.toStdString();
+        if (const auto user = m_user.find(id); user != m_user.end()) {
+            before.insert_or_assign(id, user->second);
+            m_user.erase(user);
+        }
+        if (const auto kept = m_kept.find(id); kept != m_kept.end()) {
+            keptBefore.insert_or_assign(id, kept->second);
+            m_kept.erase(kept);
+        }
+    }
+    if (before.empty() && keptBefore.empty()) {
+        return {};
+    }
+    rebuildShortcuts();
+    storeShortcuts();
+    UndoActions* undo = UndoActions::instance();
+    if (undo == nullptr) {
+        return {};
+    }
+    const QString text = tr("Restored the default shortcuts of %1").arg(title);
+    const QString id = undo->record(QStringLiteral("reset-shortcut-group"), text, [this, before, keptBefore] {
+        for (const auto& [command, keys] : before) {
+            m_user.insert_or_assign(command, keys);
+        }
+        for (const auto& [command, keys] : keptBefore) {
+            m_kept.insert_or_assign(command, keys);
+        }
+        rebuildShortcuts();
+        storeShortcuts();
+        return QString{};
+    });
+    return {{QStringLiteral("id"), id}, {QStringLiteral("text"), text}};
 }
 
 void Commands::refresh()

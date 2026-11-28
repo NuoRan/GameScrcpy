@@ -9,8 +9,12 @@
 #include "ExtensionIcons.h"
 #include "NativeExtensions.h"
 #include "ProfileEditor.h"
+#include "ProblemText.h"
 #include "QtConversions.h"
+#include "ScriptRuntime.h"
 #include "ThemeTokens.h"
+#include "Trash.h"
+#include "UndoActions.h"
 
 #include <gs/base/BuildInfo.h>
 #include <gs/base/JsonNesting.h>
@@ -29,6 +33,7 @@
 #include <nlohmann/json.hpp>
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QImageReader>
 #include <QJSEngine>
 #include <QMetaType>
@@ -365,6 +370,7 @@ QVariantMap hostProblem(ext::Severity severity, const QString& code, const QStri
             {QStringLiteral("code"), code},
             {QStringLiteral("path"), QString()},
             {QStringLiteral("detail"), detail},
+            {QStringLiteral("summary"), ProblemText::of(code.toStdString(), {}, detail).summary},
             {QStringLiteral("hint"), hint}};
 }
 
@@ -432,6 +438,7 @@ QVariantList problemList(const std::vector<ext::Diagnostic>& diagnostics)
                                     {QStringLiteral("path"), QString()},
                                     {QStringLiteral("detail"),
                                      QStringLiteral("%1 more").arg(diagnostics.size() - kMostListed)},
+                                    {QStringLiteral("summary"), ProblemText::of("more-problems").summary},
                                     {QStringLiteral("hint"), QString()}});
             break;
         }
@@ -439,6 +446,9 @@ QVariantList problemList(const std::vector<ext::Diagnostic>& diagnostics)
                                 {QStringLiteral("code"), toQString(ext::codeName(diagnostic.code))},
                                 {QStringLiteral("path"), QString::fromStdString(diagnostic.path)},
                                 {QStringLiteral("detail"), QString::fromStdString(diagnostic.detail)},
+                                {QStringLiteral("summary"),
+                                 ProblemText::of(ext::codeName(diagnostic.code), {}, QString::fromStdString(diagnostic.detail))
+                                     .summary},
                                 {QStringLiteral("hint"), hintOf(diagnostic.code)}});
     }
     return list;
@@ -1863,6 +1873,25 @@ void ExtensionHost::resetDeviceValue(const QString& device, const QString& path)
     }
 }
 
+void ExtensionHost::resetValue(const QString& path)
+{
+    const std::optional<SettingTarget> target = targetOf(path);
+    const ext::SettingDeclaration* setting =
+        target ? declarationOf(target->id, target->key) : nullptr;
+    if (setting == nullptr) {
+        return;
+    }
+    settings::ExtensionStates states = m_settings.extensions();
+    const auto found = states.find(target->id);
+    if (found == states.end() || found->second.values.erase(target->key) == 0) {
+        return;
+    }
+    m_settings.setExtensions(states);
+    emit filtersChanged();
+    emit valuesChanged();
+    publishSettingsChanged({QString::fromStdString(target->key)}, {}, QString::fromStdString(target->id));
+}
+
 bool ExtensionHost::enable(const QString& id, bool on)
 {
     return setEnabled(id.toStdString(), on);
@@ -1896,20 +1925,42 @@ bool ExtensionHost::removeFolder(const QString& folder)
                                    : extension.directory.parent_path().filename() == pathOf(wantedId));
     });
     const fs::path directory = found->directory;
-    std::error_code error;
-    fs::remove_all(directory, error);
-    const bool removed = !error;
-    if (removed) {
-        fs::remove(directory.parent_path(), error);
-        if (!others) {
-            forget(wantedId);
+    const QString name = found->manifest
+                             ? extensionText(*found->manifest, "name", found->manifest->name,
+                                             m_settings.interfaceLanguage())
+                             : QString::fromStdWString(directory.parent_path().filename().wstring());
+    Trash* trash = Trash::instance();
+    if (trash == nullptr) {
+        std::error_code error;
+        fs::remove_all(directory, error);
+        if (error) {
+            return false;
         }
+        fs::remove(directory.parent_path(), error);
+    } else {
+        const TrashPut put = trash->keep(QString::fromStdWString(directory.wstring()), QStringLiteral("extension"),
+                                         name, QString::fromStdString(wantedId), QJsonObject{}, false, QVariantMap{});
+        if (!put.ok()) {
+            return false;
+        }
+        recordRemoveUndo(put.id, name);
+    }
+    if (!others) {
+        forget(wantedId);
     }
     reload();
     if (!installed(wantedId)) {
         forgetContainer(wantedId);
     }
-    return removed;
+    return true;
+}
+
+void ExtensionHost::recordRemoveUndo(const QString& trashId, const QString& name)
+{
+    if (UndoActions* undo = UndoActions::instance()) {
+        undo->record(QStringLiteral("remove-extension"), tr("Removed “%1”").arg(name),
+                     [this, trashId] { return restoreFromTrash(trashId); });
+    }
 }
 
 bool ExtensionHost::isLocalFile(const QString& fileOrUrl) const
@@ -2842,27 +2893,184 @@ bool ExtensionHost::uninstall(const std::string& id, const ext::Version& version
     if (found == m_extensions.end() || found->builtin) {
         return false;
     }
+    const ext::Manifest manifest = *found->manifest;
     const bool others = std::ranges::any_of(m_extensions, [&](const Extension& extension) {
         return extension.manifest && extension.manifest->id == id && extension.manifest->version != version;
     });
-    settings::ExtensionStates states = m_settings.extensions();
+    const bool retired = m_native != nullptr && found->active && manifest.contributes.native;
+    if (retired) {
+        emit nativeRetiring(QString::fromUtf8(id.data(), static_cast<qsizetype>(id.size())));
+    }
+    const QString problem = uninstallIntoTrash(id, version);
+    if (!problem.isEmpty()) {
+        if (!fs::exists(ext::installedDirectory(m_roots.user, id, version))) {
+            reload();
+            emit filtersChanged();
+        } else if (retired) {
+            emit nativeRetired();
+        }
+        return false;
+    }
     if (!others) {
+        settings::ExtensionStates states = m_settings.extensions();
         states.erase(id);
+        m_settings.setExtensions(states);
         forgetConsent(id);
         static_cast<void>(ext::forgetPublisher(m_roots.user, id));
-    } else if (const auto state = states.find(id); state != states.end() && state->second.version == version.text()) {
-        state->second.version.clear();
+        resolve();
+        emit filtersChanged();
+    } else {
+        settings::ExtensionStates states = m_settings.extensions();
+        if (const auto state = states.find(id); state != states.end() && state->second.version == version.text()) {
+            state->second.version.clear();
+        }
+        m_settings.setExtensions(states);
+        resolve();
+        emit filtersChanged();
     }
-    m_settings.setExtensions(states);
-    resolve();
-    emit filtersChanged();
-    const bool removed = ext::removeInstalled(m_roots.user, id, version);
     reload();
     if (!installed(id)) {
         forgetContainer(id);
     }
     emit filtersChanged();
-    return removed;
+    emit extensionsChanged();
+    return true;
+}
+
+QString ExtensionHost::uninstallIntoTrash(const std::string& id, const ext::Version& version)
+{
+    Trash* trash = Trash::instance();
+    if (trash == nullptr) {
+        const fs::path target = ext::installedDirectory(m_roots.user, id, version);
+        std::error_code error;
+        fs::remove_all(target, error);
+        if (error) {
+            return ProblemText::of("trash.move-failed", {nameOf(id)}).summary;
+        }
+        std::error_code ignored;
+        fs::remove(target.parent_path(), ignored);
+        return {};
+    }
+
+    const fs::path target = ext::installedDirectory(m_roots.user, id, version);
+    const bool lastVersion = std::ranges::none_of(m_extensions, [&](const Extension& extension) {
+        return extension.manifest && extension.manifest->id == id && extension.manifest->version != version;
+    });
+    QJsonObject snapshot;
+    if (lastVersion) {
+        const settings::ExtensionStates& states = m_settings.extensions();
+        const auto state = states.find(id);
+        if (state != states.end()) {
+            settings::Settings held;
+            held.extensions.emplace(id, state->second);
+            snapshot.insert(QStringLiteral("settings"), QString::fromStdString(settings::save(held)));
+        }
+        settings::Devices heldDevices;
+        for (const auto& [device, deviceSettings] : m_settings.devices()) {
+            const auto foundExtension = deviceSettings.extensions.find(id);
+            if (foundExtension == deviceSettings.extensions.end()) {
+                continue;
+            }
+            settings::DeviceSettings kept;
+            kept.extensions.emplace(id, foundExtension->second);
+            heldDevices.byId.emplace(device, std::move(kept));
+        }
+        if (!heldDevices.byId.empty()) {
+            snapshot.insert(QStringLiteral("devices"), QString::fromStdString(settings::save(heldDevices)));
+        }
+        const fs::path store = m_roots.data / "script-store";
+        if (!store.empty() && fs::exists(store)) {
+            const fs::path folder = extensionStoreFolder(store, QString::fromStdString(id));
+            if (!folder.empty() && fs::exists(folder)) {
+                snapshot.insert(QStringLiteral("store"),
+                                QDir::toNativeSeparators(QString::fromStdWString(folder.wstring())));
+            }
+        }
+    }
+
+    QVariantMap also;
+    if (lastVersion && snapshot.contains(QStringLiteral("store"))) {
+        also.insert(QStringLiteral("store"), snapshot.value(QStringLiteral("store")).toString());
+    }
+    const TrashPut put = trash->keep(QString::fromStdWString(target.wstring()), QStringLiteral("extension"),
+                                     nameOf(id), QString::fromStdString(id), snapshot, false, also);
+    if (!put.ok()) {
+        return put.problem;
+    }
+    if (lastVersion) {
+        recordRemoveUndo(put.id, nameOf(id));
+    }
+    return {};
+}
+
+QString ExtensionHost::restoreFromTrash(const QString& trashId)
+{
+    Trash* trash = Trash::instance();
+    if (trash == nullptr) {
+        return ProblemText::of("trash.restore-gone").summary;
+    }
+    const QVariantMap extra = trash->extraOf(trashId);
+    QString removedName;
+    QString removedOwner;
+    for (const TrashEntry& entry : trash->entries()) {
+        if (entry.id == trashId) {
+            removedName = entry.name;
+            removedOwner = entry.owner;
+            break;
+        }
+    }
+    const TrashRestore outcome = trash->restoreTraced(trashId);
+    if (!outcome.ok()) {
+        reload();
+        emit filtersChanged();
+        emit extensionsChanged();
+        return outcome.problem;
+    }
+    QStringList lost;
+    if (const QString settingsText = extra.value(QStringLiteral("settings")).toString(); !settingsText.isEmpty()) {
+        const settings::Loaded<settings::Settings> loaded =
+            settings::load<settings::Settings>(settingsText.toStdString());
+        if (loaded.usable) {
+            settings::ExtensionStates states = m_settings.extensions();
+            for (const auto& [id, state] : loaded.document.extensions) {
+                states.insert_or_assign(id, state);
+            }
+            m_settings.setExtensions(states);
+        } else {
+            log::warning("ext", "{}: its settings cannot be read back from {}", removedOwner.toStdString(),
+                         trashId.toStdString());
+            lost.append(tr("its settings"));
+        }
+    }
+    if (const QString devicesText = extra.value(QStringLiteral("devices")).toString(); !devicesText.isEmpty()) {
+        const settings::Loaded<settings::Devices> loaded =
+            settings::load<settings::Devices>(devicesText.toStdString());
+        if (loaded.usable) {
+            for (const auto& [device, kept] : loaded.document.byId) {
+                settings::DeviceSettings deviceSettings = m_settings.device(device);
+                for (const auto& [id, extension] : kept.extensions) {
+                    deviceSettings.extensions.insert_or_assign(id, extension);
+                }
+                m_settings.setDevice(device, deviceSettings);
+            }
+        } else {
+            log::warning("ext", "{}: its per-device settings cannot be read back from {}",
+                         removedOwner.toStdString(), trashId.toStdString());
+            lost.append(tr("its per-device settings"));
+        }
+    }
+    reload();
+    emit filtersChanged();
+    emit extensionsChanged();
+    QStringList stayed;
+    for (const QString& key : outcome.left) {
+        stayed.append(key == QStringLiteral("store") ? tr("its script data") : key);
+    }
+    stayed.append(lost);
+    if (!stayed.isEmpty()) {
+        return ProblemText::of("extension.restore-partly", {removedName, stayed.join(QStringLiteral(", "))}).summary;
+    }
+    return {};
 }
 
 void ExtensionHost::reload()

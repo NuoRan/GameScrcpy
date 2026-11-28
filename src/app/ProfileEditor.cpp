@@ -914,14 +914,18 @@ QVariantMap ProfileEditor::unsavedSummary() const
     keys += static_cast<int>(now.controls.size() - shared);
     keys += static_cast<int>(m_saved.controls.size() - shared);
     const QStringList unsaved = unsavedLogicFiles();
+    const QStringList component = componentUnsavedFiles();
+    const int componentFiles = component.isEmpty() ? (componentLogicDirty() ? 1 : 0)
+                                                   : static_cast<int>(component.size());
     summary.insert(QStringLiteral("keys"), keys);
-    summary.insert(QStringLiteral("logicFiles"), static_cast<int>(unsaved.size()));
+    summary.insert(QStringLiteral("logicFiles"), static_cast<int>(unsaved.size()) + componentFiles);
+    summary.insert(QStringLiteral("vision"), visionDirty());
     return summary;
 }
 
 bool ProfileEditor::dirty() const
 {
-    return !(profile() == m_saved);
+    return !(profile() == m_saved) || visionDirty() || componentLogicDirty();
 }
 
 QStringList ProfileEditor::conflictingIds() const
@@ -1519,6 +1523,47 @@ QStringList ProfileEditor::unsavedLogicFiles() const
     QObject* bench = m_logic.data();
     if (bench != nullptr
         && !QMetaObject::invokeMethod(bench, "unsavedFiles", Qt::DirectConnection, Q_RETURN_ARG(QStringList, files))) {
+        files.clear();
+    }
+    return files;
+}
+
+QVariantMap ProfileEditor::saveUnsavedLogicInto(const QString& folder) const
+{
+    QVariantMap moved{{QStringLiteral("ok"), true}, {QStringLiteral("busy"), false}};
+    QObject* bench = m_logic.data();
+    if (bench == nullptr || unsavedLogicFiles().isEmpty()) {
+        return moved;
+    }
+    if (!QMetaObject::invokeMethod(bench, "saveUnsavedInto", Qt::DirectConnection, Q_RETURN_ARG(QVariantMap, moved),
+                                   Q_ARG(QString, folder))) {
+        moved = {{QStringLiteral("ok"), false}, {QStringLiteral("busy"), false}};
+    }
+    return moved;
+}
+
+QVariantMap ProfileEditor::saveUnsavedVisionInto(const QString& folder) const
+{
+    QVariantMap moved{{QStringLiteral("ok"), true}, {QStringLiteral("busy"), false}};
+    QObject* bench = m_vision.data();
+    if (bench == nullptr || !visionDirty()) {
+        return moved;
+    }
+    if (!QMetaObject::invokeMethod(bench, "saveUnsavedInto", Qt::DirectConnection, Q_RETURN_ARG(QVariantMap, moved),
+                                   Q_ARG(QString, folder))) {
+        moved = {{QStringLiteral("ok"), false}, {QStringLiteral("busy"), false}};
+    }
+    return moved;
+}
+
+QStringList ProfileEditor::componentUnsavedFiles() const
+{
+    QStringList files;
+    QObject* bench = m_componentLogic.data();
+    if (bench == nullptr) {
+        return files;
+    }
+    if (!QMetaObject::invokeMethod(bench, "unsavedFiles", Qt::DirectConnection, Q_RETURN_ARG(QStringList, files))) {
         files.clear();
     }
     return files;
@@ -2890,10 +2935,172 @@ void ProfileEditor::attachLogic(QObject* logic)
         logic->setParent(this);
     }
     m_logic = logic;
-    if (m_logic == nullptr) {
+    if (m_logic == nullptr && m_componentLogic == nullptr) {
         m_logicShown = false;
     }
     emit logicShownChanged();
+    emit logicScopeChanged();
+}
+
+void ProfileEditor::setVision(QString blocked)
+{
+    if (blocked == m_visionBlocked) {
+        return;
+    }
+    m_visionBlocked = std::move(blocked);
+    emit visionChanged();
+}
+
+bool ProfileEditor::visionDirty() const
+{
+    QObject* bench = m_vision.data();
+    return bench != nullptr && !bench->property("saved").toBool();
+}
+
+bool ProfileEditor::saveVision()
+{
+    QObject* bench = m_vision.data();
+    if (bench == nullptr) {
+        return true;
+    }
+    bool saved = false;
+    if (!QMetaObject::invokeMethod(bench, "save", Qt::DirectConnection, Q_RETURN_ARG(bool, saved)) || !saved) {
+        const QString problem = bench->property("problem").toString();
+        emit visionProblem(problem.isEmpty() ? tr("The vision resources of %1 could not be saved").arg(profileName())
+                                             : problem);
+    }
+    return saved;
+}
+
+void ProfileEditor::discardVision()
+{
+    QObject* bench = m_vision.data();
+    if (bench == nullptr) {
+        return;
+    }
+    static_cast<void>(QMetaObject::invokeMethod(bench, "discardChanges", Qt::DirectConnection));
+    emit visionDirtyChanged();
+    emit changed();
+}
+
+void ProfileEditor::attachVision(QObject* vision)
+{
+    if (vision == m_vision) {
+        return;
+    }
+    if (m_vision != nullptr) {
+        disconnect(m_vision, nullptr, this, nullptr);
+    }
+    if (vision != nullptr) {
+        vision->setParent(this);
+    }
+    m_vision = vision;
+    if (m_vision == nullptr) {
+        m_visionShown = false;
+    } else {
+        connect(m_vision, SIGNAL(savedChanged()), this, SIGNAL(visionDirtyChanged()));
+        connect(m_vision, SIGNAL(savedChanged()), this, SIGNAL(changed()));
+    }
+    emit visionShownChanged();
+    emit visionDirtyChanged();
+    emit changed();
+}
+
+bool ProfileEditor::componentLogicDirty() const
+{
+    QObject* bench = m_componentLogic.data();
+    if (bench == nullptr) {
+        return false;
+    }
+    return bench->property("dirtyCount").toInt() > 0;
+}
+
+bool ProfileEditor::saveComponentLogic()
+{
+    QObject* bench = m_componentLogic.data();
+    if (bench == nullptr || !componentLogicDirty()) {
+        return true;
+    }
+    bool saved = true;
+    if (!QMetaObject::invokeMethod(bench, "saveAll", Qt::DirectConnection, Q_RETURN_ARG(bool, saved))) {
+        return false;
+    }
+    return saved;
+}
+
+void ProfileEditor::discardComponentLogic()
+{
+    QObject* bench = m_componentLogic.data();
+    if (bench == nullptr) {
+        return;
+    }
+    static_cast<void>(QMetaObject::invokeMethod(bench, "discardAll", Qt::DirectConnection));
+    emit changed();
+}
+
+bool ProfileEditor::showComponentLogic(QObject* bench, const QString& ref, const QString& name)
+{
+    if (bench == nullptr || ref.isEmpty()) {
+        return false;
+    }
+    if (m_componentLogic == bench) {
+        if (!m_logicShown) {
+            m_logicShown = true;
+            emit logicShownChanged();
+        }
+        return true;
+    }
+    if (m_componentLogic != nullptr) {
+        if (componentLogicDirty() && !saveComponentLogic()) {
+            return false;
+        }
+        disconnect(m_componentLogic, nullptr, this, nullptr);
+        m_componentLogic->deleteLater();
+    }
+    bench->setParent(this);
+    m_componentLogic = bench;
+    m_componentRef = ref;
+    m_componentName = name;
+    connect(bench, SIGNAL(dirtyChanged()), this, SIGNAL(changed()));
+    if (m_trying) {
+        m_trying = false;
+        emit tryingChanged();
+    }
+    if (m_visionShown) {
+        m_visionShown = false;
+        emit visionShownChanged();
+    }
+    emit logicScopeChanged();
+    if (!m_logicShown) {
+        m_logicShown = true;
+        emit logicShownChanged();
+    }
+    return true;
+}
+
+bool ProfileEditor::backToProfileLogic()
+{
+    if (m_componentLogic == nullptr) {
+        return false;
+    }
+    if (componentLogicDirty() && !saveComponentLogic()) {
+        emit logicProblem(tr("The component's logic has changes that could not be saved"));
+        return false;
+    }
+    disconnect(m_componentLogic, nullptr, this, nullptr);
+    m_componentLogic->deleteLater();
+    m_componentLogic = nullptr;
+    m_componentRef.clear();
+    m_componentName.clear();
+    emit logicScopeChanged();
+    if (showLogic(true)) {
+        return true;
+    }
+    if (m_logicShown) {
+        m_logicShown = false;
+        emit logicShownChanged();
+    }
+    return false;
 }
 
 void ProfileEditor::setHandedOver(const QStringList& controls)
@@ -2971,7 +3178,7 @@ bool ProfileEditor::showLogic(bool on)
         }
         return true;
     }
-    if (m_logic == nullptr) {
+    if (m_logic == nullptr && m_componentLogic == nullptr) {
         QString problem;
         const QString folder = logicFolder(problem);
         if (folder.isEmpty()) {
@@ -2987,9 +3194,53 @@ bool ProfileEditor::showLogic(bool on)
         m_trying = false;
         emit tryingChanged();
     }
+    if (m_visionShown) {
+        m_visionShown = false;
+        emit visionShownChanged();
+    }
     if (!m_logicShown) {
         m_logicShown = true;
         emit logicShownChanged();
+    }
+    return true;
+}
+
+bool ProfileEditor::showVision(bool on)
+{
+    if (!on) {
+        if (m_visionShown) {
+            m_visionShown = false;
+            emit visionShownChanged();
+        }
+        return true;
+    }
+    if (!m_visionBlocked.isEmpty()) {
+        emit visionProblem(m_visionBlocked);
+        return false;
+    }
+    if (m_vision == nullptr) {
+        QString problem;
+        const QString folder = visionFolderOf(problem);
+        if (folder.isEmpty()) {
+            emit visionProblem(problem);
+            return false;
+        }
+        emit visionWanted(folder);
+        if (m_vision == nullptr) {
+            return false;
+        }
+    }
+    if (m_trying) {
+        m_trying = false;
+        emit tryingChanged();
+    }
+    if (m_logicShown) {
+        m_logicShown = false;
+        emit logicShownChanged();
+    }
+    if (!m_visionShown) {
+        m_visionShown = true;
+        emit visionShownChanged();
     }
     return true;
 }
@@ -3011,6 +3262,15 @@ QString ProfileEditor::logicFolder(QString& problem)
         problem = tr("The logic of this profile cannot be opened");
     }
     return m_logicFolder;
+}
+
+QString ProfileEditor::visionFolderOf(QString& problem)
+{
+    if (!m_visionBlocked.isEmpty()) {
+        problem = m_visionBlocked;
+        return {};
+    }
+    return logicFolder(problem);
 }
 
 std::optional<std::size_t> ProfileEditor::indexOf(const QString& id) const
@@ -3491,6 +3751,10 @@ void ProfileEditor::setTrying(bool on)
     if (on && m_logicShown) {
         m_logicShown = false;
         emit logicShownChanged();
+    }
+    if (on && m_visionShown) {
+        m_visionShown = false;
+        emit visionShownChanged();
     }
     m_trying = on;
     emit tryingChanged();
@@ -4201,6 +4465,35 @@ bool ProfileEditor::setModulePoint(const QString& id, const QString& name, doubl
     value[0] = std::clamp(fine(step.x), -2.0, 2.0);
     value[1] = std::clamp(fine(step.y), -2.0, 2.0);
     return setModuleParam(id, place, parts[2], QString::fromStdString(value.dump()));
+}
+
+std::vector<std::size_t> componentEditorOrder(const std::vector<ProfileEditor*>& editors, const QString& ref)
+{
+    const std::string wanted = ref.toStdString();
+    const auto places = [&wanted](const ProfileEditor& editor) {
+        return std::ranges::any_of(editor.profile().controls, [&wanted](const input::Control& control) {
+            return input::componentRef(control) == wanted;
+        });
+    };
+    std::vector<std::size_t> showing;
+    std::vector<std::size_t> placing;
+    std::vector<std::size_t> others;
+    for (std::size_t i = 0; i < editors.size(); ++i) {
+        const ProfileEditor* editor = editors[i];
+        if (editor == nullptr || editor->preview()) {
+            continue;
+        }
+        if (editor->componentLogicRef() == ref) {
+            showing.push_back(i);
+        } else if (places(*editor)) {
+            placing.push_back(i);
+        } else {
+            others.push_back(i);
+        }
+    }
+    showing.insert(showing.end(), placing.begin(), placing.end());
+    showing.insert(showing.end(), others.begin(), others.end());
+    return showing;
 }
 
 }
