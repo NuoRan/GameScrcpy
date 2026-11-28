@@ -181,7 +181,6 @@ class TaskRecords final : public QObject
     Q_PROPERTY(gs::app::TaskRunRecordsModel* runs READ runs CONSTANT FINAL)
     Q_PROPERTY(gs::app::TaskStepsModel* steps READ steps CONSTANT FINAL)
     Q_PROPERTY(QString keepProblem READ keepProblem NOTIFY keepProblemChanged FINAL)
-    Q_PROPERTY(bool canRestoreClearedRuns READ canRestoreClearedRuns NOTIFY canRestoreClearedRunsChanged FINAL)
 
 public:
     explicit TaskRecords(std::filesystem::path root, QObject* parent = nullptr);
@@ -197,7 +196,6 @@ public:
     [[nodiscard]] TaskRunRecordsModel* runs() { return &m_runsModel; }
     [[nodiscard]] TaskStepsModel* steps() { return &m_stepsModel; }
     [[nodiscard]] QString keepProblem() const { return m_keepProblem; }
-    [[nodiscard]] bool canRestoreClearedRuns() const noexcept { return !m_cleared.runs.empty(); }
 
     void setRetention(const TaskRetention& retention, qint64 nowMs = 0);
     [[nodiscard]] TaskRetention retention() const { return m_retention; }
@@ -218,7 +216,6 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE bool clearTask(const QString& task);
     Q_INVOKABLE bool clearAll();
-    Q_INVOKABLE QString restoreClearedRuns();
     Q_INVOKABLE void openRun(const QString& runId);
     Q_INVOKABLE QVariantMap summaryOf(const QString& runId) const;
 
@@ -229,7 +226,6 @@ public:
 
 signals:
     void keepProblemChanged();
-    void canRestoreClearedRunsChanged();
     void recordsChanged();
 
 private:
@@ -246,6 +242,7 @@ private:
     void publish();
     void setProblem(QString text);
     [[nodiscard]] quint64 holdClearedRuns(TaskRecordsClear kept);
+    [[nodiscard]] QString restoreClearedRuns();
     [[nodiscard]] QString restoreClearedRunsAt(quint64 serial);
     [[nodiscard]] Summary* find(const QString& runId);
     [[nodiscard]] const Summary* find(const QString& runId) const;

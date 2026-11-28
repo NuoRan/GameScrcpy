@@ -755,7 +755,6 @@ quint64 TaskRecords::holdClearedRuns(TaskRecordsClear kept)
     m_clearedUndo.clear();
     m_cleared = std::move(kept);
     ++m_clearedSerial;
-    emit canRestoreClearedRunsChanged();
     return m_clearedSerial;
 }
 
@@ -770,7 +769,6 @@ QString TaskRecords::restoreClearedRuns()
     m_clearedUndo.clear();
     TaskRecordsClear kept = std::move(m_cleared);
     m_cleared = {};
-    emit canRestoreClearedRunsChanged();
     return restoreRuns(kept);
 }
 
