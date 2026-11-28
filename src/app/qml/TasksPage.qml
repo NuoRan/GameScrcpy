@@ -22,6 +22,9 @@ Item {
     readonly property int panelWidth: Theme.size.taskDetail
     readonly property var dayNames: [qsTr("Mon"), qsTr("Tue"), qsTr("Wed"), qsTr("Thu"), qsTr("Fri"), qsTr("Sat"),
                                      qsTr("Sun")]
+    property var runIds: ({})
+    readonly property bool historyWithRuns: page.history.some(entry => page.runRecordOf(entry) !== "")
+    readonly property real historyTrailing: page.historyWithRuns ? Theme.size.buttonTiny + Theme.space.sm : 0
 
     signal notify(string message, string tone)
 
@@ -159,6 +162,62 @@ Item {
         return String(when.getMonth() + 1).padStart(2, "0") + "-" + String(when.getDate()).padStart(2, "0") + " " + time
     }
 
+    function runRecordOf(entry: var): string {
+        const record = entry.record ?? ""
+        return record !== "" && page.runIds[record] === true ? record : ""
+    }
+
+    function refreshRunIds() {
+        const known = {}
+        for (const entry of page.history) {
+            const record = entry.record ?? ""
+            if (record !== "" && TaskRecords.summaryOf(record).runId !== undefined)
+                known[record] = true
+        }
+        page.runIds = known
+    }
+
+    function resultTone(entry: var): string {
+        switch (entry.result) {
+        case "failed":
+            return "bad"
+        case "done":
+            return "ok"
+        case "running":
+            return "live"
+        }
+        return page.warns(entry) ? "warn" : "off"
+    }
+
+    function openRunCard(entry: var, source: Item) {
+        const record = page.runRecordOf(entry)
+        if (record === "")
+            return
+        TaskRecords.openRun(record)
+        runCard.record = record
+        runCard.runName = entry.name ?? ""
+        runCard.startedMs = entry.whenMs ?? 0
+        runCard.phone = entry.phone ?? ""
+        runCard.durationMs = entry.durationMs ?? 0
+        runCard.result = entry.result ?? ""
+        runCard.anchorItem = source
+        runCard.message = entry.message ?? ""
+        runCard.shownFrame = TaskRecords.steps.leadFrame
+        runCard.open()
+    }
+
+    function followRunCard() {
+        if (!runCard.opened || runCard.anchorItem === null)
+            return
+        const margin = Theme.space.sm
+        const spot = runCard.anchorItem.mapToItem(page, 0, 0)
+        runCard.x = Math.max(margin, Math.min(spot.x, page.width - runCard.width - margin))
+        const above = spot.y - runCard.height - margin
+        runCard.y = above >= margin ? above
+                                    : Math.min(spot.y + runCard.anchorItem.height + margin,
+                                               Math.max(margin, page.height - runCard.height - margin))
+    }
+
     Timer {
         interval: 1000
         repeat: true // source-rule-allow R9: the task list shows how long each run has been going
@@ -167,7 +226,21 @@ Item {
     }
 
     onVisibleChanged: page.settleDay()
-    Component.onCompleted: page.settleDay()
+    onHistoryChanged: page.refreshRunIds()
+    onWidthChanged: page.followRunCard()
+    onHeightChanged: page.followRunCard()
+    Component.onCompleted: {
+        page.refreshRunIds()
+        page.settleDay()
+    }
+
+    Connections {
+        target: TaskRecords
+
+        function onRecordsChanged() {
+            page.refreshRunIds()
+        }
+    }
 
     Timer {
         id: dayTimer
@@ -195,9 +268,10 @@ Item {
         property string duration
         property bool warn: false
         property bool heading: false
+        property real trailing: 0
 
         readonly property real spare: Math.max(0, width - 2 * Theme.space.md - 2 * Theme.size.runColumn - Theme.size.runDuration
-                                                - 4 * (Theme.space.md - Theme.space.xxs))
+                                                - 4 * (Theme.space.md - Theme.space.xxs) - cells.trailing)
         readonly property real nameWidth: cells.spare * Theme.size.runNameShare
         readonly property font cellFont: cells.heading ? Theme.type.tiny.font : Theme.type.small.font
 
@@ -524,6 +598,7 @@ Item {
 
                     RunCells {
                         width: parent.width
+                        trailing: page.historyTrailing
                         heading: true
                         when: qsTr("Time")
                         name: qsTr("Task")
@@ -542,6 +617,7 @@ Item {
 
                             objectName: "historyRow"
                             width: parent.width
+                            trailing: page.historyTrailing
                             when: page.whenText(line.modelData.whenMs)
                             name: line.modelData.name
                             phone: line.modelData.phone
@@ -582,6 +658,21 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: line.openRuns()
+                            }
+
+                            Button {
+                                objectName: "historyRunEntry"
+                                anchors.right: parent.right
+                                anchors.rightMargin: Theme.space.md
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: page.runRecordOf(line.modelData) !== ""
+                                activeFocusOnTab: true
+                                tiny: true
+                                tone: "ghost"
+                                iconName: "history"
+                                description: qsTr("Run records")
+                                toolTip: qsTr("Run records")
+                                onClicked: page.openRunCard(line.modelData, line)
                             }
                         }
                     }
@@ -651,6 +742,98 @@ Item {
             danger: true
             text: qsTr("Delete")
             onTriggered: taskSettings.confirmRemoval(cardMenu.task)
+        }
+    }
+
+    T.Popup {
+        id: runCard
+
+        readonly property PopupFollower follower: PopupFollower {
+            target: runCard
+            dismissible: true
+            pressOutside: PopupFollower.Closes
+        }
+
+        objectName: "taskRunCard"
+        property string record
+        property string runName
+        property double startedMs: 0
+        property string phone
+        property double durationMs: 0
+        property string result
+        property string message
+        property string shownFrame
+        property Item anchorItem: null
+
+        width: Math.min(Theme.size.runCard, page.width - 2 * Theme.space.lg)
+        padding: Theme.space.lg
+        margins: Theme.space.sm
+        focus: true
+        modal: !runCard.follower.passesInput
+        dim: false
+        closePolicy: T.Popup.CloseOnEscape
+        background: PopupSurface {}
+        onOpened: page.followRunCard()
+        onHeightChanged: page.followRunCard()
+        onClosed: TaskRecords.closeRun()
+
+        contentItem: Column {
+            width: runCard.availableWidth
+            spacing: Theme.space.sm
+            Accessible.role: Accessible.Grouping
+            Accessible.name: headText.text
+
+            Item {
+                width: parent.width
+                height: Math.max(headText.implicitHeight, headPill.height)
+
+                Text {
+                    id: headText
+
+                    objectName: "taskRunCardTitle"
+                    anchors.left: parent.left
+                    anchors.right: headPill.left
+                    anchors.rightMargin: Theme.space.md
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: qsTr("%1 · %2").arg(runCard.runName).arg(page.whenText(runCard.startedMs))
+                    elide: Text.ElideRight
+                    color: Theme.colors.textPrimary
+                    font: Theme.type.label.font
+                }
+
+                StatusPill {
+                    id: headPill
+
+                    objectName: "taskRunCardResult"
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    tone: page.resultTone(runCard)
+                    text: page.resultText(runCard)
+                }
+            }
+
+            Text {
+                objectName: "taskRunCardWhere"
+                width: parent.width
+                textFormat: Text.PlainText
+                text: [runCard.phone,
+                       runCard.durationMs > 0 ? qsTr("took %1").arg(page.clock(runCard.durationMs)) : ""]
+                      .filter(part => part !== "").join(" · ")
+                elide: Text.ElideRight
+                color: Theme.colors.textTertiary
+                font: Theme.type.cap.font
+            }
+
+            TaskRunDetail {
+                runOpen: true
+                runId: runCard.record
+                stepCount: TaskRecords.steps.count
+                shownFrame: runCard.shownFrame
+                clock: ms => page.clock(ms)
+                onFrameChosen: frame => runCard.shownFrame = frame
+                onNotify: (message, tone) => page.notify(message, tone)
+            }
         }
     }
 
