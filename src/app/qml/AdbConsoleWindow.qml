@@ -348,6 +348,7 @@ Window {
                         activeFocusOnTab: true
                         readOnly: true
                         selectByMouse: true
+                        selectByKeyboard: true
                         persistentSelection: true
                         textFormat: TextEdit.RichText
                         wrapMode: TextEdit.WrapAnywhere
