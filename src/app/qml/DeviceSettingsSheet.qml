@@ -144,9 +144,10 @@ SettingsSheet {
 
         Item {
             objectName: "phoneAoaConfirm"
-            visible: phoneTouchMethod.pending !== "" && phoneTouchMethod.visible
+            readonly property bool wantsConfirm: phoneTouchMethod.pending !== "" && phoneTouchMethod.matched && phoneTouchMethod.shown
+            visible: wantsConfirm
             width: parent.width
-            height: visible ? phoneAoaColumn.implicitHeight + Theme.space.md : 0
+            height: wantsConfirm ? phoneAoaColumn.implicitHeight + Theme.space.md : 0
 
             Column {
                 id: phoneAoaColumn

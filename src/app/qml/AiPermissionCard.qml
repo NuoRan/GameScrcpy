@@ -77,7 +77,7 @@ Item {
 
         Rectangle {
             width: parent.width
-            height: visible ? inputText.implicitHeight + 2 * Theme.space.sm : 0
+            height: card.detailsShown && card.input !== "" ? inputText.implicitHeight + 2 * Theme.space.sm : 0
             visible: card.detailsShown && card.input !== ""
             radius: Theme.radius.md
             color: Theme.glass.well
