@@ -356,5 +356,35 @@ Item {
             compare(AiChats.calls.filter(call => call.call === "undoClearAll")[0].undo, "chats-1")
             undo.close()
         }
+
+        function test_R12_theSetupCardSaysWhatIsMissingWithoutSendingTheUserToSettings() {
+            AiChats.conversation.clear()
+            AiAssistant.ready = false
+            AiAssistant.missing = "Choose the AI provider in Settings > AI."
+            AiAssistant.missingHere = "Choose the AI provider."
+            const panel = makePanel()
+            const result = findChild(panel, "aiSetupResult")
+            verify(result !== null)
+            tryVerify(() => result.visible)
+            compare(result.text, "Choose the AI provider.")
+        }
+
+        function test_R12_theAlertThatOffersTheSettingsPageStillNamesWhereToGo() {
+            AiChats.conversation.clear()
+            AiAssistant.ready = false
+            AiAssistant.providerMissing = true
+            AiAssistant.missing = "The AI provider Example in Settings > AI is not available: it is turned off."
+            AiAssistant.missingHere = "The AI provider Example is not available: it is turned off."
+            AiChats.conversation.append({
+                kind: "user", text: "Why does the phone drop?", blocks: [], title: "", input: "",
+                output: "", running: false, failed: false, seconds: 0, changes: "", run: {},
+                decided: "", awaiting: false
+            })
+            const panel = makePanel()
+            const alert = findChild(panel, "aiSetupToContinue")
+            verify(alert !== null)
+            tryVerify(() => alert.visible)
+            compare(alert.detail, AiAssistant.missing)
+        }
     }
 }
