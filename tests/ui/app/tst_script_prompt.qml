@@ -64,8 +64,8 @@ Item {
             const card = root.card
             card.show("7", { kind: "confirm", question: "Continue?" })
             tryVerify(() => card.visible)
-            mousePress(root, 5, 5)
-            mouseRelease(root, 5, 5)
+            mousePress(root, 200, 290)
+            mouseRelease(root, 200, 290)
             compare(card.visible, true)
             compare(root.answers.length, 0)
             compare(card.request, "7")
