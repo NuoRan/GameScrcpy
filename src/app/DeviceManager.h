@@ -861,6 +861,7 @@ private:
     void mirrorClosed(const QString& serial);
     void foregroundChanged();
     void followFocus(Row& row, bool focused);
+    [[nodiscard]] bool keysMayReach(const Row& row, bool gridWindow) const;
     void applyKeymap();
     void followTrial(const QString& serial, bool switched);
     [[nodiscard]] MirrorWindow* mirrorOf(const QString& serial) const;
