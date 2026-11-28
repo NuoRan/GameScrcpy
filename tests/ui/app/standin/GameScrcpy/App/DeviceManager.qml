@@ -88,6 +88,71 @@ QtObject {
     }
 
     property DeviceBatch batch: DeviceBatch {}
+    property ListModel sorted: ListModel {}
+    property var settingRowsStore: ({})
+    property var settingFactsStore: ({})
+
+    function settingsOf(deviceId) {
+        let found = settingRowsStore[deviceId]
+        if (found === undefined) {
+            found = rowsComponent.createObject(manager, { deviceId: deviceId })
+            settingRowsStore[deviceId] = found
+        }
+        return found
+    }
+
+    function settingFactsOf(deviceId) {
+        let found = settingFactsStore[deviceId]
+        if (found === undefined) {
+            found = factsComponent.createObject(manager, { deviceId: deviceId })
+            settingFactsStore[deviceId] = found
+        }
+        return found
+    }
+
+    function switchTransport(serial, transport) {
+        calls = calls.concat([{ call: "switchTransport", serial: serial, transport: transport }])
+    }
+
+    readonly property Component rowsComponent: Component {
+        SettingRows {}
+    }
+
+    readonly property Component factsComponent: Component {
+        SettingFacts {}
+    }
+
+    component SettingRows: QtObject {
+        property string deviceId
+        readonly property int ownCount: 0
+
+        function resetToGlobal(path) {
+            return ({})
+        }
+
+        function resetAllToGlobal() {
+            return ({})
+        }
+
+        function restoreAll(snapshot) {
+            return true
+        }
+    }
+
+    component SettingFacts: QtObject {
+        property string deviceId
+        readonly property bool connected: false
+        readonly property int screenWidth: 0
+        readonly property int screenHeight: 0
+        readonly property int videoWidth: 0
+        readonly property int videoHeight: 0
+        readonly property double refreshHz: 0
+        readonly property var codecs: []
+
+        function factFor(path) {
+            return ""
+        }
+    }
 
     function phoneDetails(serial) {
         return phones.find(phone => phone.serial === serial) ?? ({})

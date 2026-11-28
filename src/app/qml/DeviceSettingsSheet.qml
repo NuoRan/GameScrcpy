@@ -128,11 +128,56 @@ SettingsSheet {
         }
 
         TouchMethodSetting {
+            id: phoneTouchMethod
+
+            property string pending
+
             objectName: "phoneTouchMethod"
             path: "touch.method"
             scopeDevice: sheet.deviceId
             searched: false
             labels: ({ inject: qsTr("Normal"), uhid: qsTr("UHID"), aoa: qsTr("AOA"), none: qsTr("No touch") })
+            confirmFirst: ["aoa"]
+            onConfirmationWanted: option => phoneTouchMethod.pending = String(option)
+            onCurrentChanged: phoneTouchMethod.pending = ""
+        }
+
+        Item {
+            objectName: "phoneAoaConfirm"
+            visible: phoneTouchMethod.pending !== "" && phoneTouchMethod.visible
+            width: parent.width
+            height: visible ? phoneAoaColumn.implicitHeight + Theme.space.md : 0
+
+            Column {
+                id: phoneAoaColumn
+
+                x: phoneTouchMethod.inset
+                width: parent.width - 2 * phoneTouchMethod.inset
+                spacing: Theme.space.sm
+
+                InlineAlert {
+                    width: parent.width
+                    tone: "warn"
+                    title: qsTr("Without wireless debugging, AOA has no picture")
+                    detail: qsTr("You then watch the phone itself while the keys work. These do not work "
+                                 + "without a picture: %1")
+                            .arg(DeviceManager.noPictureLimits().join(qsTr(", ")))
+                    actionText: qsTr("Use AOA")
+                    onActionTriggered: {
+                        const option = phoneTouchMethod.pending
+                        phoneTouchMethod.pending = ""
+                        phoneTouchMethod.apply(option)
+                    }
+                }
+
+                Button {
+                    objectName: "phoneAoaCancel"
+                    tone: "ghost"
+                    tiny: true
+                    text: qsTr("Keep the current touch method")
+                    onClicked: phoneTouchMethod.pending = ""
+                }
+            }
         }
 
         SettingsRow {
