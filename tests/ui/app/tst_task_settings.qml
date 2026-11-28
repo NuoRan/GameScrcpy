@@ -79,6 +79,18 @@ Item {
                 keyClick(character)
         }
 
+        function test_R12_theNameFieldEscapeRestoresWithoutRenaming() {
+            const panel = loader.item
+            const name = findChild(panel, "taskName")
+            name.forceActiveFocus(Qt.TabFocusReason)
+            name.selectAll()
+            typeText("daily")
+            compare(name.text, "daily")
+            keyClick(Qt.Key_Escape)
+            compare(name.text, "Morning")
+            compare(TaskLibrary.calls.filter(call => call.call === "rename").length, 0)
+        }
+
         function test_R11_theNameFieldRenamesTheTaskItShows() {
             const panel = loader.item
             const name = findChild(panel, "taskName")
