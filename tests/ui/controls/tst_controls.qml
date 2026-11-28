@@ -861,6 +861,28 @@ Item {
             compare(railActivations.count, 2)
         }
 
+        function test_R12_arrowKeysFollowTheOrderTheRailIsDrawnIn() {
+            const bar = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nNavRail { x: 0; y: 0; height: 400; currentIndex: 1\n'
+                + '  onActivated: page => currentIndex = page\n'
+                + '  model: [{ text: "A", icon: "house", page: 0 }, { text: "B", icon: "monitor", page: 1 },'
+                + ' { text: "H", icon: "circle-help", page: 3, bottom: true },'
+                + ' { text: "S", icon: "settings-2", page: 2, bottom: true }] }', root)
+            compare(bar.drawnPages, [0, 1, 3, 2])
+            bar.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_Down)
+            compare(bar.currentIndex, 3)
+            keyClick(Qt.Key_Down)
+            compare(bar.currentIndex, 2)
+            keyClick(Qt.Key_Down)
+            compare(bar.currentIndex, 2)
+            keyClick(Qt.Key_Up)
+            compare(bar.currentIndex, 3)
+            keyClick(Qt.Key_Up)
+            compare(bar.currentIndex, 1)
+            bar.destroy()
+        }
+
         function test_navRailIndicatorFollowsAReplacedModel() {
             const pages = rail.model
             rail.currentIndex = 1

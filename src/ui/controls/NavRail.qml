@@ -26,6 +26,7 @@ T.Control {
         return null
     }
 
+    readonly property var drawnPages: control.topEntries.concat(control.bottomEntries).map(item => item.page)
     readonly property int itemCount: control.topEntries.length + control.bottomEntries.length
                                      + footerItems.visibleChildren.length
     readonly property real naturalItemHeight: control.compact ? Theme.size.railItemCompact : Theme.size.railItemHeight
@@ -44,6 +45,16 @@ T.Control {
         activated(page)
     }
 
+    function step(direction: int) {
+        const order = control.drawnPages
+        if (order.length === 0)
+            return
+        const at = order.indexOf(control.currentIndex)
+        const next = at < 0 ? 0 : Math.max(0, Math.min(at + direction, order.length - 1))
+        if (order[next] !== control.currentIndex)
+            activated(order[next])
+    }
+
     implicitWidth: compact ? Theme.size.railCompact : Theme.size.rail
     implicitHeight: control.naturalItemHeight * control.itemCount + Theme.size.railGap * control.itemCount
                     + topPadding + bottomPadding
@@ -55,8 +66,8 @@ T.Control {
 
     Accessible.role: Accessible.PageTabList
 
-    Keys.onUpPressed: select(currentIndex - 1)
-    Keys.onDownPressed: select(currentIndex + 1)
+    Keys.onUpPressed: step(-1)
+    Keys.onDownPressed: step(1)
 
     component Entry: NavItem {
         required property var modelData

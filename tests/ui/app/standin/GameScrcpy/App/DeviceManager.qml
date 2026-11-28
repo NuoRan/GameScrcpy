@@ -99,6 +99,11 @@ QtObject {
                 list.splice(at, 1)
             selected = list
         }
+
+        function clear() {
+            selected = []
+            selecting = false
+        }
     }
 
     function phoneDetails(serial) {

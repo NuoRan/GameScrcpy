@@ -66,6 +66,18 @@ Item {
             compare(field.Accessible.description, "Press keys or a mouse button…")
         }
 
+        function test_R12_escapeCancelsRecordingInsteadOfBeingRecorded() {
+            row.keys = ["F11"]
+            row.begin()
+            verify(row.capturing)
+            const capture = findChild(row, "shortcutCapture")
+            verify(capture !== null)
+            verify(!capture.recordsEscape)
+            capture.cancelled()
+            verify(!row.capturing)
+            compare(Commands.calls.length, 0)
+        }
+
         function test_R10_aRowThatDoesNothingSaysWhy() {
             row.keys = ["Ctrl", "K"]
             compare(row.Accessible.description, "")

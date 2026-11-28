@@ -43,6 +43,11 @@ Item {
         return parts.join(" · ")
     }
 
+    onVisibleChanged: {
+        if (!visible)
+            DeviceManager.batch.clear()
+    }
+
     onListShownChanged: {
         if (!page.listShown) {
             tour.cancel()

@@ -86,9 +86,9 @@ Item {
     KeyCapture {
         id: capture
 
+        objectName: "shortcutCapture"
         anchors.fill: parent
         enabled: row.capturing && row.pending === ""
-        recordsEscape: true
         recordsMouse: true
         onCaptured: keys => row.take(keys)
         onCancelled: row.finish()
