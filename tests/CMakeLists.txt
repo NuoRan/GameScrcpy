@@ -1621,6 +1621,7 @@ if(GS_BUILD_APP)
         ui/blueprint/tst_machine.qml
         ui/blueprint/tst_panels.qml
         ui/blueprint/tst_performance.qml
+        ui/blueprint/tst_popup_window_change.qml
         ui/blueprint/tst_timeline.qml
     )
     target_link_libraries(gs_blueprint_ui_tests PRIVATE
