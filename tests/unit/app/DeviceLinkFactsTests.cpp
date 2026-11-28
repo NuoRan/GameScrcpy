@@ -1,5 +1,7 @@
 #include "DeviceLinkFacts.h"
 
+#include <QColor>
+#include <QImage>
 #include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
@@ -10,6 +12,7 @@
 
 using gs::app::DeviceBackdrop;
 using gs::app::DeviceLinkFacts;
+using gs::app::DevicePicture;
 
 TEST_CASE("R11: a phone's link facts say when the picture and touch choices change")
 {
@@ -82,4 +85,36 @@ TEST_CASE("R11: a phone's backdrop reports its own picture and whether it can be
     backdrop.setShown(QUrl(), 0, false, false, false);
     CHECK(changed == 4);
     CHECK(backdrop.url().isEmpty());
+}
+
+TEST_CASE("R12: a phone's picture carries its latest frame and only says so when the frame changes")
+{
+    DevicePicture picture(QStringLiteral("serial-1"));
+    CHECK(picture.serial() == QStringLiteral("serial-1"));
+    CHECK_FALSE(picture.hasImage());
+
+    int changed = 0;
+    QObject::connect(&picture, &DevicePicture::changed, [&changed] { ++changed; });
+    QImage frame(16, 9, QImage::Format_RGB32);
+    frame.fill(Qt::red);
+    picture.setImage(frame);
+    CHECK(changed == 1);
+    CHECK(picture.hasImage());
+    CHECK(picture.image().size() == QSize(16, 9));
+
+    picture.setImage(frame);
+    CHECK(changed == 1);
+
+    QImage next(16, 9, QImage::Format_RGB32);
+    next.fill(Qt::blue);
+    picture.setImage(next);
+    CHECK(changed == 2);
+    CHECK(picture.image().pixelColor(0, 0) == QColor(Qt::blue));
+
+    picture.setImage(QImage());
+    CHECK(changed == 3);
+    CHECK_FALSE(picture.hasImage());
+
+    picture.setImage(QImage());
+    CHECK(changed == 3);
 }

@@ -74,4 +74,17 @@ void DeviceBackdrop::setShown(QUrl url, int version, bool landscape, bool canSho
     emit changed();
 }
 
+DevicePicture::DevicePicture(QString serial, QObject* parent) : QObject(parent), m_serial(std::move(serial))
+{
+}
+
+void DevicePicture::setImage(QImage image)
+{
+    if (image.cacheKey() == m_image.cacheKey()) {
+        return;
+    }
+    m_image = std::move(image);
+    emit changed();
+}
+
 }

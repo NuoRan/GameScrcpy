@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QImage>
 #include <QObject>
 #include <QString>
 #include <QUrl>
@@ -87,6 +88,32 @@ private:
     bool m_landscape = false;
     bool m_canShoot = false;
     bool m_shooting = false;
+};
+
+class DevicePicture final : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("The device manager holds the latest picture of each phone")
+    Q_PROPERTY(QString serial READ serial CONSTANT FINAL)
+    Q_PROPERTY(QImage image READ image NOTIFY changed FINAL)
+    Q_PROPERTY(bool hasImage READ hasImage NOTIFY changed FINAL)
+
+public:
+    explicit DevicePicture(QString serial, QObject* parent = nullptr);
+
+    [[nodiscard]] QString serial() const { return m_serial; }
+    [[nodiscard]] QImage image() const { return m_image; }
+    [[nodiscard]] bool hasImage() const noexcept { return !m_image.isNull(); }
+
+    void setImage(QImage image);
+
+signals:
+    void changed();
+
+private:
+    QString m_serial;
+    QImage m_image;
 };
 
 }

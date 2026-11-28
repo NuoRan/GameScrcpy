@@ -536,6 +536,15 @@ DeviceManager::DeviceManager(adb::AdbClient adb, std::filesystem::path adbExecut
     connect(this, &QAbstractItemModel::rowsRemoved, this, &DeviceManager::refreshBatchPhones);
     connect(this, &DeviceManager::mirrorsChanged, this, &DeviceManager::syncGrid);
     connect(this, &QAbstractItemModel::rowsRemoved, this, &DeviceManager::syncGrid);
+    connect(this, &QAbstractItemModel::dataChanged, this,
+            [this](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
+                if (roles.isEmpty() || roles.contains(ThumbnailRole)) {
+                    refreshPictures();
+                }
+            });
+    connect(this, &QAbstractItemModel::rowsInserted, this, &DeviceManager::refreshPictures);
+    connect(this, &QAbstractItemModel::rowsRemoved, this, &DeviceManager::refreshPictures);
+    connect(this, &QAbstractItemModel::modelReset, this, &DeviceManager::refreshPictures);
     connect(m_input, &InputController::gamepadNotice, this, [this](const QString& serial, const QString& text) {
         const int index = indexOf(serial);
         if (index >= 0 && m_rows[static_cast<std::size_t>(index)].mirror != nullptr) {
@@ -14736,6 +14745,26 @@ DeviceBackdrop* DeviceManager::backdropOf(const QString& serial)
         refreshBackdrops();
     }
     return backdrop;
+}
+
+void DeviceManager::refreshPictures()
+{
+    for (const auto& [serial, picture] : m_pictures) {
+        picture->setImage(thumbnailOf(serial));
+    }
+}
+
+DevicePicture* DeviceManager::pictureOf(const QString& serial)
+{
+    if (serial.isEmpty()) {
+        return nullptr;
+    }
+    DevicePicture*& picture = m_pictures[serial];
+    if (picture == nullptr) {
+        picture = new DevicePicture(serial, this);
+        picture->setImage(thumbnailOf(serial));
+    }
+    return picture;
 }
 
 DeviceSettingRows* DeviceManager::settingsOf(const QString& deviceId)

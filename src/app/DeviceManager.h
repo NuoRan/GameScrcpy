@@ -481,6 +481,7 @@ public:
     Q_INVOKABLE int suggestPhoneForCapture(const QString& captureSerial);
 
     [[nodiscard]] Q_INVOKABLE gs::app::DeviceBackdrop* backdropOf(const QString& serial);
+    [[nodiscard]] Q_INVOKABLE gs::app::DevicePicture* pictureOf(const QString& serial);
     Q_INVOKABLE bool importBackground(const QString& serial, const QUrl& file);
     Q_INVOKABLE bool shootBackground(const QString& serial);
     Q_INVOKABLE void clearBackground(const QString& serial);
@@ -1044,6 +1045,7 @@ private:
     [[nodiscard]] QVariantMap pictureAndTouch(const QString& deviceId) const;
     void bumpBackgrounds();
     void refreshBackdrops();
+    void refreshPictures();
     void noteBackgroundChanged(const QString& key);
     void refreshLinkFacts();
     void refreshSettingFacts();
@@ -1178,6 +1180,7 @@ private:
     CaptureMatcher* m_matcher = nullptr;
     std::map<QString, DeviceLinkFacts*> m_linkFacts;
     std::map<QString, DeviceBackdrop*> m_backdrops;
+    std::map<QString, DevicePicture*> m_pictures;
     std::map<QString, DeviceSettingRows*> m_settingRows;
     std::map<QString, DeviceSettingFacts*> m_settingFacts;
     std::map<QString, QString> m_deviceNames;
