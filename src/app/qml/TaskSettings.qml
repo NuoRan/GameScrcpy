@@ -161,6 +161,12 @@ Item {
                 font: Theme.type.title.font
                 value: settings.task !== null ? settings.task.name : ""
                 Accessible.name: qsTr("Task name")
+                Keys.onEscapePressed: event => {
+                    if (nameField.typed || nameField.replaced) {
+                        nameField.revert()
+                        event.accepted = true
+                    }
+                }
                 onEdited: entered => {
                     if (settings.task === null)
                         return

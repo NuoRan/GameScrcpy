@@ -59,6 +59,8 @@ Item {
     function decline() {
         const ticket = prompts.ticket
         prompts.ticket = ""
+        if (ticket === "")
+            return
         FileAccess.cancelPrompt(ticket)
     }
 

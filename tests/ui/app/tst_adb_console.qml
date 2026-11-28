@@ -246,6 +246,25 @@ Item {
             tryCompare(around, "atYEnd", true)
         }
 
+        function test_R12_theOutputIsInTheTabOrderAndSelectsByKeyboard() {
+            const window = makeWindow()
+            const output = outputOf(window)
+            windowConsole.outputAdded("out", "first line\nsecond line\n")
+            tryVerify(() => output.length > 0)
+            compare(output.readOnly, true)
+            verify(output.activeFocusOnTab)
+            const input = findChild(window.contentItem, "adbConsoleInput")
+            input.forceActiveFocus()
+            let steps = 0
+            while (!output.activeFocus && steps < 20) {
+                keyClick(Qt.Key_Tab)
+                ++steps
+            }
+            verify(output.activeFocus)
+            keyClick(Qt.Key_Right, Qt.ShiftModifier)
+            verify(output.selectedText.length > 0)
+        }
+
         function test_R12_theRunButtonBecomesStopWhileACommandRuns() {
             const window = makeWindow()
             const input = findChild(window.contentItem, "adbConsoleInput")

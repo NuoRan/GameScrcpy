@@ -110,11 +110,24 @@ Item {
         width: parent ? parent.width : 0
         height: row.height + (diffBox.visible ? diffBox.height + Theme.space.xs : 0)
 
+        activeFocusOnTab: line.diffText !== ""
+        Accessible.role: line.diffText !== "" ? Accessible.Button : Accessible.ListItem
+        Accessible.name: line.file.path ?? ""
+        Accessible.onPressAction: if (line.diffText !== "") line.toggled()
+        Keys.onSpacePressed: if (line.diffText !== "") line.toggled()
+        Keys.onReturnPressed: if (line.diffText !== "") line.toggled()
+        Keys.onEnterPressed: if (line.diffText !== "") line.toggled()
+
         Item {
             id: row
 
             width: parent.width
             height: Theme.size.mcpFileRow
+
+            FocusRing {
+                visible: line.activeFocus
+                baseRadius: Theme.radius.md
+            }
 
             Icon {
                 id: lineIcon

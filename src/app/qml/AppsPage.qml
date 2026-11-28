@@ -23,6 +23,165 @@ Item {
 
     signal back()
 
+    component AppTile: Item {
+        id: tile
+
+        required property string packageName
+        required property string label
+        required property string iconUrl
+        required property bool appEnabled
+        required property bool checked
+        readonly property bool chosen: AppCatalog.selecting ? checked : page.selected === packageName
+
+        objectName: "appTile"
+        width: grid.cellWidth
+        height: grid.cellHeight
+        Accessible.role: Accessible.ListItem
+        Accessible.name: label
+        Accessible.description: appEnabled ? "" : qsTr("Disabled")
+        Accessible.selected: chosen
+        Accessible.checkable: AppCatalog.selecting
+        Accessible.checked: checked
+        Accessible.onPressAction: tile.activate()
+
+        function activate() {
+            if (AppCatalog.selecting) {
+                AppCatalog.toggleChecked(tile.packageName)
+                return
+            }
+            page.choose(tile.packageName)
+            page.launch(false)
+        }
+
+        FocusRing {
+            objectName: "appTileFocus"
+            visible: tile.GridView.isCurrentItem && grid.activeFocus
+            baseRadius: Theme.radius.lg
+        }
+
+        Rectangle {
+            width: grid.tileWidth
+            height: grid.tileHeight
+            radius: Theme.radius.lg
+            color: tile.chosen ? Theme.colors.stateSelected : hover.hovered ? Theme.colors.stateHover
+                                                                           : "transparent"
+        }
+
+        Item {
+            id: art
+
+            x: (grid.tileWidth - width) / 2
+            y: Theme.size.appTilePadV
+            width: Theme.size.appIcon
+            height: Theme.size.appIcon
+            opacity: tile.appEnabled ? 1 : Theme.disabledOpacity
+
+            Shadows {
+                anchors.fill: parent
+                radius: Theme.radius.appIcon
+                specs: Theme.glass.appIconShadowSpec
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                visible: picture.status !== Image.Ready
+                radius: Theme.radius.appIcon
+                color: Theme.toneFill(page.toneOf(tile.packageName))
+
+                Icon {
+                    anchors.centerIn: parent
+                    name: "apps"
+                    size: Theme.size.iconApp
+                    color: Theme.toneInk(page.toneOf(tile.packageName))
+                }
+            }
+
+            Image {
+                id: picture
+
+                anchors.fill: parent
+                source: tile.iconUrl
+                sourceSize.width: Theme.size.appIcon * 2
+                sourceSize.height: Theme.size.appIcon * 2
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                smooth: true
+                mipmap: true
+            }
+
+            Rectangle {
+                objectName: "disabledBadge"
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: -Theme.space.xxs
+                visible: !tile.appEnabled
+                width: Theme.size.badge
+                height: Theme.size.badge
+                radius: width / 2
+                color: Theme.glass.thick
+                border.width: Theme.size.stroke
+                border.color: Theme.colors.strokeDefault
+
+                Icon {
+                    anchors.centerIn: parent
+                    name: "power"
+                    size: Theme.size.iconTiny
+                    color: Theme.colors.textSecondary
+                }
+            }
+        }
+
+        Text {
+            x: (grid.tileWidth - width) / 2
+            y: art.y + art.height + Theme.size.appTileGap
+            width: Math.min(implicitWidth, Theme.size.appLabel, grid.tileWidth - 2 * Theme.size.appTilePadH)
+            horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
+            text: tile.label
+            elide: Text.ElideRight
+            color: tile.appEnabled ? Theme.colors.textSecondary : Theme.colors.textTertiary
+            font: Theme.type.cap.font
+            lineHeightMode: Text.FixedHeight
+            lineHeight: Theme.type.cap.lineHeight
+        }
+
+        Checkbox {
+            objectName: "appCheck"
+            x: Theme.space.sm
+            y: Theme.space.sm
+            visible: AppCatalog.selecting
+            enabled: false
+            opacity: 1
+            checkState: tile.checked ? Qt.Checked : Qt.Unchecked
+        }
+
+        HoverHandler {
+            id: hover
+        }
+
+        TapHandler {
+            acceptedModifiers: Qt.NoModifier
+            onTapped: tile.activate()
+        }
+
+        TapHandler {
+            acceptedModifiers: Qt.ControlModifier
+            onTapped: {
+                AppCatalog.selecting = true
+                AppCatalog.toggleChecked(tile.packageName)
+            }
+        }
+
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            enabled: !AppCatalog.selecting
+            onTapped: eventPoint => {
+                page.choose(tile.packageName)
+                appMenu.popup(tile, eventPoint.position.x, eventPoint.position.y)
+            }
+        }
+    }
+
     function openPhone() {
         if (page.serial === page.openSerial && page.target === page.openTarget)
             return
@@ -251,166 +410,27 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: AppCatalog.apps
+        activeFocusOnTab: true
 
         T.ScrollBar.vertical: ScrollBar {}
 
-        delegate: Item {
-            id: tile
+        onActiveFocusChanged: if (activeFocus && grid.currentIndex < 0)
+                                  grid.currentIndex = 0
 
-            required property string packageName
-            required property string label
-            required property string iconUrl
-            required property bool appEnabled
-            required property bool checked
-            readonly property bool chosen: AppCatalog.selecting ? checked : page.selected === packageName
-
-            objectName: "appTile"
-            width: grid.cellWidth
-            height: grid.cellHeight
-            Accessible.role: Accessible.ListItem
-            Accessible.name: label
-            Accessible.description: appEnabled ? "" : qsTr("Disabled")
-            Accessible.selected: chosen
-            Accessible.checkable: AppCatalog.selecting
-            Accessible.checked: checked
-            Accessible.onPressAction: {
-                if (AppCatalog.selecting) {
-                    AppCatalog.toggleChecked(tile.packageName)
-                } else {
-                    page.choose(tile.packageName)
-                    page.launch(false)
-                }
-            }
-
-            Rectangle {
-                width: grid.tileWidth
-                height: grid.tileHeight
-                radius: Theme.radius.lg
-                color: tile.chosen ? Theme.colors.stateSelected : hover.hovered ? Theme.colors.stateHover
-                                                                               : "transparent"
-            }
-
-            Item {
-                id: art
-
-                x: (grid.tileWidth - width) / 2
-                y: Theme.size.appTilePadV
-                width: Theme.size.appIcon
-                height: Theme.size.appIcon
-                opacity: tile.appEnabled ? 1 : Theme.disabledOpacity
-
-                Shadows {
-                    anchors.fill: parent
-                    radius: Theme.radius.appIcon
-                    specs: Theme.glass.appIconShadowSpec
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    visible: picture.status !== Image.Ready
-                    radius: Theme.radius.appIcon
-                    color: Theme.toneFill(page.toneOf(tile.packageName))
-
-                    Icon {
-                        anchors.centerIn: parent
-                        name: "apps"
-                        size: Theme.size.iconApp
-                        color: Theme.toneInk(page.toneOf(tile.packageName))
-                    }
-                }
-
-                Image {
-                    id: picture
-
-                    anchors.fill: parent
-                    source: tile.iconUrl
-                    sourceSize.width: Theme.size.appIcon * 2
-                    sourceSize.height: Theme.size.appIcon * 2
-                    fillMode: Image.PreserveAspectFit
-                    asynchronous: true
-                    smooth: true
-                    mipmap: true
-                }
-
-                Rectangle {
-                    objectName: "disabledBadge"
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.margins: -Theme.space.xxs
-                    visible: !tile.appEnabled
-                    width: Theme.size.badge
-                    height: Theme.size.badge
-                    radius: width / 2
-                    color: Theme.glass.thick
-                    border.width: Theme.size.stroke
-                    border.color: Theme.colors.strokeDefault
-
-                    Icon {
-                        anchors.centerIn: parent
-                        name: "power"
-                        size: Theme.size.iconTiny
-                        color: Theme.colors.textSecondary
-                    }
-                }
-            }
-
-            Text {
-                x: (grid.tileWidth - width) / 2
-                y: art.y + art.height + Theme.size.appTileGap
-                width: Math.min(implicitWidth, Theme.size.appLabel, grid.tileWidth - 2 * Theme.size.appTilePadH)
-                horizontalAlignment: Text.AlignHCenter
-                textFormat: Text.PlainText
-                text: tile.label
-                elide: Text.ElideRight
-                color: tile.appEnabled ? Theme.colors.textSecondary : Theme.colors.textTertiary
-                font: Theme.type.cap.font
-                lineHeightMode: Text.FixedHeight
-                lineHeight: Theme.type.cap.lineHeight
-            }
-
-            Checkbox {
-                objectName: "appCheck"
-                x: Theme.space.sm
-                y: Theme.space.sm
-                visible: AppCatalog.selecting
-                enabled: false
-                opacity: 1
-                checkState: tile.checked ? Qt.Checked : Qt.Unchecked
-            }
-
-            HoverHandler {
-                id: hover
-            }
-
-            TapHandler {
-                acceptedModifiers: Qt.NoModifier
-                onTapped: {
-                    if (AppCatalog.selecting) {
-                        AppCatalog.toggleChecked(tile.packageName)
-                        return
-                    }
-                    page.choose(tile.packageName)
-                    page.launch(false)
-                }
-            }
-
-            TapHandler {
-                acceptedModifiers: Qt.ControlModifier
-                onTapped: {
-                    AppCatalog.selecting = true
-                    AppCatalog.toggleChecked(tile.packageName)
-                }
-            }
-
-            TapHandler {
-                acceptedButtons: Qt.RightButton
-                enabled: !AppCatalog.selecting
-                onTapped: eventPoint => {
-                    page.choose(tile.packageName)
-                    appMenu.popup(tile, eventPoint.position.x, eventPoint.position.y)
-                }
-            }
+        function currentActivate(event: KeyEvent) {
+            event.accepted = true
+            if (event.isAutoRepeat)
+                return
+            const item = grid.currentItem as AppTile
+            if (item !== null)
+                item.activate()
         }
+
+        Keys.onReturnPressed: event => grid.currentActivate(event)
+        Keys.onEnterPressed: event => grid.currentActivate(event)
+        Keys.onSpacePressed: event => grid.currentActivate(event)
+
+        delegate: AppTile {}
 
         TapHandler {
             acceptedButtons: Qt.RightButton

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
@@ -228,20 +229,39 @@ Item {
                 font: Theme.type.text13.font
             }
 
-            Text {
+            T.AbstractButton {
                 id: escapeHint
 
                 objectName: "cancelCapture"
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.size.fieldPadding
                 anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
+                activeFocusOnTab: true
+                hoverEnabled: true
+                implicitWidth: escapeText.implicitWidth
+                implicitHeight: Theme.size.buttonTiny
                 text: qsTr("Cancel")
-                color: Theme.colors.textTertiary
-                font: Theme.type.cap.font
+                Accessible.name: text
+                onClicked: row.finish()
 
-                TapHandler {
-                    onTapped: row.finish()
+                contentItem: Item {
+                    Text {
+                        id: escapeText
+
+                        anchors.centerIn: parent
+                        textFormat: Text.PlainText
+                        text: escapeHint.text
+                        color: escapeHint.hovered ? Theme.colors.textSecondary : Theme.colors.textTertiary
+                        font: Theme.type.cap.font
+                    }
+                }
+
+                background: Item {}
+
+                FocusRing {
+                    objectName: "cancelCaptureFocus"
+                    visible: escapeHint.visualFocus
+                    baseRadius: Theme.radius.sm
                 }
             }
         }

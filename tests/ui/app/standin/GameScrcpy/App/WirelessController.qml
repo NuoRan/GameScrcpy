@@ -26,6 +26,7 @@ QtObject {
     property string networkAddress: ""
     property string networkState: ""
     property string networkDetail: ""
+    property NearbyPhones nearbyPhones: NearbyPhones {}
 
     signal pairingChanged
 

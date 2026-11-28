@@ -78,6 +78,26 @@ Item {
             compare(Commands.calls.length, 0)
         }
 
+        function test_R12_theRecordingCancelHintIsAKeyboardButton() {
+            row.keys = ["F11"]
+            row.begin()
+            verify(row.capturing)
+            const cancel = findChild(row, "cancelCapture")
+            verify(cancel !== null)
+            compare(cancel.Accessible.role, Accessible.Button)
+            compare(cancel.Accessible.name, "Cancel")
+            verify(cancel.activeFocusOnTab)
+            const ring = findChild(cancel, "cancelCaptureFocus")
+            verify(ring !== null)
+            verify(!ring.visible)
+            keyClick(Qt.Key_Tab)
+            verify(cancel.activeFocus)
+            verify(ring.visible)
+            keyClick(Qt.Key_Return)
+            verify(!row.capturing)
+            compare(Commands.calls.length, 0)
+        }
+
         function test_R10_aRowThatDoesNothingSaysWhy() {
             row.keys = ["Ctrl", "K"]
             compare(row.Accessible.description, "")

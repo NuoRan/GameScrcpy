@@ -19,6 +19,7 @@ QtObject {
     property bool welcomeTourDue: false
     property bool setupGuideShown: false
     property int setupGuideMarks: 0
+    property bool otherVideoExpanded: false
     property var recentConnections: []
     property var autostartState: ({ entry: "missing", program: "", windows: "allowed" })
     property bool startAtLogonWorks: true

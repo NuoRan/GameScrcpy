@@ -53,6 +53,7 @@ QtObject {
     }
 
     function toggleChecked(packageName) {
+        calls = calls.concat([{ call: "toggleChecked", package: packageName }])
     }
 
     function checkAll() {

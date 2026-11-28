@@ -109,6 +109,13 @@ Item {
         runsDialog.show(task.id, task.name)
     }
 
+    function openMenu(task: var, source: Item, at: point) {
+        page.chosen = task.id
+        cardMenu.task = task
+        const spot = source.mapToItem(page, at.x, at.y)
+        cardMenu.popup(page, spot.x, spot.y)
+    }
+
     function startExample(previewFirst: bool) {
         exampleDialog.start()
         if (previewFirst && exampleDialog.examples.length > 0)
@@ -328,126 +335,146 @@ Item {
             Repeater {
                 model: page.tasks
 
-                delegate: Card {
-                    id: card
+                delegate: Item {
+                    id: cardRow
 
                     required property var modelData
-                    readonly property var running: page.runsOf(card.modelData.id)
+                    readonly property var running: page.runsOf(cardRow.modelData.id)
 
                     objectName: "taskCard"
                     width: listColumn.width
-                    active: page.current !== null && page.current.id === card.modelData.id
-                    lifts: true
-                    topPadding: Theme.space.md
-                    bottomPadding: Theme.space.md
-                    leftPadding: Theme.space.md + Theme.space.xxs
-                    rightPadding: Theme.space.md + Theme.space.xxs
+                    height: card.implicitHeight
+
+                    activeFocusOnTab: true
                     Accessible.role: Accessible.ListItem
-                    Accessible.name: card.modelData.name
-
-                    TapHandler {
-                        onTapped: page.chosen = card.modelData.id
-                    }
-
-                    TapHandler {
-                        objectName: "taskCardMenu"
-                        acceptedButtons: Qt.RightButton
-                        gesturePolicy: TapHandler.ReleaseWithinBounds
-                        onTapped: eventPoint => {
-                            page.chosen = card.modelData.id
-                            const spot = card.mapToItem(page, eventPoint.position.x, eventPoint.position.y)
-                            cardMenu.task = card.modelData
-                            cardMenu.popup(page, spot.x, spot.y)
+                    Accessible.name: cardRow.modelData.name
+                    Accessible.onPressAction: page.chosen = cardRow.modelData.id
+                    Keys.onSpacePressed: page.chosen = cardRow.modelData.id
+                    Keys.onReturnPressed: page.chosen = cardRow.modelData.id
+                    Keys.onEnterPressed: page.chosen = cardRow.modelData.id
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Menu
+                                || (event.key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier)) {
+                            event.accepted = true
+                            page.openMenu(cardRow.modelData, cardRow, Qt.point(Theme.space.sm, Theme.space.sm))
                         }
                     }
 
-                    Item {
-                        implicitWidth: card.availableWidth
-                        implicitHeight: Math.max(cardTile.height, cardText.implicitHeight, cardSide.height)
+                    FocusRing {
+                        visible: cardRow.activeFocus
+                        baseRadius: Theme.radius.lg
+                    }
 
-                        Tile {
-                            id: cardTile
+                    Card {
+                        id: card
 
-                            anchors.verticalCenter: parent.verticalCenter
-                            large: true
-                            tone: card.running.length > 0 ? "teal" : "slate"
-                            iconName: "bot"
+                        width: cardRow.width
+                        active: page.current !== null && page.current.id === cardRow.modelData.id
+                        lifts: true
+                        topPadding: Theme.space.md
+                        bottomPadding: Theme.space.md
+                        leftPadding: Theme.space.md + Theme.space.xxs
+                        rightPadding: Theme.space.md + Theme.space.xxs
+
+                        TapHandler {
+                            onTapped: page.chosen = cardRow.modelData.id
                         }
 
-                        Column {
-                            id: cardText
+                        TapHandler {
+                            objectName: "taskCardMenu"
+                            acceptedButtons: Qt.RightButton
+                            gesturePolicy: TapHandler.ReleaseWithinBounds
+                            onTapped: eventPoint => page.openMenu(cardRow.modelData, card, eventPoint.position)
+                        }
 
-                            x: cardTile.width + Theme.space.md
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: cardSide.x - x - Theme.space.md
-                            spacing: Theme.space.xs + Theme.size.stroke
+                        Item {
+                            implicitWidth: card.availableWidth
+                            implicitHeight: Math.max(cardTile.height, cardText.implicitHeight, cardSide.height)
 
-                            Text {
-                                width: parent.width
-                                textFormat: Text.PlainText
-                                text: card.modelData.name
-                                elide: Text.ElideRight
-                                color: Theme.colors.textPrimary
-                                font: Theme.type.head.font
+                            Tile {
+                                id: cardTile
+
+                                anchors.verticalCenter: parent.verticalCenter
+                                large: true
+                                tone: cardRow.running.length > 0 ? "teal" : "slate"
+                                iconName: "bot"
                             }
 
-                            Flow {
-                                width: parent.width
-                                spacing: Theme.space.sm - Theme.space.xxs
+                            Column {
+                                id: cardText
 
-                                Repeater {
-                                    model: card.running
-
-                                    delegate: StatusPill {
-                                        required property var modelData
-
-                                        objectName: "taskRun"
-                                        tone: "live"
-                                        text: [modelData.phone, modelData.progress, page.elapsed(modelData.startedMs)]
-                                              .filter(part => part !== "").join(" · ")
-                                    }
-                                }
+                                x: cardTile.width + Theme.space.md
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: cardSide.x - x - Theme.space.md
+                                spacing: Theme.space.xs + Theme.size.stroke
 
                                 Text {
-                                    visible: card.running.length === 0
+                                    width: parent.width
                                     textFormat: Text.PlainText
-                                    text: qsTr("Not running")
-                                    color: Theme.colors.textTertiary
-                                    font: Theme.type.cap.font
+                                    text: cardRow.modelData.name
+                                    elide: Text.ElideRight
+                                    color: Theme.colors.textPrimary
+                                    font: Theme.type.head.font
+                                }
+
+                                Flow {
+                                    width: parent.width
+                                    spacing: Theme.space.sm - Theme.space.xxs
+
+                                    Repeater {
+                                        model: cardRow.running
+
+                                        delegate: StatusPill {
+                                            required property var modelData
+
+                                            objectName: "taskRun"
+                                            tone: "live"
+                                            text: [modelData.phone, modelData.progress, page.elapsed(modelData.startedMs)]
+                                                  .filter(part => part !== "").join(" · ")
+                                        }
+                                    }
+
+                                    Text {
+                                        visible: cardRow.running.length === 0
+                                        textFormat: Text.PlainText
+                                        text: qsTr("Not running")
+                                        color: Theme.colors.textTertiary
+                                        font: Theme.type.cap.font
+                                    }
                                 }
                             }
-                        }
 
-                        Row {
-                            id: cardSide
+                            Row {
+                                id: cardSide
 
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: Theme.space.md
-
-                            Text {
+                                anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                textFormat: Text.PlainText
-                                text: page.scheduleText(card.modelData)
-                                color: Theme.colors.textSecondary
-                                font: Theme.type.cap.figures
-                            }
+                                spacing: Theme.space.md
 
-                            Button {
-                                objectName: "startStop"
-                                anchors.verticalCenter: parent.verticalCenter
-                                readonly property bool runnable: card.running.length > 0
-                                                                 || page.runPhones(card.modelData).length > 0
-                                small: true
-                                enabled: runnable
-                                toolTip: runnable ? "" : qsTr("Choose a phone to run it on")
-                                iconName: card.running.length > 0 ? "stop" : "play"
-                                text: card.running.length > 0 ? qsTr("Stop") : qsTr("Start")
-                                onClicked: {
-                                    if (card.running.length > 0)
-                                        DeviceManager.stopTask(card.modelData.id, "")
-                                    else
-                                        page.start(card.modelData)
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    textFormat: Text.PlainText
+                                    text: page.scheduleText(cardRow.modelData)
+                                    color: Theme.colors.textSecondary
+                                    font: Theme.type.cap.figures
+                                }
+
+                                Button {
+                                    objectName: "startStop"
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    readonly property bool runnable: cardRow.running.length > 0
+                                                                     || page.runPhones(cardRow.modelData).length > 0
+                                    small: true
+                                    enabled: runnable
+                                    toolTip: runnable ? "" : qsTr("Choose a phone to run it on")
+                                    iconName: cardRow.running.length > 0 ? "stop" : "play"
+                                    text: cardRow.running.length > 0 ? qsTr("Stop") : qsTr("Start")
+                                    onClicked: {
+                                        if (cardRow.running.length > 0)
+                                            DeviceManager.stopTask(cardRow.modelData.id, "")
+                                        else
+                                            page.start(cardRow.modelData)
+                                    }
                                 }
                             }
                         }
@@ -518,8 +545,25 @@ Item {
                             result: page.resultText(line.modelData)
                             warn: page.warns(line.modelData)
                             duration: line.modelData.durationMs > 0 ? page.clock(line.modelData.durationMs) : "—"
+                            activeFocusOnTab: true
                             Accessible.role: Accessible.ListItem
                             Accessible.name: [line.when, line.phone, line.result].join(qsTr(", "))
+                            Accessible.onPressAction: line.openRuns()
+                            Keys.onSpacePressed: line.openRuns()
+                            Keys.onReturnPressed: line.openRuns()
+                            Keys.onEnterPressed: line.openRuns()
+
+                            function openRuns() {
+                                const task = page.tasks.find(each => each.id === (line.modelData.task ?? ""))
+                                             ?? page.tasks.find(each => each.name === line.modelData.name)
+                                if (task !== undefined)
+                                    runsDialog.show(task.id, task.name)
+                            }
+
+                            FocusRing {
+                                visible: line.activeFocus
+                                baseRadius: Theme.radius.md
+                            }
 
                             Rectangle {
                                 z: -1
@@ -534,12 +578,7 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    const task = page.tasks.find(each => each.id === (line.modelData.task ?? ""))
-                                                 ?? page.tasks.find(each => each.name === line.modelData.name)
-                                    if (task !== undefined)
-                                        runsDialog.show(task.id, task.name)
-                                }
+                                onClicked: line.openRuns()
                             }
                         }
                     }

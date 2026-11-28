@@ -45,6 +45,9 @@ Item {
             AppCatalog.selecting = false
             AppCatalog.checkedCount = 0
             AppCatalog.busy = false
+            AppCatalog.current = ""
+            AppCatalog.currentApp = ({})
+            AppCatalog.apps = []
             AppCatalog.calls = []
             DeviceManager.calls = []
         }
@@ -113,6 +116,94 @@ Item {
             const opened = AppCatalog.calls.filter(call => call.call === "openFor")
             compare(opened.length, 3)
             compare(opened[2].serial, "B")
+        }
+
+        function appEntry(index) {
+            return { packageName: "demo.app" + index, label: "App " + index, iconUrl: "", appEnabled: true, checked: false }
+        }
+
+        function showApps(count: int): var {
+            AppCatalog.ready = true
+            AppCatalog.problem = ""
+            AppCatalog.selecting = false
+            AppCatalog.current = ""
+            AppCatalog.currentApp = ({ enabled: true })
+            const list = []
+            for (let i = 0; i < count; ++i)
+                list.push(test.appEntry(i))
+            AppCatalog.apps = list
+            AppCatalog.calls = []
+
+            const grid = findChild(test.page, "appGrid")
+            verify(grid !== null)
+            verify(grid.activeFocusOnTab)
+            grid.forceActiveFocus()
+            tryVerify(() => grid.activeFocus)
+            tryVerify(() => grid.currentItem !== null)
+            compare(grid.currentIndex, 0)
+            return grid
+        }
+
+        function test_R12_arrowKeysMoveToTheNeighbouringTileAsItIsLaidOut() {
+            const grid = test.showApps(40)
+            const x0 = grid.currentItem.x
+            const y0 = grid.currentItem.y
+
+            keyClick(Qt.Key_Right)
+            fuzzyCompare(grid.currentItem.x, x0 + grid.cellWidth, 0.5)
+            fuzzyCompare(grid.currentItem.y, y0, 0.5)
+            keyClick(Qt.Key_Down)
+            fuzzyCompare(grid.currentItem.x, x0 + grid.cellWidth, 0.5)
+            fuzzyCompare(grid.currentItem.y, y0 + grid.cellHeight, 0.5)
+            keyClick(Qt.Key_Left)
+            fuzzyCompare(grid.currentItem.x, x0, 0.5)
+            fuzzyCompare(grid.currentItem.y, y0 + grid.cellHeight, 0.5)
+            keyClick(Qt.Key_Up)
+            compare(grid.currentIndex, 0)
+
+            const ring = findChild(grid.currentItem, "appTileFocus")
+            verify(ring !== null)
+            verify(ring.visible)
+            AppCatalog.apps = []
+        }
+
+        function test_R12_movingDownTheAppGridKeepsTheCurrentTileInView() {
+            const grid = test.showApps(120)
+            verify(grid.contentHeight > grid.height)
+            const rows = Math.round(grid.contentHeight / grid.cellHeight)
+            verify(rows > 1)
+            for (let i = 1; i < rows; ++i) {
+                keyClick(Qt.Key_Down)
+                tryVerify(() => {
+                    const top = grid.currentItem.mapToItem(grid, 0, 0).y
+                    return top >= -0.5 && top + grid.cellHeight <= grid.height + 0.5
+                })
+            }
+            fuzzyCompare(grid.currentItem.y, grid.cellHeight * (rows - 1), 0.5)
+            AppCatalog.apps = []
+        }
+
+        function test_R12_theCurrentAppTileActivatesFromTheKeyboard() {
+            const grid = test.showApps(6)
+
+            keyClick(Qt.Key_Return)
+            compare(AppCatalog.calls.length, 1)
+            compare(AppCatalog.calls[0].call, "launch")
+            compare(AppCatalog.calls[0].package, "demo.app0")
+
+            keyClick(Qt.Key_Space)
+            compare(AppCatalog.calls.length, 2)
+            compare(AppCatalog.calls[1].call, "launch")
+            compare(AppCatalog.calls[1].package, "demo.app0")
+
+            AppCatalog.calls = []
+            AppCatalog.selecting = true
+            keyClick(Qt.Key_Enter)
+            compare(AppCatalog.calls.length, 1)
+            compare(AppCatalog.calls[0].call, "toggleChecked")
+            compare(AppCatalog.calls[0].package, "demo.app0")
+            AppCatalog.selecting = false
+            AppCatalog.apps = []
         }
     }
 }

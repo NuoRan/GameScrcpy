@@ -38,6 +38,23 @@ QtObject {
     property var phones: []
     property var pictures: ({})
     property var linkFacts: ({})
+    property int deviceCount: 0
+    property bool adbReady: false
+    property string setupProblem: ""
+    property string setupAction: ""
+    property string setupDetail: ""
+    property bool canRetryAdb: false
+    property string captureDevicesProblem: ""
+    property string renderNotice: ""
+    property string renderDetail: ""
+    property int usbCandidates: 0
+    property var otherVideoDevices: []
+    property string serial: ""
+    property string name: ""
+    property string pill: ""
+    property string tone: ""
+    property bool connected: false
+    property var capture: ({})
 
     component Links: QtObject {
         property string deviceId
@@ -92,6 +109,96 @@ QtObject {
     }
 
     property DeviceBatch batch: DeviceBatch {}
+    property ListModel sorted: ListModel {}
+    property var settingRowsStore: ({})
+    property var settingFactsStore: ({})
+
+    function settingsOf(deviceId) {
+        let found = settingRowsStore[deviceId]
+        if (found === undefined) {
+            found = rowsComponent.createObject(manager, { deviceId: deviceId })
+            settingRowsStore[deviceId] = found
+        }
+        return found
+    }
+
+    function settingFactsOf(deviceId) {
+        let found = settingFactsStore[deviceId]
+        if (found === undefined) {
+            found = factsComponent.createObject(manager, { deviceId: deviceId })
+            settingFactsStore[deviceId] = found
+        }
+        return found
+    }
+
+    function switchTransport(serial, transport) {
+        calls = calls.concat([{ call: "switchTransport", serial: serial, transport: transport }])
+    }
+
+    property var syncCandidateList: []
+    property var syncOptionMap: ({ syncing: false, touches: true, keys: true })
+
+    function syncOptions(master) {
+        return syncOptionMap
+    }
+
+    function syncCandidates(master) {
+        return syncCandidateList
+    }
+
+    function setSyncFollowers(master, followers) {
+        calls = calls.concat([{ call: "setSyncFollowers", master: master, followers: followers }])
+        return ""
+    }
+
+    function setSyncActions(master, touches, keys) {
+        calls = calls.concat([{ call: "setSyncActions", master: master, touches: touches, keys: keys }])
+        return ""
+    }
+
+    function stopSync(master) {
+        calls = calls.concat([{ call: "stopSync", master: master }])
+    }
+
+    readonly property Component rowsComponent: Component {
+        SettingRows {}
+    }
+
+    readonly property Component factsComponent: Component {
+        SettingFacts {}
+    }
+
+    component SettingRows: QtObject {
+        property string deviceId
+        readonly property int ownCount: 0
+
+        function resetToGlobal(path) {
+            return ({})
+        }
+
+        function resetAllToGlobal() {
+            return ({})
+        }
+
+        function restoreAll(snapshot) {
+            return true
+        }
+    }
+
+    component SettingFacts: QtObject {
+        property string deviceId
+        readonly property bool connected: false
+        readonly property int screenWidth: 0
+        readonly property int screenHeight: 0
+        readonly property int videoWidth: 0
+        readonly property int videoHeight: 0
+        readonly property double refreshHz: 0
+        readonly property var codecs: []
+
+        function factFor(path) {
+            return ""
+        }
+    }
 
     function phoneDetails(serial) {
         return phones.find(phone => phone.serial === serial) ?? ({})
@@ -178,6 +285,27 @@ QtObject {
 
     function hideCaptureDevice(serial) {
         calls = calls.concat([{ call: "hideCaptureDevice", serial: serial }])
+    }
+
+    function hostOf(serial) {
+        return serial
+    }
+
+    function notifyMain(title, text) {
+        calls = calls.concat([{ call: "notifyMain", title: title, text: text }])
+    }
+
+    function showCaptureCard(serial) {
+        calls = calls.concat([{ call: "showCaptureCard", serial: serial }])
+    }
+
+    function suggestPhoneForCapture(serial) {
+        return 0
+    }
+
+    function assignCapture(captureSerial, phoneDeviceId) {
+        calls = calls.concat([{ call: "assignCapture", captureSerial: captureSerial, phoneDeviceId: phoneDeviceId }])
+        return ""
     }
 
     signal detailsChanged()

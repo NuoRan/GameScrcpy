@@ -345,8 +345,10 @@ Window {
 
                         objectName: "adbConsoleOutputText"
                         width: outputScroll.width
+                        activeFocusOnTab: true
                         readOnly: true
                         selectByMouse: true
+                        selectByKeyboard: true
                         persistentSelection: true
                         textFormat: TextEdit.RichText
                         wrapMode: TextEdit.WrapAnywhere
@@ -385,6 +387,11 @@ Window {
                         root.following = true
                         outputScroll.contentY = Math.max(0, outputScroll.contentHeight - outputScroll.height)
                     }
+                }
+
+                FocusRing {
+                    visible: outputText.activeFocus
+                    baseRadius: Theme.radius.lg
                 }
             }
 
