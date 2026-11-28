@@ -244,5 +244,41 @@ Item {
             verify(!findChild(dialog.contentItem, "templates").visible)
             dialog.close()
         }
+        function test_R12_aModelsReplyAfterTheDialogClosesDoesNotOpenTheMenu() {
+            const dialog = profileLoader.item
+            dialog.start("")
+            tryVerify(() => dialog.opened)
+            findChild(dialog.contentItem, "sourceAi").clicked()
+            dialog.modelsAsked = true
+            dialog.close()
+            tryVerify(() => !dialog.visible)
+            const menu = findChild(dialog.contentItem, "aiDraftModels")
+            verify(menu !== null)
+            AiAssistant.models = ["m1"]
+            AiAssistant.modelsState = "ready"
+            AiAssistant.modelsChanged()
+            compare(menu.visible, false)
+            compare(dialog.modelsAsked, false)
+            AiAssistant.models = []
+            AiAssistant.modelsState = ""
+        }
+
+        function test_R12_aModelsReplyWhileTheDialogIsOpenStillOpensTheMenu() {
+            const dialog = profileLoader.item
+            dialog.start("")
+            tryVerify(() => dialog.opened)
+            findChild(dialog.contentItem, "sourceAi").clicked()
+            dialog.fetchModels()
+            compare(dialog.modelsAsked, true)
+            const menu = findChild(dialog.contentItem, "aiDraftModels")
+            AiAssistant.models = ["m1"]
+            AiAssistant.modelsState = "ready"
+            AiAssistant.modelsChanged()
+            tryVerify(() => menu.visible)
+            dialog.close()
+            tryVerify(() => !menu.visible)
+            AiAssistant.models = []
+            AiAssistant.modelsState = ""
+        }
     }
 }

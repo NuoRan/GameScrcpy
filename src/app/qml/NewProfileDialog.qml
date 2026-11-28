@@ -189,6 +189,8 @@ Dialog {
     tone: "orange"
     implicitWidth: Math.min(Theme.size.newProfileDialog, dialog.room > 0 ? dialog.room : Theme.size.newProfileDialog)
     onClosed: {
+        dialog.modelsAsked = false
+        modelsMenu.close()
         if (dialog.drafting)
             AiProfileDraft.cancel()
     }
@@ -197,7 +199,7 @@ Dialog {
         target: AiAssistant
 
         function onModelsChanged() {
-            if (dialog.modelsAsked && AiAssistant.modelsState !== "running") {
+            if (dialog.visible && dialog.modelsAsked && AiAssistant.modelsState !== "running") {
                 dialog.modelsAsked = false
                 if (AiAssistant.models.length > 0)
                     modelsMenu.open()
