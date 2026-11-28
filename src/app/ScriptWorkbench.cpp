@@ -999,6 +999,7 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
 
 void ScriptWorkbench::prepare()
 {
+    m_openingPrepared = true;
     noteOpening();
     QMetaObject::invokeMethod(this, &ScriptWorkbench::readLogic, Qt::QueuedConnection);
 }
@@ -1016,17 +1017,18 @@ void ScriptWorkbench::readLogic()
 void ScriptWorkbench::noteOpening()
 {
     if (m_openingComplete) {
+        refreshDebugReady();
         return;
     }
     const bool compiling = checking() || m_types.state() != QProcess::NotRunning;
     const OpeningState state = openingStateOf(m_hasLogic, m_readDone, compiling);
-    const bool wasComplete = std::exchange(m_openingComplete, state.done);
     QVariantMap progress = openingProgressOf(state, m_name);
     if (progress != m_opening) {
         m_opening = std::move(progress);
         emit openingChanged();
     }
-    if (state.done && !wasComplete) {
+    if (state.done) {
+        m_openingComplete = true;
         qInfo("logic window for %s: open after %lld ms", qUtf8Printable(m_folder),
               static_cast<long long>(m_openClock.isValid() ? m_openClock.elapsed() : -1));
     }
@@ -1725,6 +1727,10 @@ int ScriptWorkbench::adopt(ScriptDocument* document, const QString& clean)
     connect(document, &ScriptDocument::dirtyChanged, this, &ScriptWorkbench::dirtyChanged);
     m_documents.append(document);
     emit documentsChanged();
+    m_readDone = true;
+    if (!m_openingPrepared) {
+        noteOpening();
+    }
     watch();
     setCurrent(m_documents.size() - 1);
     return m_current;

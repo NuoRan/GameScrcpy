@@ -570,6 +570,7 @@ private:
     QVariantMap m_opening;
     QVariantMap m_progress;
     bool m_readDone = false;
+    bool m_openingPrepared = false;
     bool m_openingComplete = false;
     std::array<QColor, kScriptTokenKinds> m_colors;
 };
