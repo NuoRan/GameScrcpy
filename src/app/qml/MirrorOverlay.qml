@@ -77,20 +77,26 @@ Item {
     readonly property bool editing: editor !== null
     readonly property bool trying: editor !== null && editor.trying
     readonly property bool playing: !editing || trying
+    readonly property int editingRadius: Theme.radius.pictureCard
     readonly property int editingTop: titleBarItem.titleHeight + Theme.size.workbenchBar
-    readonly property int editingLeft: keymapItem !== null && keymapItem.libraryShown
-                                       ? Theme.size.workbenchLeft + 2 * Theme.size.workbenchGap : 0
-    readonly property int editingRight: trying ? 0 : Theme.size.workbenchRight + 2 * Theme.size.workbenchGap
+                                      + Theme.size.pictureCardInset
+    readonly property int editingLeft: Theme.size.workbenchGap + Theme.size.pictureCardInset
+                                       + (keymapItem !== null && keymapItem.libraryShown
+                                          ? Theme.size.workbenchLeft + Theme.size.workbenchGap : 0)
+    readonly property int editingRight: Theme.size.workbenchGap + Theme.size.pictureCardInset
+                                        + (trying ? 0 : Theme.size.workbenchRight + Theme.size.workbenchGap)
     readonly property KeymapEditor keymapItem: keymapEditorLoader.item as KeymapEditor
-    readonly property int editingBottom: keymapItem !== null ? keymapItem.toolsRoom
-                                                             : Theme.size.canvasTools + 2 * Theme.size.workbenchGap
+    readonly property int editingBottom: Theme.size.workbenchGap + Theme.size.pictureCardInset
+                                         + (keymapItem !== null ? keymapItem.toolsRoom
+                                                                : Theme.size.canvasTools)
     readonly property var taskRuns: DeviceManager.taskRuns.filter(run => run.serial === overlay.serial)
     readonly property string taskText: taskRuns.length === 0 ? ""
                                        : taskRuns.length === 1 ? qsTr("Task: %1").arg(taskRuns[0].name)
                                                                : qsTr("%n task(s) running", "", taskRuns.length)
     readonly property int logicWidth: Theme.size.workbenchLeft + Theme.size.workbenchCenter + Theme.size.workbenchRight
                                       + 4 * Theme.size.workbenchGap
-    readonly property int logicHeight: editingTop + Theme.size.workbenchCenterHeight + Theme.size.workbenchBottom
+    readonly property int logicHeight: titleBarItem.titleHeight + Theme.size.workbenchBar
+                                       + Theme.size.workbenchCenterHeight + Theme.size.workbenchBottom
                                        + 3 * Theme.size.workbenchGap
     property rect pictureRect
     property Item pictureItem: null
@@ -134,6 +140,7 @@ Item {
     onEditingBottomChanged: editingMetricsChanged()
     onEditingLeftChanged: editingMetricsChanged()
     onEditingRightChanged: editingMetricsChanged()
+    onEditingTopChanged: editingMetricsChanged()
 
     function openStart() {
         internal.startOpened = true

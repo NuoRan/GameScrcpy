@@ -1428,6 +1428,7 @@ Item {
         centerFace: false
         leftOpen: keymapEditor.libraryShown
         leftSize: Theme.size.workbenchLeft
+        canvasInset: Theme.size.pictureCardInset
         sidebarWidth: keymapEditor.trying ? 0 : Theme.size.workbenchRight
         leftContent: [
             Item {
