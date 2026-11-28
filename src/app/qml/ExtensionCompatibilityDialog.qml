@@ -19,6 +19,7 @@ Dialog {
 
     signal checkRequested()
     signal extensionsRequested()
+    signal downloadRequested()
 
     function reasonText(code: string, writtenFor: string): string {
         if (code === "host-api-outdated")
@@ -39,16 +40,16 @@ Dialog {
            ? qsTr("“%1” does not work with GameScrcpy %2").arg(dialog.list[0].name ?? "").arg(ExtensionHost.hostVersion)
            : qsTr("Some extensions do not work with GameScrcpy %1").arg(ExtensionHost.hostVersion)
     subtitle: qsTr("Current version %1").arg(ExtensionHost.hostVersion)
-    acceptText: dialog.hasUpdates ? qsTr("Check for updates") : qsTr("Open Extensions")
+    acceptText: qsTr("Download")
     rejectText: qsTr("Close")
-    alternativeText: dialog.hasUpdates ? qsTr("Open Extensions") : ""
-    onAccepted: {
+    alternativeText: dialog.hasUpdates ? qsTr("Check for updates") : qsTr("Open Extensions")
+    onAccepted: dialog.downloadRequested()
+    onAlternativeChosen: {
         if (dialog.hasUpdates)
             dialog.checkRequested()
         else
             dialog.extensionsRequested()
     }
-    onAlternativeChosen: dialog.extensionsRequested()
 
     Flickable {
         id: scroller

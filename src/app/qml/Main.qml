@@ -1787,6 +1787,7 @@ Window {
             ExtensionUpdates.check()
         }
         onExtensionsRequested: rail.currentIndex = 3
+        onDownloadRequested: Qt.openUrlExternally(AppInfo.releasesUrl)
     }
 
     McpPrompts {
