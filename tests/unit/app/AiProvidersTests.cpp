@@ -424,6 +424,9 @@ TEST_CASE("ADR-0112: an extension's provider can be the model service: its model
     CHECK(assistant.providerMissing());
     CHECK_FALSE(assistant.ready());
     CHECK(assistant.missing().contains(kProvider));
+    CHECK(assistant.missingHere().contains(kProvider));
+    CHECK(assistant.missingHere() != assistant.missing());
+    CHECK_FALSE(assistant.missingHere().contains(u"Settings"_s));
     CHECK(assistant.providerTitle() == kProvider);
     CHECK(assistant.provider() == nullptr);
     CHECK(assistant.provider(true, {}) == nullptr);
@@ -437,7 +440,7 @@ TEST_CASE("ADR-0112: an extension's provider can be the model service: its model
     CHECK(refusals[0].second.startsWith(u"GS-API-150 "_s));
     assistant.testConnection();
     CHECK(assistant.testState() == u"failed");
-    CHECK(assistant.testMessage() == assistant.missing());
+    CHECK(assistant.testMessage() == assistant.missingHere());
 }
 
 TEST_CASE("ADR-0112: a provider gets the turns, tool calls, results and pictures in GameScrcpy's own format, and its "

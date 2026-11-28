@@ -308,31 +308,54 @@ bool AiAssistant::ready() const
 
 QString AiAssistant::missing() const
 {
+    return missingText(true);
+}
+
+QString AiAssistant::missingHere() const
+{
+    return missingText(false);
+}
+
+QString AiAssistant::missingText(bool withPlace) const
+{
     const settings::Assistant current = setup();
     const settings::AiEndpoint& endpoint = endpointOf(current);
     if (external(current)) {
         const QString id = toQString(current.extension.provider);
         if (id.isEmpty()) {
-            return QCoreApplication::translate("AiAssistant", "Choose the AI provider in Settings > AI.");
+            return withPlace
+                       ? QCoreApplication::translate("AiAssistant", "Choose the AI provider in Settings > AI.")
+                       : QCoreApplication::translate("AiAssistant", "Choose the AI provider.");
         }
         if (chosenProvider() == nullptr) {
-            return QCoreApplication::translate("AiAssistant",
-                                               "The AI provider %1 in Settings > AI is not available: its extension is "
-                                               "not installed, is turned off or may not provide AI.")
-                .arg(id);
+            return withPlace
+                       ? QCoreApplication::translate(
+                             "AiAssistant",
+                             "The AI provider %1 in Settings > AI is not available: its extension is not installed, "
+                             "is turned off or may not provide AI.")
+                             .arg(id)
+                       : QCoreApplication::translate(
+                             "AiAssistant",
+                             "The AI provider %1 is not available: its extension is not installed, is turned off or "
+                             "may not provide AI.")
+                             .arg(id);
         }
     }
     if (toQString(endpoint.model).trimmed().isEmpty()) {
-        return QCoreApplication::translate("AiAssistant", "Choose the model in Settings > AI.");
+        return withPlace ? QCoreApplication::translate("AiAssistant", "Choose the model in Settings > AI.")
+                         : QCoreApplication::translate("AiAssistant", "Choose the model.");
     }
     if (external(current)) {
         return {};
     }
     if (!aiEndpoint(kindOf(current), toQString(endpoint.address)).isValid()) {
-        return QCoreApplication::translate("AiAssistant", "The address in Settings > AI is not a web address.");
+        return withPlace
+                   ? QCoreApplication::translate("AiAssistant", "The address in Settings > AI is not a web address.")
+                   : QCoreApplication::translate("AiAssistant", "The address is not a web address.");
     }
     if (kindOf(current) == AiKind::Anthropic && !m_hasKey) {
-        return QCoreApplication::translate("AiAssistant", "Add the API key in Settings > AI.");
+        return withPlace ? QCoreApplication::translate("AiAssistant", "Add the API key in Settings > AI.")
+                         : QCoreApplication::translate("AiAssistant", "Add the API key.");
     }
     return {};
 }
@@ -524,12 +547,12 @@ void AiAssistant::testConnection()
 {
     const std::optional<AiConnection> target = connection();
     if (!target) {
-        setTest(u"failed"_s, missing());
+        setTest(u"failed"_s, missingHere());
         return;
     }
     m_test = makeProvider(*target);
     if (m_test == nullptr) {
-        setTest(u"failed"_s, missing());
+        setTest(u"failed"_s, missingHere());
         return;
     }
     setTest(u"running"_s, QString());
@@ -563,7 +586,7 @@ void AiAssistant::fetchModels()
         m_modelsKey = modelsKeyOf(current);
         const AiProviderModels listed = m_providers != nullptr && chosenProvider() != nullptr
                                             ? m_providers->models(providerId())
-                                            : AiProviderModels{.models = {}, .problem = missing()};
+                                            : AiProviderModels{.models = {}, .problem = missingHere()};
         m_models.clear();
         m_modelNames.clear();
         m_providerTraits.clear();

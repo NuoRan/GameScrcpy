@@ -37,6 +37,7 @@ class AiAssistant final : public QObject
     Q_PROPERTY(QString service READ service NOTIFY setupChanged FINAL)
     Q_PROPERTY(bool ready READ ready NOTIFY setupChanged FINAL)
     Q_PROPERTY(QString missing READ missing NOTIFY setupChanged FINAL)
+    Q_PROPERTY(QString missingHere READ missingHere NOTIFY setupChanged FINAL)
     Q_PROPERTY(bool hasKey READ hasKey NOTIFY setupChanged FINAL)
     Q_PROPERTY(QString keyTarget READ keyTarget NOTIFY setupChanged FINAL)
     Q_PROPERTY(QString keyProblem READ keyProblem NOTIFY setupChanged FINAL)
@@ -75,6 +76,7 @@ public:
     [[nodiscard]] QString service() const;
     [[nodiscard]] bool ready() const;
     [[nodiscard]] QString missing() const;
+    [[nodiscard]] QString missingHere() const;
     [[nodiscard]] bool hasKey() const noexcept { return m_hasKey; }
     [[nodiscard]] QString keyTarget() const;
     [[nodiscard]] QString keyProblem() const { return m_keyProblem; }
@@ -135,6 +137,7 @@ private:
     void readKey();
     void setTest(const QString& state, const QString& message);
     [[nodiscard]] settings::Assistant setup() const;
+    [[nodiscard]] QString missingText(bool withPlace) const;
     [[nodiscard]] AiKind kind() const;
     [[nodiscard]] const AiProviderInfo* chosenProvider() const;
     [[nodiscard]] AiModelTraits providerTraits(const QString& model) const;

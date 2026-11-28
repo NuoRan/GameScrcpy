@@ -370,12 +370,33 @@ TEST_CASE("R12: testing the connection without a model says what is missing, and
     AiAssistant assistant(setup.settings, setup.prefix);
     assistant.testConnection();
     CHECK(assistant.testState() == u"failed");
-    CHECK(assistant.testMessage() == assistant.missing());
+    CHECK(assistant.testMessage() == assistant.missingHere());
 
     int asked = 0;
     QObject::connect(&assistant, &AiAssistant::settingsWanted, [&asked] { ++asked; });
     assistant.openSettings();
     CHECK(asked == 1);
+}
+
+TEST_CASE("R12: the reasons shown inside the setup card do not point at the settings page")
+{
+    Setup setup;
+    AiAssistant assistant(setup.settings, setup.prefix);
+    CHECK(assistant.missing() == u"Choose the model in Settings > AI."_s);
+    CHECK(assistant.missingHere() == u"Choose the model."_s);
+    assistant.testConnection();
+    CHECK(assistant.testMessage() == u"Choose the model."_s);
+
+    REQUIRE(setup.settings.setValue(u"assistant.openai.model"_s, u"gpt-test"_s));
+    REQUIRE(setup.settings.setValue(u"assistant.openai.address"_s, u"ftp://example.com"_s));
+    CHECK(assistant.missing() == u"The address in Settings > AI is not a web address."_s);
+    CHECK(assistant.missingHere() == u"The address is not a web address."_s);
+
+    REQUIRE(setup.settings.setValue(u"assistant.service"_s, u"anthropic"_s));
+    REQUIRE(setup.settings.setValue(u"assistant.anthropic.model"_s, u"claude-test"_s));
+    CHECK(assistant.missing() == u"Add the API key in Settings > AI."_s);
+    CHECK(assistant.missingHere() == u"Add the API key."_s);
+    CHECK_FALSE(assistant.ready());
 }
 
 TEST_CASE("R10: restoring the AI settings to their defaults clears the failed test and the model list error")
