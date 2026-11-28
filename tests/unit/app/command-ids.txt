@@ -21,6 +21,7 @@ device.disconnect
 device.editKeymap
 device.endWireless
 device.files
+device.focusToolbar
 device.forget
 device.fullscreen
 device.home

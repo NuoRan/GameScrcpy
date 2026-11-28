@@ -82,6 +82,10 @@ public:
     {
         calls.append(QStringLiteral("toolbar %1").arg(serial));
     }
+    void focusToolbar(const QString& serial) override
+    {
+        calls.append(QStringLiteral("focus %1").arg(serial));
+    }
     void setKeymap(const QString& serial, bool on) override
     {
         calls.append(QStringLiteral("keymap %1 %2").arg(serial).arg(on ? 1 : 0));
@@ -389,6 +393,38 @@ TEST_CASE("F11 in a mirror window toggles full screen for that window's device a
     fixture.press(Qt::Key_F11);
     CHECK(fixture.host.calls.size() == 2);
     CHECK(fixture.log() == QStringList{QStringLiteral("press %1").arg(static_cast<int>(Qt::Key_F11))});
+}
+
+TEST_CASE("R12: F6 in a mirror window asks its overlay to focus the toolbar, is a plain key elsewhere and gives way to a bound profile key")
+{
+    Fixture fixture;
+    DeviceFacts phone;
+    phone.connected = true;
+    phone.serial = QStringLiteral("B");
+    fixture.host.list.push_back(phone);
+    fixture.mirror = QStringLiteral("B");
+
+    fixture.press(Qt::Key_F6);
+    fixture.key(QEvent::KeyRelease, Qt::Key_F6, Qt::NoModifier);
+    CHECK(fixture.host.calls == QStringList{QStringLiteral("focus B")});
+    CHECK(fixture.log().isEmpty());
+
+    fixture.host.calls.clear();
+    fixture.dispatcher.setBlocked([](const QString& serial, const QKeyEvent& key) {
+        return serial == QStringLiteral("B") && key.key() == Qt::Key_F6;
+    });
+    fixture.press(Qt::Key_F6);
+    fixture.key(QEvent::KeyRelease, Qt::Key_F6, Qt::NoModifier);
+    CHECK(fixture.host.calls.isEmpty());
+    CHECK(fixture.log() == QStringList{QStringLiteral("press %1").arg(static_cast<int>(Qt::Key_F6)),
+                                       QStringLiteral("release %1").arg(static_cast<int>(Qt::Key_F6))});
+
+    fixture.dispatcher.setBlocked({});
+    fixture.window->setProperty("log", QString());
+    fixture.mirror.reset();
+    fixture.press(Qt::Key_F6);
+    CHECK(fixture.host.calls.isEmpty());
+    CHECK(fixture.log() == QStringList{QStringLiteral("press %1").arg(static_cast<int>(Qt::Key_F6))});
 }
 
 TEST_CASE("R10: Escape on a mirror window reaches the window itself before the game, unless a profile or a shortcut claims it")
