@@ -762,7 +762,7 @@ Item {
                 acceptedButtons: Qt.RightButton
                 onTapped: {
                     if ((tile.modelData.ref ?? "").startsWith("mine/") || tile.copyOnly)
-                        tileMenu.popup()
+                        tileMenu.popup(tile, 0, tile.height + Theme.space.xs)
                 }
             }
         }
@@ -770,6 +770,7 @@ Item {
         Menu {
             id: tileMenu
 
+            objectName: "componentTileMenu"
             MenuItem {
                 objectName: "copyComponentToMine"
                 visible: tile.copyOnly
