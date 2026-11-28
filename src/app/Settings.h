@@ -158,8 +158,8 @@ struct Connections {
                   {.title = GS_TRANSLATE_NOOP("Settings", "Connect to the last phone when GameScrcpy starts"),
                    .keywords = GS_TRANSLATE_NOOP("Settings", "auto automatic connect startup launch last phone "
                                                              "remember reconnect"),
-                   .live = true,
-                   .group = Group::Startup});
+                   .group = Group::Startup,
+                   .live = true});
         v.text("lastPhone", m.lastPhone, kMaxPhoneIdentityLength);
     }
 
