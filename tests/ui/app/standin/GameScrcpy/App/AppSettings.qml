@@ -17,6 +17,7 @@ QtObject {
     property var holding: []
     property var wholeHolding: []
     property bool welcomeTourDue: false
+    property bool otherVideoExpanded: false
     property var recentConnections: []
     property var autostartState: ({ entry: "missing", program: "", windows: "allowed" })
     property bool startAtLogonWorks: true

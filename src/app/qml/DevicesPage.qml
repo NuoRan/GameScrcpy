@@ -16,6 +16,7 @@ Item {
 
     property bool pairingWanted: false
     property bool networkWanted: false
+    property bool networkPending: false
     readonly property bool listShown: !toolDialog.visible
     property string syncSerial
     property var counts: ({ phones: 0, captures: 0, boxes: 0 })
@@ -118,9 +119,16 @@ Item {
         if (!page.networkWanted || !page.listShown || list.width <= 0 || list.height <= 0)
             return
         page.networkWanted = false
+        page.networkPending = true
         addPanel.open()
-        if (addPanel.wireless !== null)
-            addPanel.wireless.choose(2)
+        page.chooseNetworkWhenReady()
+    }
+
+    function chooseNetworkWhenReady() {
+        if (!page.networkPending || addPanel.wireless === null)
+            return
+        page.networkPending = false
+        addPanel.wireless.choose(2)
     }
 
     function openCaptureSheet(serial: string): bool {
@@ -843,9 +851,13 @@ Item {
                 Loader {
                     id: addLoader
 
+                    objectName: "addDeviceLoader"
                     width: parent.width
                     active: addPanel.visible
                     sourceComponent: WirelessSection {}
+                    onLoaded: page.chooseNetworkWhenReady()
+                    onItemChanged: if (addLoader.item === null)
+                                       page.networkPending = false
                 }
             }
         }

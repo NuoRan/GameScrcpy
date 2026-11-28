@@ -34,6 +34,23 @@ QtObject {
     property var phones: []
     property var pictures: ({})
     property var linkFacts: ({})
+    property int deviceCount: 0
+    property bool adbReady: false
+    property string setupProblem: ""
+    property string setupAction: ""
+    property string setupDetail: ""
+    property bool canRetryAdb: false
+    property string captureDevicesProblem: ""
+    property string renderNotice: ""
+    property string renderDetail: ""
+    property int usbCandidates: 0
+    property var otherVideoDevices: []
+    property string serial: ""
+    property string name: ""
+    property string pill: ""
+    property string tone: ""
+    property bool connected: false
+    property var capture: ({})
 
     component Links: QtObject {
         property string deviceId
@@ -264,6 +281,27 @@ QtObject {
 
     function hideCaptureDevice(serial) {
         calls = calls.concat([{ call: "hideCaptureDevice", serial: serial }])
+    }
+
+    function hostOf(serial) {
+        return serial
+    }
+
+    function notifyMain(title, text) {
+        calls = calls.concat([{ call: "notifyMain", title: title, text: text }])
+    }
+
+    function showCaptureCard(serial) {
+        calls = calls.concat([{ call: "showCaptureCard", serial: serial }])
+    }
+
+    function suggestPhoneForCapture(serial) {
+        return 0
+    }
+
+    function assignCapture(captureSerial, phoneDeviceId) {
+        calls = calls.concat([{ call: "assignCapture", captureSerial: captureSerial, phoneDeviceId: phoneDeviceId }])
+        return ""
     }
 
     signal detailsChanged()
