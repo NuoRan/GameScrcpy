@@ -257,6 +257,7 @@ Item {
         }
 
         function cleanup() {
+            readerHolder.z = 0
             dialog.close()
             tryCompare(dialog, "visible", false)
             opened.clear()
@@ -350,12 +351,16 @@ Item {
             root.edgeShown = true
             across.visible = true
             waitForRendering(root)
-            const image = grabImage(root)
             const middle = across.y + across.height / 2
+            tryVerify(() => shade(grabImage(root), across.x + across.width - 2, middle) < 0.5, 5000,
+                      "the glass never drew the dark half behind it")
+            const image = grabImage(root)
             const nearLeft = shade(image, root.width / 2 - 4, middle)
             const nearRight = shade(image, root.width / 2 + 4, middle)
             verify(nearLeft - nearRight < 0.4, "the edge is still sharp: " + nearLeft + " / " + nearRight)
-            verify(shade(image, across.x + 2, middle) > shade(image, across.x + across.width - 2, middle))
+            const lightSide = shade(image, across.x + 2, middle)
+            const darkSide = shade(image, across.x + across.width - 2, middle)
+            verify(lightSide > darkSide, "the glass does not keep the light side on the left: " + lightSide + " / " + darkSide)
         }
 
         function test_theGlassFollowsWhenAnAncestorMoves() {
@@ -388,9 +393,14 @@ Item {
             compare(items.indexOf(edge), -1)
             verify(items.indexOf(backdrop) < items.indexOf(lower))
             verify(items.indexOf(lower) < items.indexOf(upper))
+            readerHolder.z = 2
             lower.z = 1
             items = readerSources.items
+            verify(items.indexOf(upper) >= 0)
             verify(items.indexOf(upper) < items.indexOf(lower))
+            readerHolder.z = 0
+            compare(readerSources.items.indexOf(lower), -1)
+            readerHolder.z = 2
             upper.visible = false
             compare(readerSources.items.indexOf(upper), -1)
             root.edgeShown = true
