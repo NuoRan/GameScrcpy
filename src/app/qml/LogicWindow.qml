@@ -185,14 +185,14 @@ Window {
                     onActivated: index => root.bench.phone = root.bench.phones[index].serial
                 }
 
-                Button {
+                ToolbarButton {
                     objectName: "runAgain"
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root.taskMode
-                    small: true
+                    showText: true
                     iconName: "play"
                     text: qsTr("Run")
-                    toolTip: root.bench.runNote
+                    note: root.bench.runNote
                     enabled: root.bench.canRun
                     onClicked: root.bench.run()
                 }

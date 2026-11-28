@@ -482,6 +482,25 @@ Item {
             compare(findChild(mute, "toolTip").shortcut, "")
         }
 
+        function test_R12_aDisabledButtonsNoteShowsOnHover() {
+            const run = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nToolbarButton { x: 8; y: 240; showText: true; iconName: "play"; '
+                + 'text: "Run"; note: "No phone is mirroring"; enabled: false }', root)
+            const tip = findChild(run, "toolTip")
+            verify(tip !== null)
+            compare(tip.text, "Run")
+            compare(tip.detail, "No phone is mirroring")
+            compare(run.Accessible.description, "No phone is mirroring")
+            verify(!tip.shown)
+            mouseMove(run, run.width / 2, run.height / 2)
+            tryCompare(tip, "shown", true)
+            tryCompare(tip, "opacity", 1)
+            compare(findChild(tip, "tooltipDetail").text, "No phone is mirroring")
+            moveAway()
+            tryVerify(() => !tip.shown)
+            run.destroy()
+        }
+
         function test_capsuleShowsOnlyTheKnownValues() {
             verify(!capsule.visible)
             capsule.framesPerSecond = 59.6
