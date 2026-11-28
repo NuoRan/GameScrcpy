@@ -90,7 +90,7 @@ Item {
             compare(segments.model[2], "90 day(s)")
             compare(segments.model[3], "Forever")
             compare(segments.currentIndex, 1)
-            compare(row.note, "0 KB used")
+            compare(row.note, "0 B used")
         }
 
         function test_R12_theChoicesComeFromTheCatalog() {
@@ -152,28 +152,28 @@ Item {
             const row = findChild(test.page, "taskKeepRow")
             const segments = findChild(test.page, "taskKeepSegments")
             compare(segments.currentIndex, -1)
-            compare(row.note, "Kept for 14 day(s) · 0 KB used")
+            compare(row.note, "Kept for 14 day(s) · 0 B used")
 
             segments.select(1)
 
             compare(AppSettings.values["taskHistory.keepDays"], 30)
             tryCompare(segments, "currentIndex", 1)
-            tryCompare(row, "note", "0 KB used")
+            tryCompare(row, "note", "0 B used")
         }
 
         function test_R12_theRowSaysHowMuchTheRecordsUse() {
             const row = findChild(test.page, "taskKeepRow")
             compare(TaskRecords.usageCalls, 1)
-            compare(row.note, "0 KB used")
+            compare(row.note, "0 B used")
 
             TaskRecords.usedBytes = 1234
             TaskRecords.recordsChanged()
             compare(TaskRecords.usageCalls, 2)
-            compare(row.note, "2 KB used")
+            compare(row.note, "1.2 KB used")
 
             TaskRecords.usedBytes = 12 * 1024 * 1024
             TaskRecords.recordsChanged()
-            compare(row.note, "12 MB used")
+            compare(row.note, "12.0 MB used")
 
             TaskRecords.usedBytes = 5 * 1024 * 1024
             TaskRecords.recordsChanged()
@@ -188,14 +188,14 @@ Item {
             TaskRecords.keepProblem = "Some old records could not be removed"
 
             const row = findChild(test.page, "taskKeepRow")
-            compare(row.note, "Some old records could not be removed · 0 KB used")
+            compare(row.note, "Some old records could not be removed · 0 B used")
         }
 
         function test_R12_clearingTheRecordsTakesTheUsageBackToZero() {
             TaskRecords.usedBytes = 4096
             TaskRecords.recordsChanged()
             const row = findChild(test.page, "taskKeepRow")
-            compare(row.note, "4 KB used")
+            compare(row.note, "4.0 KB used")
 
             const button = findChild(test.page, "clearTaskRecordsButton")
             verify(button !== null)
@@ -203,7 +203,7 @@ Item {
 
             compare(TaskRecords.calls.filter(call => call.call === "clearAll").length, 1)
             compare(TaskRecords.usedBytes, 0)
-            compare(row.note, "0 KB used")
+            compare(row.note, "0 B used")
         }
 
         function test_R12_aClearThatFailsSaysSo() {
@@ -220,7 +220,7 @@ Item {
             tryVerify(() => notice.opened)
             compare(notice.tone, "bad")
             compare(findChild(notice.contentItem, "message").text, "Could not clear the task run records")
-            compare(findChild(test.page, "taskKeepRow").note, "4 KB used")
+            compare(findChild(test.page, "taskKeepRow").note, "4.0 KB used")
             notice.close()
         }
     }

@@ -2380,16 +2380,6 @@ Item {
         }
         property real usedBytes: 0
 
-        function sizeText(bytes: real): string {
-            if (bytes >= 1024 * 1024 * 1024)
-                return (bytes / (1024 * 1024 * 1024)).toFixed(1) + " GB"
-            if (bytes >= 10 * 1024 * 1024)
-                return Math.round(bytes / (1024 * 1024)) + " MB"
-            if (bytes >= 1024 * 1024)
-                return (bytes / (1024 * 1024)).toFixed(1) + " MB"
-            return (bytes > 0 ? Math.max(1, Math.ceil(bytes / 1024)) : 0) + " KB"
-        }
-
         function refreshUsage() {
             usedBytes = TaskRecords.usageBytes("")
         }
@@ -2407,7 +2397,7 @@ Item {
         relatedPaths: ["taskHistory.keepDays"]
         fact: [TaskRecords.keepProblem,
                custom ? qsTr("Kept for %n day(s)", "", days) : "",
-               qsTr("%1 used").arg(sizeText(usedBytes))].filter(text => text !== "").join(" · ")
+               qsTr("%1 used").arg(PhoneFiles.sizeText(usedBytes))].filter(text => text !== "").join(" · ")
 
         Component.onCompleted: refreshUsage()
 
