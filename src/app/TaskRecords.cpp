@@ -883,6 +883,7 @@ QString TaskRecords::restoreRuns(const TaskRecordsClear& kept)
                 }
             }
             m_runs.push_back(Summary{.run = std::move(run), .folder = toPath(back.path)});
+            static_cast<void>(writeRun(m_runs.back()));
         }
     }
     std::ranges::stable_sort(m_runs, [](const Summary& left, const Summary& right) {
