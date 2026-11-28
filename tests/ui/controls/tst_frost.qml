@@ -245,6 +245,15 @@ Item {
         signalName: "opened"
     }
 
+    Item {
+        id: cleanParent
+
+        x: 10
+        y: 10
+        width: 200
+        height: 200
+    }
+
     TestCase {
         id: test
 
@@ -300,6 +309,38 @@ Item {
             fuzzyCompare(actual.y, expected.y, 0.001)
             fuzzyCompare(actual.width, expected.width, 0.001)
             fuzzyCompare(actual.height, expected.height, 0.001)
+        }
+
+        function itemsInAWindow(item: Item): list<Item> {
+            const found = []
+            const walk = at => {
+                if (at.Window.window !== null)
+                    found.push(at)
+                for (const child of at.children)
+                    walk(child)
+            }
+            walk(item)
+            return found
+        }
+
+        function itemsUnder(item: Item): list<Item> {
+            let found = [item]
+            for (const child of item.children)
+                found = found.concat(itemsUnder(child))
+            return found
+        }
+
+        function grabsOf(item: Item): list<Item> {
+            return itemsUnder(item).filter(at => at.objectName === "frostGrab")
+        }
+
+        function makeFrostHolder() {
+            return createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\n'
+                                            + 'Item { width: 120; height: 120; '
+                                            + 'Rectangle { id: picture; objectName: "picture"; width: 120; height: 120; color: "#808080" } '
+                                            + 'FrostSource { item: picture } '
+                                            + 'Frosted { objectName: "glass"; x: 10; y: 10; width: 60; height: 60 } }',
+                                            cleanParent)
         }
 
         function test_theThickTintAndTheScrimAreAtLeastAsOpaqueAsTheMockups_data() {
@@ -458,6 +499,42 @@ Item {
             compareRect(spot.clippedRect, Qt.rect(90, 20, 60, 30))
             inner.x = 200
             compareRect(spot.clippedRect, Qt.rect(230, 20, 0, 30))
+        }
+
+        function test_R12_theGlassLetsGoOfEveryPartWhenItLeavesTheWindow() {
+            const holder = makeFrostHolder()
+            const glass = findChild(holder, "glass")
+            verify(findChild(glass, "frostGrab") !== null, "the glass reads nothing behind it")
+            verify(itemsInAWindow(glass).length > 0, "the glass is not in a window at all")
+            holder.parent = null
+            compare(itemsInAWindow(glass).map(item => String(item)), [])
+        }
+
+        function test_R12_theGlassLetsGoOfEveryPartWhenAnotherGlassStandsBesideIt() {
+            const holder = makeFrostHolder()
+            const glass = findChild(holder, "glass")
+            const companion = createTemporaryQmlObject("import GameScrcpy.Controls\n"
+                                                       + "Frosted { objectName: \"companion\"; x: 140; y: 120; width: 50; height: 50 }",
+                                                       cleanParent)
+            const picture = findChild(holder, "picture")
+            verify(grabsOf(companion).some(grab => grab.sourceItem === picture),
+                   "the glass beside it does not read the same part")
+            holder.parent = null
+            compare(itemsInAWindow(glass).map(item => String(item)), [])
+        }
+
+        function test_R12_theGlassReadsThePartAgainWhenItComesBack() {
+            const holder = makeFrostHolder()
+            const glass = findChild(holder, "glass")
+            const picture = findChild(holder, "picture")
+            verify(grabsOf(glass).some(grab => grab.sourceItem === picture), "the glass does not read the picture at all")
+            holder.parent = null
+            compare(grabsOf(glass).length, 0)
+            verify(!findChild(glass, "frostBase").visible, "the glass still calls itself active outside the window")
+            holder.parent = cleanParent
+            verify(grabsOf(glass).some(grab => grab.sourceItem === picture),
+                   "the glass does not read the picture again after it comes back")
+            compare(itemsInAWindow(glass).length, itemsUnder(glass).length)
         }
     }
 }
