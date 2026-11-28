@@ -1202,6 +1202,7 @@ if(GS_BUILD_APP)
 
     add_executable(gs_keymap_tests ui/keymap/KeymapTests.cpp ui/keymap/tst_keymap_library.qml
                                    ui/keymap/tst_keymap_profile_settings.qml ui/keymap/tst_keymap_vision.qml
+                                   ui/keymap/tst_vision_stage.qml
                                    ui/keymap/tst_keymap_capture.qml)
     target_link_libraries(gs_keymap_tests PRIVATE
         Qt6::QuickTest
