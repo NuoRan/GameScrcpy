@@ -242,10 +242,10 @@ Item {
                 border.width: Theme.size.keyHintRing
                 border.color: Theme.colors.keyHintRing
 
-                KeyHint { text: "W"; anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.top }
-                KeyHint { text: "S"; anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.bottom }
-                KeyHint { text: "A"; anchors.horizontalCenter: parent.left; anchors.verticalCenter: parent.verticalCenter }
-                KeyHint { text: "D"; anchors.horizontalCenter: parent.right; anchors.verticalCenter: parent.verticalCenter }
+                KeyHint { square: true; text: "W"; anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.top }
+                KeyHint { square: true; text: "S"; anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.bottom }
+                KeyHint { square: true; text: "A"; anchors.horizontalCenter: parent.left; anchors.verticalCenter: parent.verticalCenter }
+                KeyHint { square: true; text: "D"; anchors.horizontalCenter: parent.right; anchors.verticalCenter: parent.verticalCenter }
             }
 
             KeyHint { x: 520; y: 150; shape: "tap"; text: "F" }
