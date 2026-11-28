@@ -21,6 +21,7 @@
 #include <QTemporaryDir>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QThreadPool>
 #include <QVariant>
 
 #include <doctest/doctest.h>
@@ -1145,6 +1146,24 @@ TEST_CASE("R11 BP-APP-1133 a pause sent before the load is dropped once the mode
     REQUIRE(model.ready());
     CHECK(model.pausedNode().isEmpty());
     CHECK(model.pinValues().isEmpty());
+}
+
+TEST_CASE("R12: an asynchronous model reads its environment once and does not read it again while nothing changes")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    model.setAsynchronous(true);
+    model.setDocument(&text);
+    REQUIRE(waitUntilLoaded(model));
+    int graphs = 0;
+    QObject::connect(&model, &BlueprintModel::graphChanged, &model, [&graphs] { ++graphs; });
+    for (int round = 0; round < 4; ++round) {
+        QThreadPool::globalInstance()->waitForDone();
+        QCoreApplication::sendPostedEvents();
+    }
+    CHECK(graphs == 0);
+    CHECK(model.ready());
 }
 
 #include "BlueprintModelTests.moc"

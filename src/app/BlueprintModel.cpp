@@ -593,8 +593,8 @@ void BlueprintModel::refreshEnvironment()
 
 void BlueprintModel::scheduleEnvironment()
 {
-    m_environmentWanted = true;
     if (m_environmentInFlight) {
+        m_environmentWanted = true;
         return;
     }
     m_environmentInFlight = true;
@@ -641,6 +641,7 @@ void BlueprintModel::requestEnvironment()
         }
     }
     m_environmentWaitingForApi = false;
+    m_environmentWanted = false;
     const quint64 generation = ++m_environmentGeneration;
     const std::filesystem::path root = toPath(folder().isEmpty() ? documentFolder() : folder());
     const std::string module = utf8(documentPath());
