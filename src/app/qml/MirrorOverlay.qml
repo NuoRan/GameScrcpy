@@ -1029,7 +1029,7 @@ Item {
         live: overlay.liveControls
         aiming: overlay.aimingControls
         picture: overlay.pictureRect
-        shown: overlay.hintsShown && !overlay.mini && overlay.playing
+        shown: overlay.hintsShown && !overlay.mini && overlay.playing && !floatingToolbar.menuOpen
         restingOpacity: overlay.hintOpacityForced >= 0 ? overlay.hintOpacityForced
                                                         : AppSettings.values["keymap.hintOpacity"] / 100
         revealed: overlay.hintsRevealed
@@ -1146,6 +1146,25 @@ Item {
         }
     }
 
+    Rectangle {
+        objectName: "pictureDim"
+        x: overlay.pictureRect.x
+        y: overlay.pictureRect.y
+        width: overlay.pictureRect.width
+        height: overlay.pictureRect.height
+        color: Theme.glass.popoverDim
+        opacity: floatingToolbar.menuOpen && floatingToolbar.visible && !overlay.noPicture ? 1 : 0
+        visible: opacity > 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Theme.motion.snappy
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Theme.motion.standard
+            }
+        }
+    }
+
     UiSidePanel {
         id: extensionSide
 
@@ -1219,6 +1238,7 @@ Item {
         readonly property bool menuOpen: keymapMenu.visible || rotateMenu.visible || turnMenu.visible
                                          || captureTurnMenu.visible || volumePanel.visible || moreMenu.visible
                                          || tasksMenu.visible || panelsMenu.visible || widgetLibrary.visible
+                                         || toolbarPanel.visible
         pinned: overlay.toolbarPinned || menuOpen || tour.running
 
         T.AbstractButton {
