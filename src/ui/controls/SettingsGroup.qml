@@ -20,7 +20,7 @@ ColumnLayout {
 
     GlassPanel {
         Layout.fillWidth: true
-        implicitHeight: (head.visible ? head.implicitHeightWithPadding : 0) + list.implicitHeight
+        implicitHeight: (group.title !== "" ? head.implicitHeightWithPadding : 0) + list.implicitHeight
         level: GlassPanel.Card
 
         RowLayout {
@@ -77,7 +77,7 @@ ColumnLayout {
         Column {
             id: list
 
-            y: head.visible ? head.implicitHeightWithPadding : 0
+            y: group.title !== "" ? head.implicitHeightWithPadding : 0
             width: parent.width
         }
     }
