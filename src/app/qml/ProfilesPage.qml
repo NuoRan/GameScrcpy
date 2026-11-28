@@ -200,7 +200,8 @@ Item {
 
     function copyProfile(id: string, name: string, contributed: bool) {
         page.failure = ""
-        if (ProfileLibrary.duplicate(id, name) === "")
+        const made = contributed ? ProfileLibrary.duplicate(id, name) : ProfileLibrary.duplicate(id)
+        if (made === "")
             page.failed(qsTr("Could not duplicate %1.").arg(name))
         else if (contributed)
             page.notify(qsTr("Copied %1 to your profiles").arg(name), "ok")
