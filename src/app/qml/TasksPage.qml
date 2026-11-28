@@ -795,6 +795,12 @@ Item {
         dim: false
         closePolicy: T.Popup.CloseOnEscape
         background: PopupSurface {}
+        onVisibleChanged: {
+            if (visible)
+                ModalStack.hold(runCard)
+            else
+                ModalStack.release(runCard)
+        }
         onOpened: page.followRunCard()
         onHeightChanged: page.followRunCard()
         onClosed: TaskRecords.closeRun()
