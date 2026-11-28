@@ -1731,7 +1731,7 @@ Item {
             textFormat: Text.PlainText
             text: removeDialog.superseded
                   ? qsTr("This copy of version %1 is deleted from this computer. The built-in version stays.").arg(removeDialog.extensionVersion)
-                  : qsTr("Version %1 is deleted from this computer. To use it again, install its .gsext package.").arg(removeDialog.extensionVersion)
+                  : qsTr("Version %1 is moved to Recently deleted. You can put it back from there, and its settings and data come back with it.").arg(removeDialog.extensionVersion)
             color: Theme.colors.textSecondary
             font: Theme.type.body.font
             wrapMode: Text.Wrap

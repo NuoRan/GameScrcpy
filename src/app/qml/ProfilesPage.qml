@@ -229,12 +229,8 @@ Item {
             DeviceManager.editProfile(phone.serial, entry.id)
             return
         }
-        const session = DeviceManager.editProfileAlone(entry.id)
-        if (session === null) {
+        if (!DeviceManager.openProfileEditor(entry.id))
             page.failed(qsTr("%1 cannot be opened.").arg(entry.name))
-            return
-        }
-        aloneEditor.createObject(null, { session: session })
     }
 
     function openLogic(entry: var) {
@@ -253,12 +249,6 @@ Item {
         cardMenu.entry = entry
         const spot = source.mapToItem(page, at.x, at.y)
         cardMenu.popup(page, spot.x, spot.y)
-    }
-
-    Component {
-        id: aloneEditor
-
-        ProfileEditWindow {}
     }
 
     function startNewProfile() {

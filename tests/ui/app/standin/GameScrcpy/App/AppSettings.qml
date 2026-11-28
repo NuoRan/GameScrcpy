@@ -18,6 +18,20 @@ QtObject {
     property var wholeHolding: []
     property bool welcomeTourDue: false
     property var recentConnections: []
+    property var autostartState: ({ entry: "missing", program: "", windows: "allowed" })
+    property bool startAtLogonWorks: true
+    property int startupSettingsOpened: 0
+
+    function setStartAtLogon(on) {
+        if (!startAtLogonWorks)
+            return false
+        autostartState = { entry: on ? "thisProgram" : "missing", program: "", windows: autostartState.windows }
+        return true
+    }
+
+    function openStartupSettings() {
+        startupSettingsOpened += 1
+    }
 
     function forgetConnection(address) {
         recentConnections = recentConnections.filter(entry => entry.address !== address)

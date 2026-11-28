@@ -28,6 +28,7 @@ Window {
     }
 
     property bool wasMaximized: false
+    property bool greetingDue: false
     property bool searchOpen: false
     property bool guideAfterDisclaimer: false
     property string screenId: ""
@@ -44,6 +45,24 @@ Window {
     onVisibilityChanged: {
         if (visibility === Window.Maximized || visibility === Window.Windowed)
             wasMaximized = visibility === Window.Maximized
+    }
+    onVisibleChanged: {
+        if (visible && greetingDue) {
+            greetingDue = false
+            greet()
+        }
+    }
+
+    function greet() {
+        if (!AppSettings.disclaimerShown)
+            Qt.callLater(setupGuide.show, 0, "", "")
+        else if (!AppSettings.setupGuideShown)
+            Qt.callLater(setupGuide.show, 0, "", "")
+        else if (AppSettings.sponsorMilestone > 0)
+            Qt.callLater(sponsorDialog.ask, AppSettings.sponsorMilestone)
+        if (CrashReport.pending)
+            crashToast.open()
+        Qt.callLater(root.playWaitingTour)
     }
 
     onClosing: close => {
@@ -1841,7 +1860,7 @@ Window {
                 return
             undoToast.acted = false
             undoToast.undoId = latest.id
-            undoToast.iconName = latest.kind === "delete" || latest.kind === "clear-task-history" ? "trash" : "reset"
+            undoToast.iconName = ["delete", "clear-task-history", "remove-extension"].includes(latest.kind) ? "trash" : "reset"
             undoToast.text = latest.text ?? ""
             undoToast.open()
         }
@@ -1947,19 +1966,15 @@ Window {
 
     Component.onCompleted: {
         chrome.attach()
-        if (AppSettings.placeWindow(root))
+        const maximized = AppSettings.placeWindow(root)
+        if (DeviceManager.startsInTray)
+            root.greetingDue = true
+        else if (maximized)
             root.showMaximized()
         else
             root.visible = true
-        if (!AppSettings.disclaimerShown)
-            Qt.callLater(setupGuide.show, 0, "", "")
-        else if (!AppSettings.setupGuideShown)
-            Qt.callLater(setupGuide.show, 0, "", "")
-        else if (AppSettings.sponsorMilestone > 0)
-            Qt.callLater(sponsorDialog.ask, AppSettings.sponsorMilestone)
-        if (CrashReport.pending)
-            crashToast.open()
-        Qt.callLater(root.playWaitingTour)
+        if (!root.greetingDue)
+            root.greet()
         if (root.screenId !== "")
             Qt.callLater(root.stageScreen)
     }

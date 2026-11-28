@@ -462,10 +462,6 @@ Window {
             anchors.fill: parent
             anchors.margins: Theme.size.islandPaddingH
             visible: root.page === "log"
-            onVisibleChanged: {
-                if (visible && root.adb.online && !root.adb.logging)
-                    root.adb.startLog()
-            }
 
             ListView {
                 id: logList

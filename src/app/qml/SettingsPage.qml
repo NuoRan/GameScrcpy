@@ -21,7 +21,6 @@ Item {
     readonly property string currentText: (page.navGroups.find(entry => entry.name === page.current) ?? {}).text ?? ""
     readonly property real titleReserve: scopeRow.visible ? scopeRow.width + Theme.space.lg : 0
     readonly property int nativeSide: phone.longSide ?? 0
-    readonly property int phoneAndroid: phone.android ?? 0
     readonly property var ownGrants: HardwareAccess.grants["mine"] ?? []
     readonly property var ownFolders: FileAccess.folders["mine"] ?? []
     readonly property var settingsPanels: ExtensionPanels.panels.filter(entry => entry.where === "settings")
@@ -1118,7 +1117,7 @@ Item {
                         id: sound
 
                         objectName: "soundPlace"
-                        android: page.phoneAndroid
+                        places: page.phone.soundPlaces ?? []
                         phoneName: SettingsCatalog.device !== "" ? SettingsCatalog.scopeDeviceName : ""
                     }
                     SliderSetting {
@@ -1589,9 +1588,8 @@ Item {
                             text: qsTr("Clear")
                             onClicked: {
                                 if (TaskRecords.clearAll())
-                                    recordsNotice.show(qsTr("All task run records are cleared"), "ok")
-                                else
-                                    recordsNotice.show(qsTr("Could not clear the task run records"), "bad")
+                                    return
+                                recordsNotice.show(qsTr("Could not clear the task run records"), "bad")
                             }
                         }
                     }
@@ -1733,6 +1731,53 @@ Item {
                     SwitchSetting {
                         objectName: "autoConnectLastSwitch"
                         path: "connections.autoConnectLast"
+                    }
+                    SettingsRow {
+                        id: autostartRow
+
+                        readonly property var autostart: AppSettings.autostartState
+                        readonly property bool blocked: autostart.windows === "disabled"
+                        readonly property bool starting: autostart.entry === "thisProgram" && !blocked
+
+                        objectName: "startAtLogonRow"
+                        width: parent ? parent.width : implicitWidth
+                        visible: !SettingsCatalog.searching && SettingsCatalog.device === ""
+                        title: qsTr("Start GameScrcpy when you sign in to Windows")
+                        description: qsTr("Opens in the notification area, without the main window. Windows keeps this entry; GameScrcpy only follows it when the program folder moves.")
+                        note: autostartRow.blocked ? qsTr("Turned off in the startup apps of Windows")
+                              : autostart.entry === "anotherProgram" ? qsTr("Another copy starts at sign-in: %1").arg(autostart.program ?? "")
+                              : autostart.entry === "unreadable" ? qsTr("The startup entry of Windows could not be read") : ""
+
+                        Row {
+                            spacing: Theme.space.sm
+
+                            Button {
+                                objectName: "openStartupApps"
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: autostartRow.blocked
+                                tiny: true
+                                tone: "ghost"
+                                iconName: "open"
+                                text: qsTr("Open startup apps")
+                                onClicked: AppSettings.openStartupSettings()
+                            }
+
+                            Switch {
+                                id: autostartSwitch
+
+                                objectName: "startAtLogonSwitch"
+                                anchors.verticalCenter: parent.verticalCenter
+                                checked: autostartRow.starting
+                                enabled: !autostartRow.blocked
+                                Accessible.name: autostartRow.title
+                                onToggled: on => {
+                                    const done = AppSettings.setStartAtLogon(on)
+                                    autostartSwitch.checked = Qt.binding(() => autostartRow.starting)
+                                    if (!done)
+                                        recordsNotice.show(qsTr("The startup entry of Windows could not be changed"), "bad")
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -2261,6 +2306,19 @@ Item {
                     text: shortcutCard.title
                     color: Theme.colors.textPrimary
                     font: Theme.type.groupTitle.font
+                }
+
+                Button {
+                    objectName: "restoreShortcutGroup"
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.size.settingRowPaddingH
+                    anchors.verticalCenter: cardTile.verticalCenter
+                    visible: Commands.groupCustomized(shortcutCard.device)
+                    tone: "ghost"
+                    tiny: true
+                    iconName: "reset"
+                    text: qsTr("Restore this group's defaults")
+                    onClicked: Commands.resetShortcutGroup(shortcutCard.device, shortcutCard.title)
                 }
             }
 

@@ -30,6 +30,7 @@ Column {
 
             readonly property string severity: modelData.severity ?? "error"
             readonly property string code: modelData.code ?? ""
+            readonly property string summary: modelData.summary ?? ""
             readonly property string detail: modelData.detail ?? ""
             readonly property string hint: modelData.hint ?? ""
             readonly property string path: modelData.path ?? ""
@@ -54,7 +55,7 @@ Column {
                 Text {
                     width: parent.width
                     textFormat: Text.PlainText
-                    text: problem.detail !== "" ? problem.detail : problem.code
+                    text: problem.summary !== "" ? problem.summary : problem.detail !== "" ? problem.detail : problem.code
                     color: Theme.colors.textPrimary
                     font: Theme.type.body.font
                     wrapMode: Text.Wrap
@@ -64,7 +65,7 @@ Column {
                     width: parent.width
                     visible: text !== ""
                     textFormat: Text.PlainText
-                    text: problem.hint
+                    text: [problem.summary !== "" ? problem.detail : "", problem.hint].filter(part => part !== "").join("\n")
                     color: Theme.colors.textSecondary
                     font: Theme.type.cap.font
                     wrapMode: Text.Wrap
@@ -74,7 +75,7 @@ Column {
                     width: parent.width
                     visible: text !== ""
                     textFormat: Text.PlainText
-                    text: [problem.detail !== "" ? problem.code : "", problem.path].filter(part => part !== "").join(" · ")
+                    text: [problem.summary !== "" || problem.detail !== "" ? problem.code : "", problem.path].filter(part => part !== "").join(" · ")
                     color: Theme.colors.textTertiary
                     font: Theme.type.codeBox.font
                     wrapMode: Text.Wrap

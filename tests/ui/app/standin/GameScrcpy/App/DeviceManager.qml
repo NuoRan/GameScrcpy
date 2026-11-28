@@ -141,6 +141,14 @@ QtObject {
         return null
     }
 
+    property bool profileEditorOpens: true
+    property bool startsInTray: false
+
+    function openProfileEditor(id) {
+        calls = calls.concat([{ call: "openProfileEditor", id: id }])
+        return profileEditorOpens
+    }
+
     function pictureOfGame(package) {
         return ""
     }

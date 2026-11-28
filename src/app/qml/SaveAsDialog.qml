@@ -9,6 +9,7 @@ Dialog {
     id: dialog
 
     property string serial
+    property var session: null
     property string profileName
     property string problem
 
@@ -24,6 +25,14 @@ Dialog {
     function save() {
         if (nameField.text.trim() === "")
             return
+        if (dialog.session !== null) {
+            const outcome = dialog.session.saveAs(nameField.text)
+            if (outcome.ok === true)
+                dialog.close()
+            else
+                dialog.problem = (outcome.problem ?? "") !== "" ? outcome.problem : qsTr("The profile could not be saved.")
+            return
+        }
         if (DeviceManager.saveEditingAs(dialog.serial, nameField.text))
             dialog.close()
         else

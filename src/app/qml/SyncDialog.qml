@@ -35,6 +35,19 @@ Dialog {
         return lead !== undefined ? lead.name ?? "" : ""
     }
 
+    function noteOf(candidate: var): string {
+        if ((candidate.note ?? "") !== "")
+            return candidate.note
+        switch (candidate.state) {
+        case "unauthorized":
+            return qsTr("Allow USB debugging on the phone")
+        case "online":
+            return qsTr("Control only")
+        default:
+            return qsTr("Mirroring")
+        }
+    }
+
     function choose(phone: string, on: bool) {
         const others = chosen.filter(each => each !== phone)
         chosen = on ? others.concat([phone]) : others
@@ -69,12 +82,24 @@ Dialog {
         width: parent.width
 
         Text {
+            objectName: "syncReach"
+            width: parent.width
+            visible: dialog.candidates.length > 0
+            bottomPadding: Theme.space.sm
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: qsTr("Any phone that is online can follow. A phone that is not mirroring connects for control only.")
+            color: Theme.colors.textSecondary
+            font: Theme.type.cap.font
+        }
+
+        Text {
             objectName: "syncNobody"
             width: parent.width
             visible: dialog.candidates.length === 0
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
-            text: qsTr("No other phone is mirroring now.")
+            text: qsTr("No other phone is online now.")
             color: Theme.colors.textTertiary
             font: Theme.type.body.font
         }
@@ -141,8 +166,8 @@ Dialog {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         textFormat: Text.PlainText
-                        text: entry.modelData.note !== "" ? entry.modelData.note : qsTr("Mirroring")
-                        color: Theme.colors.textTertiary
+                        text: dialog.noteOf(entry.modelData)
+                        color: entry.modelData.state === "unauthorized" ? Theme.colors.warningText : Theme.colors.textTertiary
                         font: Theme.type.cap.font
                     }
                 }

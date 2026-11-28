@@ -231,6 +231,8 @@ Window {
                     iconName: "activity"
                     text: qsTr("Debug")
                     selected: root.bench.debugging
+                    enabled: root.bench.debugReady
+                    Accessible.description: root.bench.runNote
                     onClicked: root.bench.debug(!root.bench.debugging)
                 }
 
@@ -378,9 +380,7 @@ Window {
 
         readonly property var steps: [
             { key: "reading", text: qsTr("Reading the files") },
-            { key: "compiling", text: qsTr("Compiling the blueprints") },
-            { key: "connecting", text: (root.progress.phone ?? "") !== "" ? qsTr("Connecting to %1").arg(root.progress.phone)
-                                                                         : qsTr("Connecting to the phone") }
+            { key: "compiling", text: qsTr("Compiling the blueprints") }
         ]
         readonly property int at: Math.max(0, (root.progress.index ?? 1) - 1)
 

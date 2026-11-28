@@ -1694,6 +1694,7 @@ Item {
                     iconName: "activity"
                     text: qsTr("Debug")
                     selected: keymapEditor.logicBench !== null && keymapEditor.logicBench.debugging
+                    enabled: keymapEditor.logicBench !== null && keymapEditor.logicBench.debugReady
                     onClicked: keymapEditor.logicBench.debug(!keymapEditor.logicBench.debugging)
                 }
 
@@ -1831,6 +1832,7 @@ Item {
                         id: saveAsDialog
 
                         serial: keymapEditor.serial
+                        session: keymapEditor.alone
                     }
 
                     RenameProfileDialog {
