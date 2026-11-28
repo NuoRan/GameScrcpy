@@ -70,7 +70,7 @@ Item {
             const version = findChild(page, "version")
             verify(version !== null)
             compare(version.Accessible.role, Accessible.StaticText)
-            compare(version.Accessible.name, "2.0.0 (992648d6) · 2026-11-26")
+            compare(version.Accessible.name, "2.0.0 (992648d) · 2026-11-26")
             compare(version.Accessible.description, "Debug · MSVC 19.44 · Qt 6.10.1")
             compare(findChild(version, "buildTip").text, "Debug · MSVC 19.44 · Qt 6.10.1")
 

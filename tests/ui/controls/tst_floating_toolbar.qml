@@ -155,6 +155,27 @@ Item {
             verify(profile.mapToItem(capsule, 0, 0).x < transport.mapToItem(capsule, 0, 0).x)
         }
 
+        function test_R12_theRecordingCapsuleShowsTheClockAndWhatItKeeps() {
+            const recording = createTemporaryQmlObject(
+                "import QtQuick\nimport GameScrcpy.Controls\n"
+                + 'RecordingCapsule { time: "00:42"; label: "Recording 00:42"; note: "Picture · Operations" }', root)
+            compare(findChild(recording, "recordingTime").text, "00:42")
+            compare(findChild(recording, "recordingTime").font.family, Theme.type.capBold.figures.family)
+            compare(findChild(recording, "recordingNote").text, "Picture · Operations")
+            compare(findChild(recording, "recordingNote").color, Theme.colors.textTertiary)
+            compare(findChild(recording, "recordingDot").color, Theme.colors.danger)
+            compare(recording.Accessible.name, "Recording 00:42 · Picture · Operations")
+            compare(recording.implicitHeight, capsule.implicitHeight)
+        }
+
+        function test_R12_theStatusCapsuleKeepsItsPillsWhileRecording() {
+            capsule.profileName = "Shooter"
+            capsule.transport = "USB"
+            verify(findChild(capsule, "profilePill").visible)
+            verify(findChild(capsule, "transportPill").visible)
+            compare(findChild(capsule, "recordingMark"), null)
+        }
+
         function test_compactButtonKeepsTheSquareAndShrinksItsIcon() {
             const chevron = createTemporaryQmlObject(
                 "import GameScrcpy.Controls\nToolbarButton { compact: true; iconName: \"chevron-down\"; text: \"Options\" }", root)
@@ -552,6 +573,7 @@ Item {
                 { tag: "ToolbarButton", qml: 'ToolbarButton { iconName: "rotate-cw"; text: "Rotate"; shortcut: "Ctrl R" }' },
                 { tag: "ToolbarSeparator", qml: 'ToolbarSeparator {}' },
                 { tag: "StatusCapsule", qml: 'StatusCapsule { framesPerSecond: 60; latencyMs: 12; transport: "USB"; profileName: "Shooter"; cameraLocked: true; problem: "Delay is high" }' },
+                { tag: "RecordingCapsule", qml: 'RecordingCapsule { time: "00:42"; note: "Picture · Sound · Operations" }' },
                 { tag: "KeyHint", qml: 'KeyHint { text: "L"; iconName: "mouse"; tagIcon: "history" }' },
                 { tag: "turbo KeyHint", qml: 'KeyHint { shape: "turbo"; mouseButton: "left" }' },
                 { tag: "modified mouse KeyHint", qml: 'KeyHint { small: true; text: "Shift+"; mouseButton: "wheelDown" }' },

@@ -88,6 +88,14 @@ Item {
             compare(panel.current, 2)
         }
 
+        function test_R12_theTrayRowsShowNoShortcuts() {
+            const panel = loader.item
+            const help = findChild(panel, "tray_help")
+            verify(help !== null)
+            compare(help.text, "Help")
+            compare(help.shortcut, "")
+        }
+
         function test_rightOpensThePhonesSubmenuAndLeftComesBack() {
             const panel = loader.item
             const submenu = findChild(panel, "traySubmenu")

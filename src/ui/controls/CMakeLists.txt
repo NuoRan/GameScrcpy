@@ -70,6 +70,7 @@ qt_add_qml_module(gs_ui_controls
         PopupSurface.qml
         ProgressBar.qml
         RadioButton.qml
+        RecordingCapsule.qml
         ScrollBar.qml
         SearchField.qml
         SectionLabel.qml

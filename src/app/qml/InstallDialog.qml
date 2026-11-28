@@ -30,6 +30,29 @@ Dialog {
     readonly property var dependencies: info.dependencies ?? []
     readonly property var problems: info.problems ?? []
     readonly property string writtenFor: info.writtenFor ?? ""
+    readonly property var permissionIcons: ({
+        "device.input": "tap",
+        "device.screen": "image",
+        "device.clipboard": "copy",
+        "device.apps": "apps",
+        "devices.other": "monitor-smartphone",
+        "mapping": "keyboard",
+        "notify": "bell",
+        "network": "globe",
+        "files.pick": "file",
+        "files.paths": "folder",
+        "input.read": "mouse",
+        "hardware": "usb",
+        "ai": "sparkles",
+        "devices.provide": "smartphone",
+        "network.listen": "plug",
+        "speech.listen": "mic",
+        "events.app": "activity",
+        "input.provide": "gamepad",
+        "transport": "link",
+        "media.capture": "camera",
+        "media.output": "share"
+    })
     readonly property bool needsNewer: dialog.problems.some(problem => problem.code === "host-api-missing"
                                                                        || problem.code === "host-api-version")
     readonly property bool madeForOlder: dialog.problems.some(problem => problem.code === "host-api-outdated")
@@ -62,7 +85,7 @@ Dialog {
     objectName: "installDialog"
     iconName: ExtensionLook.icon(dialog.lead)
     tone: ExtensionLook.tone(dialog.lead)
-    implicitWidth: Theme.size.mcpConfirmDialog
+    implicitWidth: Theme.size.choiceDialog
     title: {
         const name = info.name || info.id || dialog.fileName
         if (dialog.origin === "update")
@@ -190,12 +213,7 @@ Dialog {
 
             Column {
                 width: parent.width
-                visible: dialog.installedVersion !== "" || dialog.source !== "" || dialog.writtenFor !== ""
-
-                Fact {
-                    objectName: "installMadeFor"
-                    text: dialog.writtenFor !== "" ? qsTr("Made for GameScrcpy %1").arg(dialog.writtenFor) : ""
-                }
+                visible: dialog.installedVersion !== "" || dialog.source !== ""
 
                 Fact {
                     text: dialog.installedVersion !== "" ? qsTr("Replaces version %1").arg(dialog.installedVersion) : ""
@@ -377,7 +395,7 @@ Dialog {
                         Tile {
                             small: true
                             tone: "slate"
-                            iconName: permission.modelData.icon ?? "shield"
+                            iconName: dialog.permissionIcons[permission.modelData.name ?? ""] ?? "shield"
                         }
 
                         Column {

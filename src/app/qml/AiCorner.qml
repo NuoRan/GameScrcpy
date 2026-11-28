@@ -17,8 +17,8 @@ Item {
     property bool open: false
     property real bubbleRight: Theme.size.aiBubbleInset
     property real bubbleBottom: Theme.size.aiBubbleInset
-    property real rightGap: Theme.space.md
-    property real bottomGap: Theme.space.md
+    property real rightGap: Theme.size.aiBubbleInset
+    property real bottomGap: Theme.size.aiBubbleInset
     property var moved: ({})
     readonly property var spot: corner.moved[corner.window] ?? null
     readonly property bool bubbleShown: corner.allowed && AppSettings.values["assistant.bubble"] !== false

@@ -8,7 +8,7 @@ Item {
     id: root
 
     width: 1000
-    height: 700
+    height: 800
 
     MouseArea {
         id: below

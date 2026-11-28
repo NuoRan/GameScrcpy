@@ -562,6 +562,24 @@ Item {
             compare(box.runs, 1)
         }
 
+        function test_R12_aFootNoteSitsBesideTheLeftButtonOrStartsTheFooter() {
+            const box = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\nDialog { acceptText: "Run"; alternativeText: "View"; footNote: "1:52" }', root)
+            box.open()
+            tryVerify(() => box.opened)
+            const note = findChild(box.footer, "footNote")
+            const left = findChild(box.footer, "alternative")
+            verify(note.visible)
+            compare(note.text, "1:52")
+            compare(note.color, Theme.colors.textTertiary)
+            compare(note.x, left.x + left.width + Theme.space.xs + Theme.space.xxs)
+            compare(note.y + note.height / 2, left.y + left.height / 2)
+            box.alternativeText = ""
+            compare(note.x, Theme.size.dialogPadding)
+            box.footNote = ""
+            verify(!note.visible)
+            box.close()
+        }
+
         function test_R12_returnPressesTheFocusedButtonOfAHandWrittenFooter() {
             const box = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\nDialog { id: box; property int pressed: 0; footer: Item { implicitHeight: 40; Button { objectName: "mine"; text: "Go"; onClicked: ++box.pressed } } }', root)
             box.open()
@@ -2204,6 +2222,17 @@ Item {
             verify(findChild(menu.itemAt(1), "checkMark").visible)
             menu.itemAt(1).chosen = true
             verify(menu.itemAt(1).marked)
+            menu.close()
+        }
+
+        function test_R12_aChosenMarkIsDrawnInTheSecondaryInk() {
+            const menu = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nMenu { MenuItem { choice: true; chosen: true; text: "Portrait" } }', root)
+            menu.open()
+            tryVerify(() => menu.opened)
+            const mark = findChild(menu.itemAt(0), "checkMark").children[0]
+            verify(mark.visible)
+            compare(mark.color, Theme.colors.textSecondary)
             menu.close()
         }
 

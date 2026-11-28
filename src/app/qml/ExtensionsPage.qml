@@ -829,7 +829,7 @@ Item {
                                         text: qsTr("%1 → %2").arg(updateCard.offer.fromVersion ?? updateCard.modelData.version)
                                                              .arg(updateCard.offer.version ?? "")
                                         color: Theme.colors.textTertiary
-                                        font: Theme.type.monoSmall.font
+                                        font: Theme.type.cap.figures
                                     }
 
                                     Chip {
@@ -996,7 +996,7 @@ Item {
                                         textFormat: Text.PlainText
                                         text: card.modelData.version
                                         color: Theme.colors.textTertiary
-                                        font: Theme.type.monoSmall.font
+                                        font: Theme.type.cap.figures
                                     }
                                 }
 

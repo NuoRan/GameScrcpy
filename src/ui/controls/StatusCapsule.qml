@@ -16,9 +16,6 @@ Item {
     property bool cameraLocked: false
     property string problem
     property bool flat: false
-    property bool recording: false
-    property string recordingText
-    property string recordingNote
 
     readonly property string rateText: {
         const parts = []
@@ -31,15 +28,14 @@ Item {
     readonly property string profileText: [capsule.task, capsule.profileName].filter(part => part !== "").join(" · ")
     readonly property string summary: [capsule.profileText, capsule.rateText, capsule.transport]
                                       .filter(part => part !== "").join(" · ")
-    readonly property bool hasContent: summary !== "" || cameraLocked || problem !== "" || recording
+    readonly property bool hasContent: summary !== "" || cameraLocked || problem !== ""
 
     implicitWidth: content.implicitWidth
     implicitHeight: Theme.size.statusPill
     visible: hasContent
 
     Accessible.role: Accessible.StaticText
-    Accessible.name: [problem, recording ? recordingText + " · " + recordingNote : "", cameraLocked ? lockText.text : "",
-                      recording ? "" : summary].filter(part => part !== "").join(" · ")
+    Accessible.name: [problem, cameraLocked ? lockText.text : "", summary].filter(part => part !== "").join(" · ")
 
     component Pill: Item {
         id: pill
@@ -117,43 +113,6 @@ Item {
         }
 
         Pill {
-            objectName: "recordingMark"
-            visible: capsule.recording
-
-            Rectangle {
-                objectName: "recordingDot"
-                anchors.verticalCenter: parent.verticalCenter
-                width: Theme.size.recordingDot
-                height: width
-                radius: width / 2
-                color: Theme.colors.danger
-
-                Rectangle {
-                    anchors.centerIn: parent
-                    z: -1
-                    width: parent.width + 2 * Theme.size.pillHalo
-                    height: width
-                    radius: width / 2
-                    color: Theme.glass.recordingHalo
-                }
-            }
-
-            PillText {
-                objectName: "recordingTime"
-                text: capsule.recordingText
-                font: Theme.type.capBold.figures
-            }
-
-            PillText {
-                objectName: "recordingNote"
-                visible: text !== ""
-                text: capsule.recordingNote
-                color: Theme.colors.textTertiary
-                font: Theme.type.cap.font
-            }
-        }
-
-        Pill {
             objectName: "lockMark"
             visible: capsule.cameraLocked
 
@@ -173,7 +132,7 @@ Item {
 
         Pill {
             objectName: "profilePill"
-            visible: capsule.profileText !== "" && !capsule.recording
+            visible: capsule.profileText !== ""
 
             PillIcon {
                 name: "layers"
@@ -187,7 +146,7 @@ Item {
 
         Pill {
             objectName: "ratePill"
-            visible: capsule.rateText !== "" && !capsule.recording
+            visible: capsule.rateText !== ""
 
             PillIcon {
                 name: "gauge"
@@ -201,7 +160,7 @@ Item {
 
         Pill {
             objectName: "transportPill"
-            visible: capsule.transport !== "" && !capsule.recording
+            visible: capsule.transport !== ""
 
             PillIcon {
                 name: capsule.transportIcon

@@ -106,6 +106,8 @@ QtObject {
     final readonly property int mcpDraftThumb: 180
     final readonly property int mcpApprovalDialog: 520
     final readonly property int mcpConfirmDialog: 540
+    final readonly property int choiceDialog: 560
+    final readonly property int noticeDialog: 500
     final readonly property int mcpFileRow: 30
 
     final readonly property int button: 32

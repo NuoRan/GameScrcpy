@@ -82,7 +82,7 @@ Dialog {
     objectName: "captureAssignDialog"
     iconName: "monplay"
     tone: "orange"
-    implicitWidth: Theme.size.mcpConfirmDialog
+    implicitWidth: Theme.size.choiceDialog
     width: parent ? Math.min(implicitWidth, parent.width - 2 * Theme.space.lg) : implicitWidth
     title: qsTr("Which phone is this capture card for?")
     subtitle: dialog.captureName

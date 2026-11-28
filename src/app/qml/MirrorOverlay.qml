@@ -2307,9 +2307,6 @@ Item {
             task: overlay.taskText
             cameraLocked: overlay.keymap && overlay.cameraLocked
             problem: overlay.capsuleProblem
-            recording: overlay.recordingOn
-            recordingText: overlay.recordingText
-            recordingNote: overlay.recordingNote
 
             HoverHandler {
                 cursorShape: Qt.PointingHandCursor
@@ -2333,6 +2330,18 @@ Item {
                 x: capsule.width - width
                 y: -height - Theme.space.xs
             }
+        }
+
+        RecordingCapsule {
+            objectName: "recordingCapsule"
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: Theme.size.statusCapsuleRight
+            anchors.bottomMargin: Theme.size.statusCapsuleBottom
+            visible: overlay.recordingOn
+            time: overlay.clockText(overlay.recordingNow - (overlay.recording.startedMs ?? 0))
+            label: overlay.recordingText
+            note: overlay.recordingNote
         }
 
         InfoButton {

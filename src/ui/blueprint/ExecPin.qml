@@ -5,7 +5,7 @@ import GameScrcpy.Theme
 Shape {
     id: glyph
 
-    property bool filled: false
+    property bool filled: true
     property color color: Theme.colors.bpExec
     readonly property real inset: Theme.size.stroke / 2
 

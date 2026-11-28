@@ -664,20 +664,6 @@
         </translation>
     </message>
     <message numerus="yes">
-        <source>%n key(s)</source>
-        <translation>
-            <numerusform>%n key</numerusform>
-            <numerusform>%n keys</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n logic file(s)</source>
-        <translation>
-            <numerusform>%n logic file</numerusform>
-            <numerusform>%n logic files</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>Tasks: %n running</source>
         <translation>
             <numerusform>Tasks: %n running</numerusform>
@@ -716,23 +702,6 @@
         <translation>
             <numerusform>%n app</numerusform>
             <numerusform>%n apps</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
-    <name>ProfileEditWindow</name>
-    <message numerus="yes">
-        <source>%n key(s)</source>
-        <translation>
-            <numerusform>%n key</numerusform>
-            <numerusform>%n keys</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n logic file(s)</source>
-        <translation>
-            <numerusform>%n logic file</numerusform>
-            <numerusform>%n logic files</numerusform>
         </translation>
     </message>
 </context>
@@ -1158,7 +1127,24 @@
     </message>
 </context>
 <context>
-    <name>VisionWorkbenchWindow</name>
+    <name>UnsavedChanges</name>
+    <message numerus="yes">
+        <source>%n key(s)</source>
+        <translation>
+            <numerusform>%n key</numerusform>
+            <numerusform>%n keys</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n logic file(s)</source>
+        <translation>
+            <numerusform>%n logic file</numerusform>
+            <numerusform>%n logic files</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>VisionStage</name>
     <message numerus="yes">
         <source>%1: found %n place(s)</source>
         <translation>

@@ -21,7 +21,7 @@ Item {
     property int barTop
     property bool frozen: false
     property bool snapping: true
-    property bool showingNames: true
+    property bool showingNames: false
     property int ratioIndex: 0
     property real zoom: 1
     property real wheelTurn: 0
@@ -487,7 +487,7 @@ Item {
     onEditorChanged: {
         frozen = false
         snapping = true
-        showingNames = true
+        showingNames = false
         ratioIndex = 0
         zoom = 1
         wheelTurn = 0

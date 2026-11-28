@@ -50,7 +50,6 @@ Item {
         id: execGlyph
 
         ExecPin {
-            filled: side.connected
             color: side.target === "ok" ? Theme.colors.accent : side.tone
         }
     }
