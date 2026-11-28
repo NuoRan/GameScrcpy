@@ -137,8 +137,10 @@ Item {
             menu.close()
             deepMenu.close()
             select.popup.close()
-            firstInfo.pinned = false
-            secondInfo.pinned = false
+            if (firstInfo.pinned)
+                firstInfo.toggle()
+            if (secondInfo.pinned)
+                secondInfo.toggle()
             tryVerify(() => !menu.visible && !more.visible && !deepMenu.visible && !select.popup.visible
                       && !firstInfo.shown && !secondInfo.shown)
             scroller.contentY = 0
@@ -166,6 +168,15 @@ Item {
             compare(root.belowClicks, 0)
             mouseClick(below)
             compare(root.belowClicks, 1)
+        }
+
+        function test_R12_aClickRightAfterChoosingFromAMenuReachesWhatIsBelow() {
+            openMenu()
+            mouseClick(menu.itemAt(0))
+            verify(menu.visible)
+            mouseClick(below)
+            compare(root.belowClicks, 1)
+            tryVerify(() => !menu.visible)
         }
 
         function test_R12_aWheelOutsideAMenuClosesItWithoutScrollingBelow() {
@@ -199,11 +210,11 @@ Item {
 
         function test_R12_aSubmenuOpensAndItsItemsWork() {
             openMenu()
-            verify(menu.modal)
+            verify(menu.follower.holdsInput)
             const moreItem = menu.itemAt(2)
             compare(moreItem.subMenu, more)
             verify(more.cascaded)
-            verify(!more.modal)
+            verify(!more.follower.holdsInput)
             mouseClick(moreItem)
             tryVerify(() => more.opened)
             mouseClick(more.itemAt(0))

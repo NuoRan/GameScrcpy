@@ -17,12 +17,20 @@ Item {
         title: "Mute"
     }
 
-    Button {
+    ToolbarButton {
         id: anchorButton
 
         x: 40
         y: 40
+        iconName: "vol"
         text: "Volume"
+    }
+
+    Item {
+        id: elsewhere
+
+        width: 10
+        height: 10
     }
 
     TestCase {
@@ -33,6 +41,7 @@ Item {
 
         function init() {
             failOnWarning(/.?/)
+            elsewhere.forceActiveFocus()
             const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/VolumePanel.qml"))
             compare(component.status, Component.Ready, component.errorString())
             panel = component.createObject(anchorButton, { muteCommand: mute, y: anchorButton.height })
@@ -59,10 +68,26 @@ Item {
         }
 
         function test_R12_aPanelOpenedByThePointerStillClosesByItself() {
-            anchorButton.forceActiveFocus(Qt.MouseFocusReason)
+            mouseClick(anchorButton)
+            verify(!anchorButton.activeFocus)
             panel.open()
             tryVerify(() => panel.opened)
             tryVerify(() => !panel.visible, Theme.motion.volumeStay * 2)
+        }
+
+        function test_R12_reopeningFromTheKeyboardAfterEscapeStillTakesFocus() {
+            anchorButton.forceActiveFocus(Qt.TabFocusReason)
+            panel.open()
+            tryVerify(() => panel.opened)
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !panel.visible)
+            tryVerify(() => anchorButton.activeFocus)
+            panel.open()
+            tryVerify(() => panel.opened)
+            const track = findChild(panel.contentItem, "volumeTrack")
+            tryVerify(() => track.activeFocus)
+            wait(Theme.motion.volumeStay + Theme.motion.fadeIn)
+            verify(panel.visible)
         }
     }
 }

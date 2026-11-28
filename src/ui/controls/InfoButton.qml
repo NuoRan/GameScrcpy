@@ -94,6 +94,7 @@ T.AbstractButton {
         readonly property PopupFollower follower: PopupFollower {
             target: bubble
             dismissible: true
+            holdsInput: control.pinned
         }
 
         objectName: "bubble"
@@ -106,8 +107,6 @@ T.AbstractButton {
         bottomPadding: Theme.size.tipPaddingV
         leftPadding: Theme.size.tipPaddingH
         rightPadding: Theme.size.tipPaddingH
-        modal: control.pinned
-        dim: false
         closePolicy: control.pinned ? T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
                                     : T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
         onClosed: control.pinned = false

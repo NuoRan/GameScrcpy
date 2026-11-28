@@ -13,6 +13,7 @@ T.Popup {
     readonly property PopupFollower follower: PopupFollower {
         target: panel
         dismissible: true
+        holdsInput: true
     }
     property bool keyboardOpened: false
 
@@ -28,13 +29,11 @@ T.Popup {
     topPadding: Theme.space.sm + Theme.space.xxs
     bottomPadding: Theme.space.sm
     horizontalPadding: 0
-    modal: true
-    dim: false
     focus: true
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
     onAboutToShow: {
-        const focused = panel.parent?.Window.activeFocusItem as T.Control
-        panel.keyboardOpened = focused !== null && focused.visualFocus
+        const opener = panel.parent as Item
+        panel.keyboardOpened = opener !== null && opener.activeFocus
     }
     onOpened: {
         if (panel.keyboardOpened) {

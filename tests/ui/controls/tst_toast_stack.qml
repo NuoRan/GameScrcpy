@@ -27,6 +27,10 @@ Item {
         name: "ToastStack"
         when: windowShown
 
+        function init() {
+            failOnWarning(/.?/)
+        }
+
         function cleanup() {
             first.close()
             second.close()

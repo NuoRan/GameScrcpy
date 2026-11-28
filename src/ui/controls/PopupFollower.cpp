@@ -2,6 +2,7 @@
 
 #include <QtCore/QMetaMethod>
 #include <QtCore/QMetaProperty>
+#include <QtGui/QMouseEvent>
 #include <QtGui/QWheelEvent>
 #include <QtQml/QQmlListReference>
 #include <QtQml/qqmlinfo.h>
@@ -38,6 +39,7 @@ void PopupFollower::setTarget(QObject* popup)
     }
     m_popupLinks.clear();
     m_popup = popup;
+    m_leaving = false;
     if (m_popup != nullptr) {
         const QMetaObject* meta = m_popup->metaObject();
         const int parentIndex = meta->indexOfProperty("parent");
@@ -51,6 +53,16 @@ void PopupFollower::setTarget(QObject* popup)
             m_popupLinks << connect(m_popup, parent.notifySignal(), this, rewatcher);
             m_popupLinks << connect(m_popup, visible.notifySignal(), this, rewatcher);
             m_popupLinks << connect(m_popup, &QObject::destroyed, this, &PopupFollower::rewatch);
+            const int showing = meta->indexOfSignal("aboutToShow()");
+            const int hiding = meta->indexOfSignal("aboutToHide()");
+            if (showing >= 0) {
+                m_popupLinks << connect(m_popup, meta->method(showing), this,
+                                        staticMetaObject.method(staticMetaObject.indexOfSlot("arrive()")));
+            }
+            if (hiding >= 0) {
+                m_popupLinks << connect(m_popup, meta->method(hiding), this,
+                                        staticMetaObject.method(staticMetaObject.indexOfSlot("leave()")));
+            }
         }
     }
     emit targetChanged();
@@ -67,6 +79,25 @@ void PopupFollower::setDismissible(bool dismissible)
     rewatch();
 }
 
+void PopupFollower::setHoldsInput(bool holdsInput)
+{
+    if (holdsInput == m_holdsInput) {
+        return;
+    }
+    m_holdsInput = holdsInput;
+    emit holdsInputChanged();
+}
+
+void PopupFollower::arrive()
+{
+    m_leaving = false;
+}
+
+void PopupFollower::leave()
+{
+    m_leaving = true;
+}
+
 QQuickItem* PopupFollower::anchor() const
 {
     return m_popup != nullptr ? qobject_cast<QQuickItem*>(m_popup->property("parent").value<QObject*>()) : nullptr;
@@ -81,9 +112,9 @@ QQuickItem* PopupFollower::surface() const
     return content != nullptr ? content->parentItem() : nullptr;
 }
 
-bool PopupFollower::modal() const
+bool PopupFollower::holding() const
 {
-    return m_popup != nullptr && m_popup->property("modal").toBool();
+    return m_holdsInput && !m_leaving && m_popup != nullptr && m_popup->property("visible").toBool();
 }
 
 void PopupFollower::rewatch()
@@ -220,7 +251,7 @@ void PopupFollower::dismiss()
     }
 }
 
-bool PopupFollower::dismissWheelAt(const QPointF& scenePosition)
+bool PopupFollower::dismissAt(const QPointF& scenePosition)
 {
     QQuickItem* own = surface();
     QQuickItem* overlay = own != nullptr ? own->parentItem() : nullptr;
@@ -234,11 +265,17 @@ bool PopupFollower::dismissWheelAt(const QPointF& scenePosition)
         if (!(*layer)->isVisible()) {
             continue;
         }
+        const bool fading = std::ranges::any_of(watching(), [layer](const PopupFollower* follower) {
+            return follower->surface() == *layer && follower->m_leaving;
+        });
+        if (fading) {
+            continue;
+        }
         if ((*layer)->contains((*layer)->mapFromScene(scenePosition))) {
             break;
         }
         for (PopupFollower* follower : std::as_const(watching())) {
-            if (follower->surface() == *layer && follower->modal()) {
+            if (follower->surface() == *layer && follower->holding()) {
                 closing.append(follower);
             }
         }
@@ -253,8 +290,15 @@ bool PopupFollower::dismissWheelAt(const QPointF& scenePosition)
 
 bool PopupFollower::eventFilter(QObject* watched, QEvent* event)
 {
-    if (event->type() == QEvent::Wheel && watched == m_window) {
-        return dismissWheelAt(static_cast<QWheelEvent*>(event)->position());
+    if (watched == m_window) {
+        switch (event->type()) {
+        case QEvent::Wheel:
+        case QEvent::MouseButtonPress:
+        case QEvent::MouseButtonDblClick:
+            return dismissAt(static_cast<QSinglePointEvent*>(event)->position());
+        default:
+            break;
+        }
     }
     return QObject::eventFilter(watched, event);
 }

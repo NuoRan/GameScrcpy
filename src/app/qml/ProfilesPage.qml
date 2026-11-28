@@ -1217,7 +1217,7 @@ Item {
                                 Item {
                                     width: parent.width
                                     height: removalProblem.height + Theme.space.sm
-                                    visible: removalProblem.visible
+                                    visible: page.removalFailed !== "" && page.removalFailed === card.modelData.id
 
                                     InlineAlert {
                                         id: removalProblem
@@ -1225,7 +1225,6 @@ Item {
                                         objectName: "profileRemovalProblem"
                                         y: Theme.space.sm
                                         width: parent.width
-                                        visible: page.removalFailed !== "" && page.removalFailed === card.modelData.id
                                         tone: "bad"
                                         compact: true
                                         title: Trash.lastProblem !== "" ? Trash.lastProblem

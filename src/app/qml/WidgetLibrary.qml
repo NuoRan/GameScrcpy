@@ -13,10 +13,9 @@ T.Popup {
     readonly property PopupFollower follower: PopupFollower {
         target: library
         dismissible: true
+        holdsInput: true
     }
 
-    modal: true
-    dim: false
     focus: true
 
     property var catalog: []

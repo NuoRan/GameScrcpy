@@ -32,6 +32,7 @@ singleton SetupGuide 1.0 SetupGuide.qml
 ScriptWorkbench 1.0 ScriptWorkbench.qml
 KeyCapture 1.0 KeyCapture.qml
 CommandState 1.0 CommandState.qml
+DeviceBatch 1.0 DeviceBatch.qml
 ThumbnailView 1.0 ThumbnailView.qml
 QrCodeView 1.0 QrCodeView.qml
 UiCardMenuItems 1.0 UiCardMenuItems.qml

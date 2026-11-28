@@ -86,25 +86,7 @@ QtObject {
         Backdrop {}
     }
 
-    property QtObject batch: QtObject {
-        property bool selecting: false
-        property var selected: []
-
-        function setSelected(serial, chosen) {
-            const list = selected.slice()
-            const at = list.indexOf(serial)
-            if (chosen && at < 0)
-                list.push(serial)
-            else if (!chosen && at >= 0)
-                list.splice(at, 1)
-            selected = list
-        }
-
-        function clear() {
-            selected = []
-            selecting = false
-        }
-    }
+    property DeviceBatch batch: DeviceBatch {}
 
     function phoneDetails(serial) {
         return phones.find(phone => phone.serial === serial) ?? ({})
