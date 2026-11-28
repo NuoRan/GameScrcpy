@@ -78,6 +78,7 @@ class HelpLibrary : public QObject
     Q_PROPERTY(QString language READ language NOTIFY languageChanged FINAL)
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged FINAL)
     Q_PROPERTY(QVariantList contents READ contents NOTIFY contentsChanged FINAL)
+    Q_PROPERTY(QVariantList directory READ directory NOTIFY directoryChanged FINAL)
     Q_PROPERTY(QString firstArticle READ firstArticle CONSTANT FINAL)
     Q_PROPERTY(QString problem READ problem NOTIFY problemChanged FINAL)
     Q_PROPERTY(QVariantList tourPages READ tourPages NOTIFY contentsChanged FINAL)
@@ -99,6 +100,7 @@ public:
     [[nodiscard]] QString query() const { return m_query; }
     void setQuery(const QString& query);
     [[nodiscard]] QVariantList contents() const;
+    [[nodiscard]] QVariantList directory() const;
     [[nodiscard]] QString firstArticle() const;
     [[nodiscard]] QString problem() const;
     [[nodiscard]] QVariantList tourPages() const;
@@ -123,6 +125,7 @@ signals:
     void languageChanged();
     void queryChanged();
     void contentsChanged();
+    void directoryChanged();
     void problemChanged();
     void toursChanged();
     void settingsRequested(const QString& page, const QString& key);
@@ -143,7 +146,7 @@ private:
     [[nodiscard]] QStringList languages() const;
     void makeSearchable(HelpTopic& topic) const;
     void followLanguage();
-    [[nodiscard]] QVariantList listed() const;
+    [[nodiscard]] QVariantList listed(const QStringList& words) const;
     [[nodiscard]] QVariantMap neighbour(const HelpTopic& topic, int step, const QString& language) const;
     void decorate(QVariantList& blocks) const;
     [[nodiscard]] QString textIn(const QString& language, const char* text) const;

@@ -800,3 +800,168 @@ TEST_CASE("R12: an offered update says which version it replaces and which permi
     CHECK_FALSE(quiet.value(QStringLiteral("needsPermissions")).toBool());
     CHECK(quiet.value(QStringLiteral("newPermissions")).toStringList().isEmpty());
 }
+
+namespace
+{
+
+std::string installedTextOf(const ExtensionHost& host, std::string_view id)
+{
+    for (const ExtensionHost::Extension& extension : host.extensions()) {
+        if (!extension.builtin && extension.manifest->id == id) {
+            return extension.manifest->version.text();
+        }
+    }
+    return {};
+}
+
+}
+
+TEST_CASE("R12: update-all refuses to start when there is nothing to update")
+{
+    Bench bench;
+    bench.install("ember-1.0.0", themeManifest("alice.ember", "1.0.0"));
+    bench.open();
+    bench.serveIndex(Json::array({entryOf("alice.ember", Json::array({listedAt("1.0.0")}))}));
+    REQUIRE(bench.check());
+    CHECK(bench.offered("alice.ember").empty());
+    CHECK(bench.server.paths.size() == 1);
+
+    bench.updates->updateAll();
+    REQUIRE(pumpUntil([&] { return !bench.heard->failures.isEmpty(); }));
+    CHECK(bench.heard->failures.constLast() == QStringLiteral("There are no updates."));
+    CHECK(bench.updates->queued() == 0);
+    CHECK_FALSE(bench.updates->updatingAll());
+    CHECK(bench.server.paths.size() == 1);
+}
+
+TEST_CASE("R12: update-all downloads one update after another and waits for each install")
+{
+    Bench bench;
+    bench.install("ember-1.0.0", themeManifest("alice.ember", "1.0.0"));
+    bench.install("plain-1.0.0", themeManifest("bob.plain", "1.0.0"));
+    bench.open();
+
+    const fs::path ember = bench.fixture.package("ember-1.1.0", themeManifest("alice.ember", "1.1.0"));
+    const fs::path plain = bench.fixture.package("plain-1.1.0", themeManifest("bob.plain", "1.1.0"));
+    bench.server.serve("/packages/ember-1.1.0.gsext", response(200, "OK", bytesOf(ember)));
+    bench.server.serve("/packages/plain-1.1.0.gsext", response(200, "OK", bytesOf(plain)));
+    bench.serveIndex(Json::array({
+        entryOf("alice.ember", Json::array({releaseOf("1.1.0", ember, "/packages/ember-1.1.0.gsext")})),
+        entryOf("bob.plain", Json::array({releaseOf("1.1.0", plain, "/packages/plain-1.1.0.gsext")})),
+    }));
+    REQUIRE(bench.check());
+    CHECK(bench.offered("alice.ember") == "1.1.0");
+    CHECK(bench.offered("bob.plain") == "1.1.0");
+
+    CHECK(bench.updates->queued() == 0);
+    CHECK_FALSE(bench.updates->updatingAll());
+    bench.updates->updateAll();
+    CHECK(bench.updates->updatingAll());
+    REQUIRE(pumpUntil([&] { return bench.heard->ready.size() == 1; }));
+    CHECK(bench.server.asked("/packages/ember-1.1.0.gsext") == 1);
+    CHECK(bench.server.asked("/packages/plain-1.1.0.gsext") == 0);
+    CHECK(bench.updates->queued() == 2);
+    CHECK(bench.updates->downloading().isEmpty());
+
+    bench.host.installPackage(bench.heard->ready.constFirst());
+    REQUIRE(pumpUntil([&] { return bench.heard->ready.size() == 2; }));
+    CHECK(installedTextOf(bench.host, "alice.ember") == "1.1.0");
+    CHECK(bench.server.asked("/packages/plain-1.1.0.gsext") == 1);
+    CHECK(bench.updates->queued() == 1);
+
+    bench.host.installPackage(bench.heard->ready.at(1));
+    REQUIRE(pumpUntil([&bench] { return !bench.updates->updatingAll(); }));
+    CHECK(bench.updates->queued() == 0);
+    CHECK(bench.updates->downloading().isEmpty());
+    CHECK(bench.staged() == 0);
+    CHECK(installedTextOf(bench.host, "alice.ember") == "1.1.0");
+    CHECK(installedTextOf(bench.host, "bob.plain") == "1.1.0");
+}
+
+TEST_CASE("R12: refusing one downloaded update stops the rest of update-all")
+{
+    Bench bench;
+    bench.install("ember-1.0.0", themeManifest("alice.ember", "1.0.0"));
+    bench.install("plain-1.0.0", themeManifest("bob.plain", "1.0.0"));
+    bench.open();
+
+    const fs::path ember = bench.fixture.package("ember-1.1.0", themeManifest("alice.ember", "1.1.0"));
+    const fs::path plain = bench.fixture.package("plain-1.1.0", themeManifest("bob.plain", "1.1.0"));
+    bench.server.serve("/packages/ember-1.1.0.gsext", response(200, "OK", bytesOf(ember)));
+    bench.server.serve("/packages/plain-1.1.0.gsext", response(200, "OK", bytesOf(plain)));
+    bench.serveIndex(Json::array({
+        entryOf("alice.ember", Json::array({releaseOf("1.1.0", ember, "/packages/ember-1.1.0.gsext")})),
+        entryOf("bob.plain", Json::array({releaseOf("1.1.0", plain, "/packages/plain-1.1.0.gsext")})),
+    }));
+    REQUIRE(bench.check());
+
+    bench.updates->updateAll();
+    REQUIRE(pumpUntil([&] { return bench.heard->ready.size() == 1; }));
+    bench.updates->release();
+    CHECK_FALSE(bench.updates->updatingAll());
+    CHECK(bench.updates->queued() == 0);
+    CHECK(bench.server.asked("/packages/plain-1.1.0.gsext") == 0);
+    CHECK(bench.staged() == 0);
+
+    CHECK(bench.update("bob.plain").isEmpty());
+    REQUIRE(bench.heard->ready.size() == 2);
+    bench.updates->release();
+    CHECK(bench.staged() == 0);
+}
+
+TEST_CASE("R12: update-all stops at the first download that fails")
+{
+    Bench bench;
+    bench.install("ember-1.0.0", themeManifest("alice.ember", "1.0.0"));
+    bench.install("plain-1.0.0", themeManifest("bob.plain", "1.0.0"));
+    bench.open();
+
+    const fs::path ember = bench.fixture.package("ember-1.1.0", themeManifest("alice.ember", "1.1.0"));
+    const fs::path plain = bench.fixture.package("plain-1.1.0", themeManifest("bob.plain", "1.1.0"));
+    bench.server.serve("/packages/ember-1.1.0.gsext", response(404, "Not Found", {}));
+    bench.server.serve("/packages/plain-1.1.0.gsext", response(200, "OK", bytesOf(plain)));
+    bench.serveIndex(Json::array({
+        entryOf("alice.ember", Json::array({releaseOf("1.1.0", ember, "/packages/ember-1.1.0.gsext")})),
+        entryOf("bob.plain", Json::array({releaseOf("1.1.0", plain, "/packages/plain-1.1.0.gsext")})),
+    }));
+    REQUIRE(bench.check());
+
+    bench.updates->updateAll();
+    REQUIRE(pumpUntil([&] { return !bench.heard->failures.isEmpty(); }));
+    CHECK(bench.heard->failures.constLast() == QStringLiteral("The server answered 404."));
+    CHECK_FALSE(bench.updates->updatingAll());
+    CHECK(bench.updates->queued() == 0);
+    CHECK(bench.updates->downloading().isEmpty());
+    CHECK(bench.server.asked("/packages/plain-1.1.0.gsext") == 0);
+    CHECK(bench.staged() == 0);
+}
+
+TEST_CASE("R12: installing an unrelated package while update-all waits leaves the queue waiting")
+{
+    Bench bench;
+    bench.install("ember-1.0.0", themeManifest("alice.ember", "1.0.0"));
+    bench.open();
+
+    const fs::path ember = bench.fixture.package("ember-1.1.0", themeManifest("alice.ember", "1.1.0"));
+    bench.server.serve("/packages/ember-1.1.0.gsext", response(200, "OK", bytesOf(ember)));
+    bench.serveIndex(
+        Json::array({entryOf("alice.ember", Json::array({releaseOf("1.1.0", ember, "/packages/ember-1.1.0.gsext")}))}));
+    REQUIRE(bench.check());
+
+    bench.updates->updateAll();
+    REQUIRE(pumpUntil([&] { return bench.heard->ready.size() == 1; }));
+    CHECK(bench.updates->queued() == 1);
+    CHECK(bench.staged() == 1);
+
+    const fs::path solo = bench.fixture.package("solo-1.0.0", themeManifest("carol.solo", "1.0.0"));
+    bench.host.installPackage(QUrl::fromLocalFile(QString::fromStdWString(solo.wstring())).toString());
+    REQUIRE(pumpUntil([&] { return installedTextOf(bench.host, "carol.solo") == "1.0.0"; }));
+    CHECK(bench.updates->updatingAll());
+    CHECK(bench.updates->queued() == 1);
+    CHECK(bench.staged() == 1);
+
+    bench.host.installPackage(bench.heard->ready.constFirst());
+    REQUIRE(pumpUntil([&bench] { return !bench.updates->updatingAll(); }));
+    CHECK(installedTextOf(bench.host, "alice.ember") == "1.1.0");
+    CHECK(bench.staged() == 0);
+}

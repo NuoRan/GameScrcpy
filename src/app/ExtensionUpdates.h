@@ -85,6 +85,8 @@ class ExtensionUpdates final : public QObject
     Q_PROPERTY(bool checking READ checking NOTIFY checkingChanged FINAL)
     Q_PROPERTY(QString downloading READ downloading NOTIFY downloadChanged FINAL)
     Q_PROPERTY(qreal progress READ progress NOTIFY downloadChanged FINAL)
+    Q_PROPERTY(int queued READ queued NOTIFY queueChanged FINAL)
+    Q_PROPERTY(bool updatingAll READ updatingAll NOTIFY queueChanged FINAL)
     Q_PROPERTY(QString saveProblem READ saveProblemText NOTIFY saveProblemChanged FINAL)
 
 public:
@@ -113,9 +115,12 @@ public:
     [[nodiscard]] bool checking() const noexcept { return !m_lists.empty(); }
     [[nodiscard]] QString downloading() const { return m_updating; }
     [[nodiscard]] qreal progress() const noexcept;
+    [[nodiscard]] int queued() const;
+    [[nodiscard]] bool updatingAll() const noexcept { return !m_current.empty(); }
 
     Q_INVOKABLE void check();
     Q_INVOKABLE void update(const QString& id);
+    Q_INVOKABLE void updateAll();
     Q_INVOKABLE void skip(const QString& id);
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void release();
@@ -128,6 +133,7 @@ signals:
     void statesChanged();
     void checkingChanged();
     void downloadChanged();
+    void queueChanged();
     void packageReady(const QString& fileUrl, const QString& source);
     void failed(const QString& message);
     void checkFinished(int offered, int problems, bool manual);
@@ -145,6 +151,11 @@ private:
     void start(bool manual);
     void settle(const std::string& index, QString problem, const QByteArray& body);
     void finishCheck();
+    bool beginUpdate(const std::string& id);
+    void advance();
+    void stopQueue();
+    void dropReady();
+    void queueInstalled(const QVariantMap& result);
     void downloaded(const QString& problem, const QUrl& from);
     [[nodiscard]] QString verify(const std::filesystem::path& package, const std::string& id,
                                  const UpdateOffer& offer) const;
@@ -178,6 +189,8 @@ private:
     UpdateOffer m_offer;
     QString m_updating;
     QString m_ready;
+    std::vector<std::string> m_queue;
+    std::string m_current;
     qint64 m_received = 0;
 };
 

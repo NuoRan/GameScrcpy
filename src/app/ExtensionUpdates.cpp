@@ -347,6 +347,7 @@ ExtensionUpdates::ExtensionUpdates(ExtensionHost& host, AppSettings& settings, E
     load();
     follow();
     connect(&m_host, &ExtensionHost::extensionsChanged, this, &ExtensionUpdates::follow);
+    connect(&m_host, &ExtensionHost::installFinished, this, &ExtensionUpdates::queueInstalled);
 }
 
 ExtensionUpdates::~ExtensionUpdates()
@@ -357,6 +358,8 @@ ExtensionUpdates::~ExtensionUpdates()
     m_lists.clear();
     delete m_download.data();
     dropFile();
+    m_queue.clear();
+    m_current.clear();
     release();
     if (s_instance == this) {
         s_instance = nullptr;
@@ -464,6 +467,11 @@ qreal ExtensionUpdates::progress() const noexcept
     return std::clamp(static_cast<qreal>(m_received) / static_cast<qreal>(m_offer.size), 0.0, 1.0);
 }
 
+int ExtensionUpdates::queued() const
+{
+    return static_cast<int>(m_queue.size()) + (m_current.empty() ? 0 : 1);
+}
+
 void ExtensionUpdates::check()
 {
     start(true);
@@ -484,15 +492,48 @@ void ExtensionUpdates::update(const QString& id)
         emit failed(tr("There is no update for this extension."));
         return;
     }
+    beginUpdate(id.toStdString());
+}
+
+void ExtensionUpdates::updateAll()
+{
+    if (m_download != nullptr) {
+        emit failed(tr("Another update is still downloading."));
+        return;
+    }
+    if (!m_ready.isEmpty()) {
+        emit failed(tr("Finish installing the last update first."));
+        return;
+    }
+    std::vector<std::string> pending;
+    for (const auto& [id, state] : m_book.states) {
+        if (state.offer) {
+            pending.push_back(id);
+        }
+    }
+    if (pending.empty()) {
+        emit failed(tr("There are no updates."));
+        return;
+    }
+    m_queue = std::move(pending);
+    advance();
+}
+
+bool ExtensionUpdates::beginUpdate(const std::string& id)
+{
     if (m_paths.staging.empty()) {
         emit failed(tr("Extensions cannot be installed here."));
-        return;
+        return false;
+    }
+    const auto found = m_book.states.find(id);
+    if (found == m_book.states.end() || !found->second.offer) {
+        return false;
     }
     const UpdateOffer offer = *found->second.offer;
     const QUrl url = urlOf(offer.url);
     if (!ext::validUpdateUrl(offer.url) || !secureUrl(url)) {
         emit failed(tr("The update address is not an https address."));
-        return;
+        return false;
     }
     std::error_code error;
     fs::create_directories(m_paths.staging, error);
@@ -501,13 +542,13 @@ void ExtensionUpdates::update(const QString& id)
     auto file = std::make_unique<QFile>(QString::fromStdWString(target.wstring()));
     if (error || !file->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         emit failed(tr("The download cannot be saved: %1").arg(file->errorString()));
-        return;
+        return false;
     }
     m_file = std::move(file);
     m_hash.reset();
     m_received = 0;
     m_offer = offer;
-    m_updating = id;
+    m_updating = QString::fromStdString(id);
     m_download = new UpdateTransfer(
         network(), m_route, url, static_cast<qint64>(offer.size),
         tr("The download is larger than the update list says."),
@@ -527,9 +568,72 @@ void ExtensionUpdates::update(const QString& id)
             m_received = 0;
         },
         [this](const QString& problem, const QUrl& from) { downloaded(problem, from); }, this);
-    qInfo("updates: downloading %s %s from %s", qUtf8Printable(id), offer.version.c_str(),
+    qInfo("updates: downloading %s %s from %s", qUtf8Printable(m_updating), offer.version.c_str(),
           qUtf8Printable(shownHost(url)));
     emit downloadChanged();
+    return true;
+}
+
+void ExtensionUpdates::advance()
+{
+    while (!m_queue.empty()) {
+        const std::string next = std::move(m_queue.front());
+        m_queue.erase(m_queue.begin());
+        const auto found = m_book.states.find(next);
+        if (found == m_book.states.end() || !found->second.offer) {
+            qInfo("updates: %s no longer has an update, skipping it", next.c_str());
+            continue;
+        }
+        m_current = std::move(next);
+        if (beginUpdate(m_current)) {
+            emit queueChanged();
+            return;
+        }
+        m_current.clear();
+        stopQueue();
+        return;
+    }
+    if (!m_current.empty()) {
+        m_current.clear();
+    }
+    emit queueChanged();
+}
+
+void ExtensionUpdates::stopQueue()
+{
+    if (m_queue.empty() && m_current.empty()) {
+        return;
+    }
+    m_queue.clear();
+    m_current.clear();
+    qInfo("updates: the update queue was stopped");
+    emit queueChanged();
+}
+
+void ExtensionUpdates::dropReady()
+{
+    if (m_ready.isEmpty()) {
+        return;
+    }
+    QFile::remove(m_ready);
+    m_ready.clear();
+}
+
+void ExtensionUpdates::queueInstalled(const QVariantMap& result)
+{
+    if (m_current.empty() || m_ready.isEmpty()) {
+        return;
+    }
+    if (result.value(QStringLiteral("package")).toString() != QUrl::fromLocalFile(m_ready).toString()) {
+        return;
+    }
+    dropReady();
+    if (!result.value(QStringLiteral("ok")).toBool()) {
+        stopQueue();
+        return;
+    }
+    m_current.clear();
+    advance();
 }
 
 void ExtensionUpdates::skip(const QString& id)
@@ -554,6 +658,7 @@ void ExtensionUpdates::cancel()
     dropFile();
     m_updating.clear();
     m_received = 0;
+    stopQueue();
     qInfo("updates: the download was cancelled");
     emit downloadChanged();
 }
@@ -566,8 +671,10 @@ void ExtensionUpdates::release()
     if (const ExtensionHost* host = ExtensionHost::instance(); host != nullptr && host->installing()) {
         return;
     }
-    QFile::remove(m_ready);
-    m_ready.clear();
+    dropReady();
+    if (!m_current.empty()) {
+        stopQueue();
+    }
 }
 
 std::vector<ExtensionUpdates::Candidate> ExtensionUpdates::candidates() const
@@ -730,6 +837,7 @@ void ExtensionUpdates::downloaded(const QString& problem, const QUrl& from)
     if (!refusal.isEmpty()) {
         QFile::remove(QString::fromStdWString(package.wstring()));
         qWarning("updates: %s was not updated: %s", qUtf8Printable(id), qUtf8Printable(refusal));
+        stopQueue();
         emit downloadChanged();
         emit failed(refusal);
         return;

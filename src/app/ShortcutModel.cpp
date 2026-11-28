@@ -84,6 +84,27 @@ void ShortcutModel::setHits(const QVariantMap& hits)
     refresh();
 }
 
+void ShortcutModel::setAssignedOnly(bool assignedOnly)
+{
+    if (assignedOnly == m_assignedOnly) {
+        return;
+    }
+    m_assignedOnly = assignedOnly;
+    emit assignedOnlyChanged();
+    refresh();
+}
+
+void ShortcutModel::setQuery(const QString& query)
+{
+    const QString wanted = query.trimmed();
+    if (wanted == m_query) {
+        return;
+    }
+    m_query = wanted;
+    emit queryChanged();
+    refresh();
+}
+
 std::vector<ShortcutInfo> ShortcutModel::build() const
 {
     const Commands* commands = Commands::instance();
@@ -93,7 +114,16 @@ std::vector<ShortcutInfo> ShortcutModel::build() const
     const bool everything = !m_filtered || m_hits.contains(u"shortcuts"_s);
     std::vector<ShortcutInfo> rows = commands->shortcutList();
     std::erase_if(rows, [this, everything](const ShortcutInfo& row) {
-        return row.device != m_device || (!everything && !m_hits.contains(u"shortcuts."_s + row.id));
+        if (row.device != m_device) {
+            return true;
+        }
+        if (m_assignedOnly && Commands::keyCaps(row.keys).isEmpty()) {
+            return true;
+        }
+        if (!m_query.isEmpty() && !row.title.contains(m_query, Qt::CaseInsensitive)) {
+            return true;
+        }
+        return !everything && !m_hits.contains(u"shortcuts."_s + row.id);
     });
     return rows;
 }

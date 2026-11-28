@@ -2070,6 +2070,8 @@ void ExtensionHost::installPackage(const QString& fileOrUrl)
         const QVariantMap problem =
             package ? busyProblem(QString::fromStdWString(package->wstring())) : notLocalProblem(fileOrUrl);
         QVariantMap refused = installResult({});
+        refused.insert(QStringLiteral("package"),
+                       package ? QUrl::fromLocalFile(QString::fromStdWString(package->wstring())).toString() : QString());
         refused.insert(QStringLiteral("problems"), QVariantList{problem});
         emit installFinished(refused);
         return;
@@ -2128,11 +2130,13 @@ void ExtensionHost::installPackage(const QString& fileOrUrl)
         }
         QMetaObject::invokeMethod(
             this,
-            [this, outcome = std::move(outcome), refused, refusal, detail = std::move(detail)]() mutable {
+            [this, outcome = std::move(outcome), refused, refusal, detail = std::move(detail),
+             packageFile = QUrl::fromLocalFile(QString::fromStdWString(package.wstring())).toString()]() mutable {
                 if (refused) {
                     m_installing = false;
                     emit installingChanged();
                     QVariantMap result = installResult(outcome);
+                    result.insert(QStringLiteral("package"), packageFile);
                     result.insert(QStringLiteral("ok"), false);
                     result.insert(QStringLiteral("problems"), QVariantList{builtinProblem(outcome.manifest->version)});
                     emit installFinished(result);
@@ -2142,6 +2146,7 @@ void ExtensionHost::installPackage(const QString& fileOrUrl)
                     m_installing = false;
                     emit installingChanged();
                     QVariantMap result = installResult(outcome);
+                    result.insert(QStringLiteral("package"), packageFile);
                     result.insert(QStringLiteral("ok"), false);
                     result.insert(QStringLiteral("problems"), QVariantList{refusedProblem(refusal, detail)});
                     emit installFinished(result);
@@ -2151,6 +2156,7 @@ void ExtensionHost::installPackage(const QString& fileOrUrl)
                 m_installing = false;
                 emit installingChanged();
                 QVariantMap result = installResult(done);
+                result.insert(QStringLiteral("package"), packageFile);
                 if (done.ok()) {
                     const settings::ExtensionStates& states = m_settings.extensions();
                     const auto state = states.find(done.manifest->id);
