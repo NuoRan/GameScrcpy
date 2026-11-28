@@ -1853,6 +1853,7 @@ Item {
                     Menu {
                         id: moreMenu
 
+                        objectName: "editorMenu"
                         x: moreButton.width - width
                         y: moreButton.height + Theme.space.xs
                         width: Theme.size.editorMenu
@@ -1920,18 +1921,18 @@ Item {
 
                         MenuItem {
                             objectName: "openFolder"
-                            visible: keymapEditor.logicBench !== null
+                            visible: keymapEditor.editor !== null && keymapEditor.editor.logicFolderReady
                             iconName: "folder"
                             text: qsTr("Open folder")
-                            onTriggered: keymapEditor.logicBench.openFolder()
+                            onTriggered: keymapEditor.editor.openLogicFolder()
                         }
 
                         MenuItem {
                             objectName: "openExternal"
-                            visible: keymapEditor.logicBench !== null
+                            visible: keymapEditor.editor !== null && keymapEditor.editor.logicFolderReady
                             iconName: "ext"
                             text: qsTr("Open in external editor")
-                            onTriggered: keymapEditor.logicBench.openExternal()
+                            onTriggered: keymapEditor.editor.openLogicExternally()
                         }
 
                         MenuSeparator {}
