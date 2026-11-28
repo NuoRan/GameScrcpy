@@ -465,6 +465,10 @@ Item {
             tryVerify(() => findChild(list, "bpPickerItem_fire.press") !== null)
             compare(findChild(list, "bpPickerFolder_fire"), null)
             keyClick(Qt.Key_Escape)
+            compare(search.text, "")
+            verify(picker.opened)
+            tryVerify(() => findChild(list, "bpPickerFolder_fire") !== null)
+            keyClick(Qt.Key_Escape)
             tryVerify(() => !picker.opened)
         }
 
