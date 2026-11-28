@@ -184,6 +184,26 @@ TEST_CASE("R12: keeping a number of runs drops the oldest of each task")
     CHECK(records.summariesOf(QStringLiteral("check-in")).size() == 1);
 }
 
+TEST_CASE("R12: keeping records forever removes nothing, not even runs older than any day limit")
+{
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    TaskRecords records(pathOf(root));
+    const QString old = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                      QStringLiteral("A"), now - 4000 * kDay);
+    REQUIRE_FALSE(old.isEmpty());
+    records.end(old, QStringLiteral("done"), {}, {}, {}, {});
+    const QString fresh = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                        QStringLiteral("A"), now - kDay);
+    REQUIRE_FALSE(fresh.isEmpty());
+    records.end(fresh, QStringLiteral("done"), {}, {}, {}, {});
+    TaskRetention keep;
+    keep.mode = QStringLiteral("forever");
+    records.setRetention(keep, now);
+    CHECK(records.summariesOf(QStringLiteral("farm")).size() == 2);
+}
+
 TEST_CASE("R12: the old run history file is migrated into record folders once, and clearing a task drops only its "
           "own records")
 {

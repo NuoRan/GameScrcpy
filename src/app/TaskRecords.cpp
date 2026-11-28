@@ -415,7 +415,7 @@ void TaskRecords::setTrash(Trash* trash)
 void TaskRecords::setRetention(const TaskRetention& retention, qint64 nowMs)
 {
     m_retention = retention;
-    if (m_retention.mode != u"runs") {
+    if (m_retention.mode != u"runs" && m_retention.mode != u"forever") {
         m_retention.mode = QStringLiteral("days");
     }
     m_retention.days = std::clamp(m_retention.days, 1, 3650);
@@ -710,7 +710,8 @@ void TaskRecords::prune(qint64 nowMs)
             const Summary& summary = m_runs[static_cast<std::size_t>(rows[rank])];
             const bool live = m_live.contains(summary.run.id);
             const bool tooOld = m_retention.mode == u"days" ? summary.run.startedMs < cutoff
-                                                           : static_cast<int>(rank) >= m_retention.count;
+                                                           : m_retention.mode == u"runs"
+                                                                 && static_cast<int>(rank) >= m_retention.count;
             if (tooOld && !live) {
                 doomed.push_back(static_cast<std::size_t>(rows[rank]));
             }

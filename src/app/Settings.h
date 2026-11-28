@@ -784,8 +784,9 @@ struct Screenshots {
     friend bool operator==(const Screenshots&, const Screenshots&) = default;
 };
 
-enum class TaskRecordKeep : std::uint8_t { Days, Runs };
-inline constexpr std::array<std::string_view, 2> kTaskRecordKeepNames{"days", "runs"};
+enum class TaskRecordKeep : std::uint8_t { Days, Runs, Forever };
+inline constexpr std::array<std::string_view, 3> kTaskRecordKeepNames{"days", "runs", "forever"};
+inline constexpr std::array<std::int64_t, 3> kTaskRecordKeepDayChoices{7, 30, 90};
 
 struct TaskRecordRetention {
     static constexpr std::int64_t kLongestKeepDays = 3650;
@@ -802,9 +803,9 @@ struct TaskRecordRetention {
                  {.title = GS_TRANSLATE_NOOP("Settings", "Keep task run records for"),
                   .description = GS_TRANSLATE_NOOP("Settings", "Each run of a task keeps its steps and a picture of "
                                                                "each step. Older records are removed when GameScrcpy "
-                                                               "starts."),
+                                                               "starts; forever keeps everything."),
                   .keywords = GS_TRANSLATE_NOOP("Settings", "task run record history keep days expiry steps pictures "
-                                                            "disk"),
+                                                            "disk forever"),
                   .live = true});
         v.integer("keepDays", m.keepDays, 1, kLongestKeepDays,
                   {.title = GS_TRANSLATE_NOOP("Settings", "Days to keep task run records"),

@@ -500,6 +500,16 @@ TEST_CASE("R12: every settings row the mockup marks with an info icon carries a 
     }
 }
 
+TEST_CASE("R12: task run records can be kept forever, and the segmented day choices come from Settings")
+{
+    const Entry* keep = findSetting("taskHistory.keep");
+    REQUIRE(keep != nullptr);
+    CHECK(keep->choices == std::vector<std::string_view>{"days", "runs", "forever"});
+    CHECK(keep->defaultValue == Value(std::string("days")));
+    CHECK(std::vector<std::int64_t>(kTaskRecordKeepDayChoices.begin(), kTaskRecordKeepDayChoices.end())
+          == std::vector<std::int64_t>{7, 30, 90});
+}
+
 TEST_CASE("the catalog lists the settings the settings page shows, with their facets and defaults")
 {
     const Entry* theme = findSetting("appearance.theme");
