@@ -184,7 +184,7 @@ Dialog {
                     readonly property bool pictured: run.expanded && TaskRecords.steps.leadFrame !== ""
 
                     width: parent.width
-                    height: Math.max(bigFrame.visible ? bigFrame.height : 0, stepColumn.implicitHeight) + Theme.space.sm
+                    height: Math.max(detail.pictured ? bigFrame.height : 0, stepColumn.implicitHeight) + Theme.space.sm
                     visible: run.expanded
 
                     Rectangle {
@@ -265,7 +265,7 @@ Dialog {
                                     visible: detail.pictured
                                     x: Theme.space.sm - Theme.space.xxs
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: visible ? Theme.size.stepThumbWidth : 0
+                                    width: detail.pictured ? Theme.size.stepThumbWidth : 0
                                     height: Theme.size.stepThumbHeight
                                     radius: Theme.radius.frame
                                     color: step.frame !== "" ? Theme.colors.videoBackdrop : Theme.colors.bgSunken
@@ -287,7 +287,7 @@ Dialog {
                                     id: stepMark
 
                                     anchors.left: stepThumb.right
-                                    anchors.leftMargin: stepThumb.visible ? Theme.space.sm : 0
+                                    anchors.leftMargin: detail.pictured ? Theme.space.sm : 0
                                     anchors.verticalCenter: parent.verticalCenter
                                     name: step.failed ? "xc" : "okc"
                                     color: step.failed ? Theme.colors.dangerText : Theme.colors.successText

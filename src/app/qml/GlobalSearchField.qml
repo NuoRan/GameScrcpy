@@ -72,8 +72,8 @@ FocusScope {
         visible: !field.compact
         anchors.left: lens.right
         anchors.leftMargin: Theme.space.sm
-        anchors.right: keys.visible ? keys.left : parent.right
-        anchors.rightMargin: keys.visible ? Theme.space.sm : Theme.size.searchRight
+        anchors.right: keys.showKeys ? keys.left : parent.right
+        anchors.rightMargin: keys.showKeys ? Theme.space.sm : Theme.size.searchRight
         anchors.verticalCenter: parent.verticalCenter
         clip: true
         color: Theme.colors.textTertiary
@@ -105,7 +105,8 @@ FocusScope {
         anchors.right: parent.right
         anchors.rightMargin: Theme.size.searchRight
         anchors.verticalCenter: parent.verticalCenter
-        visible: !field.compact && editor.length === 0
+        readonly property bool showKeys: !field.compact && editor.length === 0
+        visible: showKeys
         spacing: Theme.size.kbdRowGap
 
         Keycap {

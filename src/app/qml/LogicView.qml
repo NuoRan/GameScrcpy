@@ -955,7 +955,7 @@ Item {
 
                 objectName: "logicKeymap"
                 width: parent.width
-                height: visible ? keymapPicture.y + keymapPicture.height + Theme.space.sm - Theme.space.xxs : 0
+                height: view.keymapHints.length > 0 ? keymapPicture.y + keymapPicture.height + Theme.space.sm - Theme.space.xxs : 0
                 visible: view.keymapHints.length > 0
 
                 Text {
@@ -1286,7 +1286,7 @@ Item {
 
             objectName: "documentTabs"
             width: parent.width
-            height: fileTabs.height + (pagesStrip.visible ? pagesStrip.height : 0)
+            height: fileTabs.height + (view.blueprint && view.blueprintDocument !== null ? pagesStrip.height : 0)
 
             Rectangle {
                 y: fileTabs.height - height
@@ -1625,7 +1625,7 @@ Item {
             objectName: "logicBlueprint"
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.top: missingNotice.visible ? missingNotice.bottom + Theme.space.sm : tabStrip.bottom
+            anchors.top: missingNotice.hasMissing ? missingNotice.bottom + Theme.space.sm : tabStrip.bottom
             anchors.bottom: parent.bottom
             visible: view.blueprint && view.blueprintDocument !== null
             graph: blueprintModel.graph
@@ -1752,7 +1752,8 @@ Item {
             anchors.rightMargin: Theme.space.md
             anchors.topMargin: Theme.space.xs
             tone: "bad"
-            visible: view.blueprint && view.blueprintDocument !== null && view.missingBlocks.length > 0
+            readonly property bool hasMissing: view.blueprint && view.blueprintDocument !== null && view.missingBlocks.length > 0
+            visible: hasMissing
             title: view.missingBlocks.length === 1
                    ? qsTr("A block uses a component that is no longer in the profile")
                    : qsTr("%1 blocks use components that are no longer in the profile").arg(view.missingBlocks.length)

@@ -39,7 +39,8 @@ Item {
             Commands.trigger(command, serial)
     }
 
-    implicitWidth: Math.max(actions.visible ? actions.implicitWidth : 0, progress.visible ? Theme.size.batchProgress : 0)
+    implicitWidth: Math.max(bar.batch.selecting ? actions.implicitWidth : 0,
+                            bar.batch.jobs.length > 0 ? Theme.size.batchProgress : 0)
     implicitHeight: shown ? column.implicitHeight : 0
     width: implicitWidth
 
@@ -67,7 +68,7 @@ Item {
             objectName: "batchProgress"
             anchors.horizontalCenter: parent.horizontalCenter
             width: Theme.size.batchProgress
-            height: visible ? progressColumn.implicitHeight + 2 * Theme.space.sm : 0
+            height: bar.batch.jobs.length > 0 ? progressColumn.implicitHeight + 2 * Theme.space.sm : 0
             visible: bar.batch.jobs.length > 0
             level: GlassPanel.Thick
             outlined: false
@@ -193,7 +194,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             implicitWidth: actionRow.implicitWidth + Theme.space.lg + Theme.space.sm
             width: implicitWidth
-            height: visible ? Theme.size.batchBar : 0
+            height: bar.batch.selecting ? Theme.size.batchBar : 0
             visible: bar.batch.selecting
 
             GlassPanel {

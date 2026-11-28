@@ -138,7 +138,7 @@ Item {
         objectName: "changedOnDisk"
         visible: editor.document.changedOnDisk
         width: parent.width
-        height: visible ? Theme.size.button + 2 * Theme.space.sm : 0
+        height: editor.document.changedOnDisk ? Theme.size.button + 2 * Theme.space.sm : 0
         color: Theme.colors.warningSubtle
 
         Row {
@@ -193,7 +193,7 @@ Item {
         y: diskBar.height
         visible: editor.document.readOnly && !editor.document.image
         width: parent.width
-        height: visible ? Theme.size.listRow : 0
+        height: editor.document.readOnly && !editor.document.image ? Theme.size.listRow : 0
         color: Theme.colors.bgRaised
 
         Text {
@@ -475,7 +475,7 @@ Item {
         objectName: "completion"
         visible: items.length > 0 && edit.activeFocus
         width: Math.min(Theme.size.dialogWidth, editor.width - 2 * Theme.space.sm)
-        height: choices.height + (help.visible ? help.implicitHeight + Theme.space.xs : 0) + 2 * Theme.space.xs
+        height: choices.height + (help.text !== "" ? help.implicitHeight + Theme.space.xs : 0) + 2 * Theme.space.xs
         x: Math.max(Theme.space.sm, Math.min(caretLeft - Theme.space.sm, editor.width - width - Theme.space.sm))
         y: below + height + Theme.space.xs > editor.height ? Math.max(0, below - editor.lineHeight - height - Theme.space.xs)
                                                            : below + Theme.space.xs

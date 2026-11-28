@@ -907,11 +907,12 @@ Workbench {
                                                        && root.bench.selectedName === modelData.name
 
                         objectName: "templateBox"
-                        visible: cutBox.modelData.cut !== undefined
-                        x: cutBox.visible ? cutBox.modelData.cut.x * view.width : 0
-                        y: cutBox.visible ? cutBox.modelData.cut.y * view.height : 0
-                        width: cutBox.visible ? cutBox.modelData.cut.width * view.width : 0
-                        height: cutBox.visible ? cutBox.modelData.cut.height * view.height : 0
+                        readonly property bool hasCut: cutBox.modelData.cut !== undefined
+                        visible: hasCut
+                        x: hasCut ? cutBox.modelData.cut.x * view.width : 0
+                        y: hasCut ? cutBox.modelData.cut.y * view.height : 0
+                        width: hasCut ? cutBox.modelData.cut.width * view.width : 0
+                        height: hasCut ? cutBox.modelData.cut.height * view.height : 0
 
                         Rectangle {
                             anchors.fill: parent
@@ -1441,7 +1442,7 @@ Workbench {
 
                 objectName: "saveProblemAlert"
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: pickBanner.visible ? pickBanner.y + pickBanner.height + Theme.space.sm : Theme.size.visionBannerTop
+                y: (root.bench.pick.kind ?? "") !== "" ? pickBanner.y + pickBanner.height + Theme.space.sm : Theme.size.visionBannerTop
                 width: Math.min(parent.width - 2 * Theme.space.xl, Theme.size.visionBanner)
                 visible: root.bench.problem !== ""
                 tone: "warn"
@@ -1493,7 +1494,7 @@ Workbench {
                     objectName: "detailsTitle"
                     x: Theme.space.md + Theme.space.xxs
                     y: Theme.space.md + (Theme.size.buttonTiny - height) / 2
-                    width: (more.visible ? more.x - Theme.space.sm : parent.width - Theme.space.md - Theme.space.xxs) - x
+                    width: (details.chosen ? more.x - Theme.space.sm : parent.width - Theme.space.md - Theme.space.xxs) - x
                     textFormat: Text.PlainText
                     text: !details.chosen ? qsTr("Details")
                                           : details.isFresh ? root.freshTitle(details.kind) : details.name
