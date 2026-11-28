@@ -12,6 +12,7 @@ Item {
         id: outside
 
         anchors.fill: parent
+        activeFocusOnTab: true
     }
 
     FloatingToolbar {
@@ -54,12 +55,66 @@ Item {
         }
     }
 
+    Item {
+        id: after
+
+        x: 20
+        y: 80
+        width: 40
+        height: 40
+        activeFocusOnTab: true
+    }
+
+    Item {
+        id: holder
+
+        x: 300
+        y: 20
+        width: 180
+        height: 80
+        visible: false
+
+        FloatingToolbar {
+            id: nestedToolbar
+
+            x: 8
+            y: 8
+
+            ToolbarButton {
+                id: nestedButton
+
+                objectName: "nested"
+                iconName: "arrow-left"
+            }
+        }
+    }
+
+    SignalSpy {
+        id: dropped
+
+        target: toolbar
+        signalName: "focusDropped"
+    }
+
+    SignalSpy {
+        id: nestedDropped
+
+        target: nestedToolbar
+        signalName: "focusDropped"
+    }
+
     TestCase {
         name: "FloatingToolbarFocus"
         when: windowShown
 
         function init() {
             failOnWarning(/.?/)
+            dropped.clear()
+            nestedDropped.clear()
+            toolbar.pinned = false
+            nestedToolbar.conceal()
+            holder.visible = false
+            mouseMove(root, root.width - 8, root.height - 8)
             outside.forceActiveFocus(Qt.OtherFocusReason)
             toolbar.hideDelay = 200
             toolbar.conceal()
@@ -91,18 +146,24 @@ Item {
             tryVerify(() => second.activeFocus)
             verify(toolbar.holdsFocus)
             verify(!outside.activeFocus)
+            verify(!after.activeFocus)
             keyClick(Qt.Key_Tab)
             tryVerify(() => third.activeFocus)
+            verify(!after.activeFocus)
             keyClick(Qt.Key_Tab)
             tryVerify(() => first.activeFocus)
             verify(!outside.activeFocus)
+            verify(!after.activeFocus)
 
             keyClick(Qt.Key_Backtab, Qt.ShiftModifier)
             tryVerify(() => third.activeFocus)
+            verify(!outside.activeFocus)
+            verify(!after.activeFocus)
             keyClick(Qt.Key_Backtab, Qt.ShiftModifier)
             tryVerify(() => second.activeFocus)
             verify(toolbar.holdsFocus)
             verify(!outside.activeFocus)
+            verify(!after.activeFocus)
         }
 
         function test_R12_holdsFocusFollowsTheActiveFocus() {
@@ -114,20 +175,117 @@ Item {
         }
 
         function test_R12_holdingFocusKeepsTheIdleTimerStopped() {
-            toolbar.hideDelay = 60
             showToolbar()
             compare(toolbar.focusFirst(Qt.TabFocusReason), true)
+            tryVerify(() => first.activeFocus)
+            verify(toolbar.holdsFocus)
             const idle = findChild(toolbar, "idle")
             verify(idle !== null)
             verify(!idle.running)
-            for (let step = 0; step < 6; ++step) {
-                wait(25)
-                verify(toolbar.shown)
-                verify(!idle.running)
-            }
+
+            toolbar.hideDelay = 60
+            verify(!idle.running)
+            verify(toolbar.shown)
+            toolbar.hideDelay = 120
+            verify(!idle.running)
+            verify(toolbar.shown)
+
+            toolbar.pinned = true
+            verify(!idle.running)
+            verify(toolbar.shown)
+            toolbar.pinned = false
+            verify(!idle.running)
+            verify(toolbar.shown)
+
+            mouseMove(toolbar, 2, toolbar.height / 2)
+            tryVerify(() => toolbar.hovered)
+            verify(!idle.running)
+            verify(toolbar.shown)
+            mouseMove(root, root.width - 8, root.height - 8)
+            tryVerify(() => !toolbar.hovered)
+            verify(!idle.running)
+            verify(toolbar.shown)
+
             outside.forceActiveFocus(Qt.OtherFocusReason)
             tryVerify(() => !toolbar.holdsFocus)
+            tryVerify(() => idle.running)
             tryVerify(() => !toolbar.shown, 1000)
+        }
+
+        function test_R12_hidingWhileFocusedDropsFocusAndTellsTheOverlay() {
+            showToolbar()
+            compare(toolbar.focusFirst(Qt.TabFocusReason), true)
+            tryVerify(() => first.activeFocus)
+            verify(toolbar.holdsFocus)
+
+            dropped.clear()
+            toolbar.conceal()
+            tryVerify(() => !toolbar.visible)
+            tryCompare(dropped, "count", 1)
+            verify(!first.activeFocus)
+            verify(!first.focus)
+            verify(!toolbar.holdsFocus)
+
+            toolbar.reveal()
+            tryVerify(() => toolbar.visible)
+            verify(!first.activeFocus)
+            verify(!toolbar.holdsFocus)
+            compare(dropped.count, 1)
+        }
+
+        function test_R12_hidingWithoutFocusStaysSilent() {
+            showToolbar()
+            verify(!toolbar.holdsFocus)
+
+            dropped.clear()
+            toolbar.conceal()
+            tryVerify(() => !toolbar.visible)
+            compare(dropped.count, 0)
+        }
+
+        function test_R12_hidingTheParentDropsFocusLikeConceal() {
+            holder.visible = true
+            nestedToolbar.reveal()
+            verify(nestedToolbar.shown)
+            verify(nestedToolbar.visible)
+            compare(nestedToolbar.focusFirst(Qt.TabFocusReason), true)
+            tryVerify(() => nestedButton.activeFocus)
+            verify(nestedToolbar.holdsFocus)
+
+            nestedDropped.clear()
+            holder.visible = false
+            tryVerify(() => !nestedToolbar.visible)
+            tryCompare(nestedDropped, "count", 1)
+            verify(!nestedButton.activeFocus)
+            verify(!nestedButton.focus)
+            verify(!nestedToolbar.holdsFocus)
+        }
+
+        function test_R12_aSingleButtonKeepsTheTabRing() {
+            const solo = createTemporaryQmlObject(
+                "import QtQuick\nimport GameScrcpy.Controls\n"
+                + "FloatingToolbar {\nx: 300\ny: 300\n"
+                + "ToolbarButton { objectName: \"solo\"; iconName: \"arrow-left\" }\n}", root)
+            solo.reveal()
+            verify(solo.shown)
+            verify(solo.visible)
+            const soloButton = findChild(solo, "solo")
+            verify(soloButton !== null)
+            compare(solo.focusFirst(Qt.TabFocusReason), true)
+            tryVerify(() => soloButton.activeFocus)
+
+            keyClick(Qt.Key_Tab)
+            verify(soloButton.activeFocus)
+            verify(!outside.activeFocus)
+            verify(!after.activeFocus)
+
+            keyClick(Qt.Key_Backtab, Qt.ShiftModifier)
+            verify(soloButton.activeFocus)
+            verify(!outside.activeFocus)
+            verify(!after.activeFocus)
+
+            outside.forceActiveFocus(Qt.OtherFocusReason)
+            tryVerify(() => !soloButton.activeFocus)
         }
 
         function test_R12_focusFirstReportsWhenNothingIsAvailable() {
