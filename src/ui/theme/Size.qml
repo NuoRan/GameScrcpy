@@ -272,6 +272,7 @@ QtObject {
     final readonly property int stepperSegment: 14
 
     final readonly property int scrollBar: 4
+    final readonly property int scrollBarWide: 7
     final readonly property int scrollBarInset: 3
     final readonly property int scrollBarHit: 10
     final readonly property int scrollBarThumbMin: 24
@@ -466,7 +467,7 @@ QtObject {
     final readonly property int detailPageMin: 900
     final readonly property int profileDetail: 372
     final readonly property int profileDetailPad: 18
-    final readonly property int profileCardMin: 240
+    final readonly property int profileCardMin: 200
     final readonly property int profileThumb: 116
     final readonly property int profileDetailThumb: 190
     final readonly property int profileDetailLabel: 64

@@ -984,6 +984,42 @@ Item {
             intro: false
         }
 
+        Rectangle {
+            id: selectionFrame
+
+            readonly property rect area: {
+                if (!keymapEditor.arranging || keymapEditor.selectedCount < 2)
+                    return Qt.rect(0, 0, 0, 0)
+                let left = Infinity
+                let top = Infinity
+                let right = -Infinity
+                let bottom = -Infinity
+                keymapEditor.markers.forEach((marker, index) => {
+                    if (!keymapEditor.selectedOf(marker))
+                        return
+                    const frame = keyHints.frameOf(index)
+                    if (frame.width <= 0 || frame.height <= 0)
+                        return
+                    left = Math.min(left, frame.x)
+                    top = Math.min(top, frame.y)
+                    right = Math.max(right, frame.x + frame.width)
+                    bottom = Math.max(bottom, frame.y + frame.height)
+                })
+                return right > left ? Qt.rect(left, top, right - left, bottom - top) : Qt.rect(0, 0, 0, 0)
+            }
+
+            objectName: "selectionFrame"
+            visible: area.width > 0
+            x: area.x - Theme.space.sm
+            y: area.y - Theme.space.sm
+            width: area.width + 2 * Theme.space.sm
+            height: area.height + 2 * Theme.space.sm
+            radius: Theme.radius.sm
+            color: "transparent"
+            border.width: Theme.size.stroke
+            border.color: Theme.colors.accent
+        }
+
         Shape {
             id: cameraArea
 

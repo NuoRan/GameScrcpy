@@ -25,7 +25,7 @@ Item {
     readonly property int gap: Theme.space.md
     property string chosen
     readonly property var chosenEntry: page.profiles.find(entry => entry.id === page.chosen) ?? null
-    readonly property bool detailShown: page.chosenEntry !== null && page.width >= Theme.size.detailPageMin
+    readonly property bool detailShown: page.chosenEntry !== null && page.filter !== "deleted" && page.width >= Theme.size.detailPageMin
     readonly property real listWidth: page.detailShown ? page.width - Theme.size.profileDetail : page.width
     readonly property var inUse: page.profiles.filter(entry => page.mirrors.some(mirror => mirror.profileId === entry.id))
     readonly property int columns: Math.max(1, Math.min(4, Math.floor((listColumn.width + gap) / (Theme.size.profileCardMin + gap))))

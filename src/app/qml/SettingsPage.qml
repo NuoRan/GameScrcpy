@@ -747,14 +747,6 @@ Item {
                             text: page.cropProblem
                         }
 
-                        Button {
-                            objectName: "videoCropAdjust"
-                            tiny: true
-                            tone: "ghost"
-                            text: qsTr("Adjust the area…")
-                            onClicked: cropDialog.open()
-                        }
-
                         Switch {
                             objectName: "videoCropSwitch"
                             checked: cropRow.cropped
@@ -767,6 +759,14 @@ Item {
                                 for (const row of [cropX, cropY, cropWidth, cropHeight])
                                     row.commit(0)
                             }
+                        }
+
+                        Button {
+                            objectName: "videoCropAdjust"
+                            tiny: true
+                            tone: "ghost"
+                            text: qsTr("Select the area…")
+                            onClicked: cropDialog.open()
                         }
                     }
                 }
