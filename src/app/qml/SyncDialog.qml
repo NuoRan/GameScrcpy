@@ -35,17 +35,24 @@ Dialog {
         return lead !== undefined ? lead.name ?? "" : ""
     }
 
-    function noteOf(candidate: var): string {
-        if ((candidate.note ?? "") !== "")
-            return candidate.note
+    function stateText(candidate: var): string {
         switch (candidate.state) {
-        case "unauthorized":
-            return qsTr("Allow USB debugging on the phone")
-        case "online":
-            return qsTr("Control only")
-        default:
+        case "mirroring":
             return qsTr("Mirroring")
+        case "online":
+            return qsTr("Online")
+        case "unauthorized":
+            return qsTr("Waiting for authorization")
         }
+        return ""
+    }
+
+    function noteOf(candidate: var): string {
+        return candidate.note ?? ""
+    }
+
+    function reasonOf(candidate: var): string {
+        return [dialog.stateText(candidate), dialog.noteOf(candidate)].filter(part => part !== "").join(" · ")
     }
 
     function choose(phone: string, on: bool) {
@@ -166,9 +173,10 @@ Dialog {
                     }
 
                     Text {
+                        objectName: "syncCandidateState"
                         anchors.verticalCenter: parent.verticalCenter
                         textFormat: Text.PlainText
-                        text: dialog.noteOf(entry.modelData)
+                        text: dialog.reasonOf(entry.modelData)
                         color: entry.modelData.state === "unauthorized" ? Theme.colors.warningText : Theme.colors.textTertiary
                         font: Theme.type.cap.font
                     }
