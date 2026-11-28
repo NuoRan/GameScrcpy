@@ -200,6 +200,7 @@ Item {
             target: card
             dismissible: true
             holdsInput: !tour.running
+            pressOutside: tour.running ? PopupFollower.Stays : PopupFollower.Closes
         }
 
         objectName: "aiCard"
@@ -209,7 +210,7 @@ Item {
         y: Math.max(0, corner.height - card.height - Math.min(corner.bottomGap, corner.height - card.height))
         padding: 0
         focus: true
-        closePolicy: tour.running ? T.Popup.NoAutoClose : T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+        closePolicy: tour.running ? T.Popup.NoAutoClose : T.Popup.CloseOnEscape
         onWantedChanged: {
             if (card.wanted)
                 card.open()
