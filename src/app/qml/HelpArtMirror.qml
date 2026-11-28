@@ -119,7 +119,7 @@ Item {
     component Caption: Text {
         textFormat: Text.PlainText
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.cap.size
+        font: Theme.type.cap.font
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
     }
@@ -187,8 +187,8 @@ Item {
             textFormat: Text.PlainText
             text: key.label
             color: key.hot ? Theme.colors.accentText : Theme.colors.textSecondary
-            font.pixelSize: key.hot ? Theme.type.title.size : Theme.type.cap.size + 0.5
-            font.weight: key.hot ? Font.Bold : Font.Normal
+            font: key.hot ? TypeFace.font(Theme.type.textStack, Theme.type.title.size, Font.Bold, 0, false)
+                          : Theme.type.small.font
         }
     }
 
@@ -495,7 +495,7 @@ Item {
             anchors.topMargin: Theme.space.md
             text: qsTr("Full screen")
             color: Theme.colors.textSecondary
-            font.weight: Font.DemiBold
+            font: Theme.type.capStrong.font
         }
 
         Desk {
@@ -560,7 +560,7 @@ Item {
             anchors.topMargin: Theme.space.md
             text: qsTr("A mini window on top")
             color: Theme.colors.textSecondary
-            font.weight: Font.DemiBold
+            font: Theme.type.capStrong.font
         }
     }
 }

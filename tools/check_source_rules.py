@@ -28,6 +28,9 @@ DELETE      QML and JavaScript under src/ never delete a property. After 255 del
             Qt 6.10 rebuilds an object's shape and writes the next re-added property into a slot
             the new shape does not have (ADR-0139): a table whose keys come and go is a Map, and
             a copy without some fields is built without them.
+TYPE        QML under src/ takes a whole font from a Theme.type style: a font.pixelSize or
+            font.weight written on its own drops the style's weight and optical-size axes, and Qt
+            then matches a named instance instead (600 draws Bold, 500 draws Regular).
 
 Usage: check_source_rules.py [--root DIR] | --self-test
 """
@@ -132,6 +135,13 @@ DELETE_RULES = (
     Rule("DELETE", re.compile(r"(?<![\w.$])delete\s+[A-Za-z_$(]"),
          "deletes a property: build the object without it, or keep the entries in a Map (ADR-0139)",
          code_only=True),
+)
+
+TYPE_SKIP = ("src/ui/theme/",)
+TYPE_RULES = (
+    Rule("TYPE", re.compile(r"(?<![\w.])font\.(pixelSize|pointSize|weight|bold|family|families|letterSpacing|italic"
+                            r"|features|variableAxes|capitalization|wordSpacing)\s*:"),
+         "a font part set on its own: take the whole font from a Theme.type style"),
 )
 
 
@@ -283,6 +293,9 @@ def check_tree(root: Path) -> list[Violation]:
         violations += check_text(path.relative_to(root).as_posix(), path.read_text(encoding="utf-8"), TOKEN_RULES)
     for path in sorted(root.glob("src/**/*.qml")):
         violations += check_text_formats(path.relative_to(root).as_posix(), path.read_text(encoding="utf-8"))
+        relative = path.relative_to(root).as_posix()
+        if not relative.startswith(TYPE_SKIP):
+            violations += check_text(relative, path.read_text(encoding="utf-8"), TYPE_RULES)
     for path in sorted({p for pattern in SCRIPT_GLOBS for p in root.glob(pattern)}):
         violations += check_text(path.relative_to(root).as_posix(), path.read_text(encoding="utf-8"), DELETE_RULES)
     for path in all_files(root):
@@ -474,6 +487,26 @@ def self_test() -> int:
         if found := check_text("t", line, DELETE_RULES):
             print(f"self-test: wrongly flagged: {line} -> {found[0]}")
             failures += 1
+    type_flagged = [
+        "font.pixelSize: Theme.type.cap.size",
+        "                font.weight: row.hot ? Font.DemiBold : Font.Normal",
+        "font.family: Theme.type.monoFamily",
+        "font.italic: true",
+    ]
+    type_clean = [
+        "font: Theme.type.cap.font",
+        "font: row.hot ? Theme.type.capStrong.font : Theme.type.cap.font",
+        "compare(select.font.pixelSize, Theme.type.text13.size)",
+        "readonly property font face: Theme.type.label.font",
+    ]
+    for line in type_flagged:
+        if not check_text("t", line, TYPE_RULES):
+            print(f"self-test: not flagged: {line}")
+            failures += 1
+    for line in type_clean:
+        if found := check_text("t", line, TYPE_RULES):
+            print(f"self-test: wrongly flagged: {line} -> {found[0]}")
+            failures += 1
     warn_flagged = [
         "TestCase {\n    function init() {}\n}",
         "TestCase {\n    name: \"X\"\n}",
@@ -491,7 +524,8 @@ def self_test() -> int:
             failures += 1
     cases = (len(flagged) + len(clean) + len(poll_flagged) + len(poll_clean) + 3 + len(source_flagged)
              + len(source_clean) + len(token_flagged) + len(token_clean) + len(format_flagged) + len(format_clean)
-             + len(delete_flagged) + len(delete_clean) + len(warn_flagged) + len(warn_clean))
+             + len(delete_flagged) + len(delete_clean) + len(type_flagged) + len(type_clean) + len(warn_flagged)
+             + len(warn_clean))
     print("self-test:", "FAILED" if failures else "ok", f"({cases} cases)")
     return 1 if failures else 0
 

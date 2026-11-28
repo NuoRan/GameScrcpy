@@ -1546,7 +1546,7 @@ Item {
                 textFormat: Text.PlainText
                 text: qsTr("Choose a file on the left")
                 color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.body.size
+                font: Theme.type.body.font
             }
         }
 
@@ -1778,7 +1778,7 @@ Item {
             textFormat: Text.PlainText
             text: qsTr("Reading the blueprint…")
             color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.body.size
+            font: Theme.type.body.font
         }
 
         DebugBar {

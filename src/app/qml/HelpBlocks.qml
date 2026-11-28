@@ -93,8 +93,8 @@ Column {
                 width: Math.min(implicitWidth, headingRow.width - (note.visible ? note.implicitWidth + headingRow.spacing : 0))
                 html: heading.modelData.html ?? ""
                 color: Theme.colors.textPrimary
-                font.pixelSize: heading.major ? Theme.type.title.size + 1 : Theme.type.sub.size
-                font.weight: Font.DemiBold
+                font: heading.major ? TypeFace.font(Theme.type.textStack, Theme.type.title.size + 1, Font.DemiBold, 0, false)
+                                    : Theme.type.sub.font
                 lineSize: heading.major ? Theme.type.title.lineHeight + Theme.space.xxs : Theme.type.sub.lineHeight
                 onLinkActivated: link => heading.linkActivated(link)
             }
@@ -107,8 +107,7 @@ Column {
                 textFormat: Text.PlainText
                 text: heading.modelData.note ?? ""
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.cap.size
-                font.weight: Font.Medium
+                font: Theme.type.capMedium.font
             }
         }
     }
@@ -192,7 +191,7 @@ Column {
                             textFormat: Text.PlainText
                             text: linkCard.modelData.lead ?? ""
                             color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.cap.size
+                            font: Theme.type.cap.font
                             elide: Text.ElideRight
                         }
 
@@ -201,8 +200,7 @@ Column {
                             textFormat: Text.PlainText
                             text: linkCard.modelData.label ?? ""
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size + 0.5
-                            font.weight: Font.DemiBold
+                            font: Theme.type.rowTitle.font
                             elide: Text.ElideRight
                         }
                     }
@@ -406,8 +404,7 @@ Column {
                             topPadding: Theme.space.sm
                             html: choice.modelData.title ?? ""
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.helpProse.size
-                            font.weight: Font.DemiBold
+                            font: Theme.type.label.font
                             lineSize: Theme.type.title.lineHeight - Theme.space.sm + Theme.space.xxs
                             onLinkActivated: link => choices.linkActivated(link)
                         }
@@ -416,7 +413,7 @@ Column {
                             width: parent.width
                             html: choice.modelData.html ?? ""
                             color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.cap.size + 0.5
+                            font: Theme.type.small.font
                             lineSize: Theme.type.cap.lineHeight + 3
                             onLinkActivated: link => choices.linkActivated(link)
                         }
@@ -571,8 +568,7 @@ Column {
                                     width: parent.width - 2 * x
                                     html: headerCell.modelData
                                     color: Theme.colors.textTertiary
-                                    font.pixelSize: Theme.type.cap.size
-                                    font.weight: Font.DemiBold
+                                    font: Theme.type.capStrong.font
                                     lineSize: Theme.type.cap.lineHeight
                                 }
                             }
@@ -620,8 +616,7 @@ Column {
                                         width: parent.width - 2 * x
                                         html: cell.modelData
                                         color: cell.index === 0 ? Theme.colors.textPrimary : Theme.colors.textSecondary
-                                        font.pixelSize: Theme.type.label.size
-                                        font.weight: cell.index === 0 ? Font.Medium : Font.Normal
+                                        font: cell.index === 0 ? Theme.type.label.font : Theme.type.text13.font
                                         lineSize: Theme.type.body.lineHeight
                                         onLinkActivated: link => table.linkActivated(link)
                                     }
@@ -702,7 +697,7 @@ Column {
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - x - Theme.space.md
                             html: keyRow.modelData.html ?? ""
-                            font.pixelSize: Theme.type.label.size
+                            font: Theme.type.text13.font
                             lineSize: Theme.type.body.lineHeight
                             onLinkActivated: link => keys.linkActivated(link)
                         }
@@ -861,7 +856,7 @@ Column {
             textFormat: Text.PlainText
             text: figureBlock.caption
             color: Theme.colors.textTertiary
-            font.pixelSize: Theme.type.cap.size + 0.5
+            font: Theme.type.small.font
             lineHeight: Theme.type.cap.lineHeight + 3
             lineHeightMode: Text.FixedHeight
             wrapMode: Text.Wrap
@@ -916,9 +911,7 @@ Column {
                                 textFormat: Text.PlainText
                                 text: legendItem.index + 1
                                 color: Theme.colors.textOnAccent
-                                font.pixelSize: Theme.type.cap.size
-                                font.weight: Font.Bold
-                                font.features: ({ "tnum": 1 })
+                                font: Theme.type.capBold.figures
                             }
                         }
 
@@ -952,8 +945,7 @@ Column {
                                 width: parent.width
                                 html: legendItem.modelData.title ?? ""
                                 color: Theme.colors.textPrimary
-                                font.pixelSize: Theme.type.label.size + 0.5
-                                font.weight: Font.DemiBold
+                                font: Theme.type.rowTitle.font
                                 lineSize: Theme.type.body.lineHeight
                             }
 
@@ -962,7 +954,7 @@ Column {
                                 visible: (legendItem.modelData.html ?? "") !== ""
                                 html: legendItem.modelData.html ?? ""
                                 color: Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.cap.size + 0.5
+                                font: Theme.type.small.font
                                 lineSize: Theme.type.cap.lineHeight + 3
                             }
                         }

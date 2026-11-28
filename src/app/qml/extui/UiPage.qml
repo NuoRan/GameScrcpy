@@ -70,8 +70,7 @@ Item {
                 textFormat: Text.PlainText
                 text: page.title
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.display.size
-                font.weight: Theme.type.display.weight
+                font: Theme.type.display.font
                 elide: Text.ElideRight
             }
 
@@ -82,7 +81,7 @@ Item {
                 textFormat: Text.PlainText
                 text: page.extensionName
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.body.size
+                font: Theme.type.body.font
                 elide: Text.ElideRight
             }
         }
@@ -110,7 +109,7 @@ Item {
         textFormat: Text.PlainText
         text: qsTr("This extension is turned off or was removed, so it cannot draw this page.")
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.label.size
+        font: Theme.type.text13.font
         wrapMode: Text.Wrap
     }
 }

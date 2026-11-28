@@ -19,7 +19,7 @@ Item {
     component ZadigText: Text {
         textFormat: Text.PlainText
         color: Theme.colors.textSecondary
-        font.pixelSize: Theme.type.cap.size
+        font: Theme.type.cap.font
     }
 
     component Ring: Rectangle {
@@ -70,8 +70,7 @@ Item {
                 textFormat: Text.PlainText
                 text: "Zadig"
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.cap.size
-                font.weight: Font.DemiBold
+                font: Theme.type.capStrong.font
             }
 
             Row {
@@ -107,7 +106,7 @@ Item {
 
                 text: "Options"
                 color: art.listing ? Theme.colors.accentText : Theme.colors.textSecondary
-                font.weight: art.listing ? Font.DemiBold : Font.Normal
+                font: art.listing ? Theme.type.capStrong.font : Theme.type.cap.font
             }
             ZadigText { text: "Help" }
         }
@@ -136,7 +135,7 @@ Item {
                     textFormat: Text.PlainText
                     text: "Pixel 8 (Interface 0)"
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.cap.size
+                    font: Theme.type.cap.font
                 }
 
                 Icon {
@@ -175,7 +174,7 @@ Item {
                         textFormat: Text.PlainText
                         text: "(NONE)"
                         color: Theme.colors.textSecondary
-                        font.pixelSize: Theme.type.cap.size
+                        font: Theme.type.cap.font
                     }
                 }
 
@@ -203,8 +202,7 @@ Item {
                         textFormat: Text.PlainText
                         text: "WinUSB"
                         color: art.installing ? Theme.colors.accentText : Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.cap.size
-                        font.weight: Font.DemiBold
+                        font: Theme.type.capStrong.font
                     }
                 }
             }
@@ -227,8 +225,7 @@ Item {
                     textFormat: Text.PlainText
                     text: "Replace Driver"
                     color: art.installing ? Theme.colors.textOnAccent : Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.cap.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.capStrong.font
                 }
             }
 
@@ -274,8 +271,7 @@ Item {
                 textFormat: Text.PlainText
                 text: "List All Devices"
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.cap.size
-                font.weight: Font.DemiBold
+                font: Theme.type.capStrong.font
             }
         }
 
@@ -340,8 +336,7 @@ Item {
                             textFormat: Text.PlainText
                             text: "Pixel 8"
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.body.size
-                            font.weight: Font.DemiBold
+                            font: Theme.type.labelLarge.font
                         }
 
                         StatusPill {
@@ -355,7 +350,7 @@ Item {
                         textFormat: Text.PlainText
                         text: qsTr("USB · AOA")
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.cap.size
+                        font: Theme.type.cap.font
                     }
                 }
             }
@@ -375,8 +370,7 @@ Item {
                     textFormat: Text.PlainText
                     text: qsTr("The driver is installed")
                     color: Theme.colors.successText
-                    font.pixelSize: Theme.type.cap.size
-                    font.weight: Font.Medium
+                    font: Theme.type.capMedium.font
                 }
             }
         }

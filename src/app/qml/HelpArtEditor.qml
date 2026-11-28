@@ -72,8 +72,7 @@ Item {
             textFormat: Text.PlainText
             text: part.label
             color: part.hot ? Theme.colors.textPrimary : Theme.colors.textSecondary
-            font.pixelSize: Theme.type.cap.size
-            font.weight: part.hot ? Font.DemiBold : Font.Normal
+            font: part.hot ? Theme.type.capStrong.font : Theme.type.cap.font
         }
     }
 
@@ -213,8 +212,7 @@ Item {
                         textFormat: Text.PlainText
                         text: qsTr("Press a key")
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.cap.size
-                        font.weight: Font.DemiBold
+                        font: Theme.type.capStrong.font
                     }
 
                     Text {
@@ -222,8 +220,7 @@ Item {
                         textFormat: Text.PlainText
                         text: qsTr("or click a mouse button")
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.micro.size
-                        font.weight: Font.Normal
+                        font: Theme.type.eleven.font
                     }
 
                     Text {
@@ -231,7 +228,7 @@ Item {
                         textFormat: Text.PlainText
                         text: qsTr("Skip")
                         color: Theme.colors.accentText
-                        font.pixelSize: Theme.type.micro.size
+                        font: Theme.type.eleven.font
                     }
                 }
             }
@@ -261,8 +258,7 @@ Item {
                     textFormat: Text.PlainText
                     text: qsTr("My MOBA keys")
                     color: Theme.colors.textPrimary
-                    font.pixelSize: Theme.type.cap.size
-                    font.weight: Font.DemiBold
+                    font: Theme.type.capStrong.font
                 }
 
                 Rectangle {
@@ -293,7 +289,7 @@ Item {
                             textFormat: Text.PlainText
                             text: qsTr("1 conflict")
                             color: Theme.colors.dangerText
-                            font.pixelSize: Theme.type.micro.size
+                            font: Theme.type.eleven.font
                         }
                     }
                 }
@@ -339,8 +335,7 @@ Item {
                                 textFormat: Text.PlainText
                                 text: segment.modelData
                                 color: segment.chosen ? Theme.colors.textPrimary : Theme.colors.textTertiary
-                                font.pixelSize: Theme.type.micro.size
-                                font.weight: segment.chosen ? Font.DemiBold : Font.Normal
+                                font: segment.chosen ? Theme.type.elevenMedium.font : Theme.type.eleven.font
                             }
                         }
                     }
@@ -371,7 +366,7 @@ Item {
                         textFormat: Text.PlainText
                         text: qsTr("Done")
                         color: Theme.colors.textOnAccent
-                        font.pixelSize: Theme.type.micro.size
+                        font: Theme.type.eleven.font
                     }
                 }
             }
@@ -418,8 +413,7 @@ Item {
                             textFormat: Text.PlainText
                             text: tab.modelData
                             color: tab.index === 0 ? Theme.colors.textPrimary : Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.micro.size
-                            font.weight: tab.index === 0 ? Font.DemiBold : Font.Normal
+                            font: tab.index === 0 ? Theme.type.elevenMedium.font : Theme.type.eleven.font
                         }
 
                         Rectangle {

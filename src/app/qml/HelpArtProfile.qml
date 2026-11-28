@@ -17,7 +17,7 @@ Item {
     component Caption: Text {
         textFormat: Text.PlainText
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.cap.size
+        font: Theme.type.cap.font
         horizontalAlignment: Text.AlignHCenter
     }
 
@@ -101,8 +101,7 @@ Item {
             textFormat: Text.PlainText
             text: card.name
             color: Theme.colors.textPrimary
-            font.pixelSize: Theme.type.cap.size
-            font.weight: Font.DemiBold
+            font: Theme.type.capStrong.font
             elide: Text.ElideRight
         }
 
@@ -136,8 +135,7 @@ Item {
             textFormat: Text.PlainText
             text: file.label
             color: Theme.colors.textSecondary
-            font.family: Theme.type.monoFamily
-            font.pixelSize: Theme.type.cap.size
+            font: Theme.type.codeBox.font
         }
     }
 
@@ -266,8 +264,7 @@ Item {
                         textFormat: Text.PlainText
                         text: qsTr("My MOBA keys")
                         color: Theme.colors.textPrimary
-                        font.pixelSize: Theme.type.cap.size
-                        font.weight: Font.DemiBold
+                        font: Theme.type.capStrong.font
                     }
                 }
 
@@ -320,17 +317,14 @@ Item {
                         textFormat: Text.PlainText
                         text: ".gsprofile"
                         color: Theme.colors.textPrimary
-                        font.family: Theme.type.monoFamily
-                        font.pixelSize: Theme.type.label.size
-                        font.weight: Font.DemiBold
+                        font: Theme.type.monoKeyLarge.font
                     }
 
                     Text {
                         textFormat: Text.PlainText
                         text: qsTr("one file to send")
                         color: Theme.colors.textTertiary
-                        font.pixelSize: Theme.type.micro.size
-                        font.weight: Font.Normal
+                        font: Theme.type.eleven.font
                     }
                 }
             }
@@ -389,7 +383,7 @@ Item {
                             textFormat: Text.PlainText
                             text: qsTr("Import…")
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.cap.size
+                            font: Theme.type.cap.font
                         }
                     }
                 }

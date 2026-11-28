@@ -98,9 +98,7 @@ Row {
                             textFormat: Text.PlainText
                             text: part.kind === "text" ? part.modelData.text ?? "" : ""
                             color: row.toneColor(part.modelData.tone ?? "normal")
-                            font.pixelSize: Theme.type.label.size
-                            font.weight: Theme.type.label.weight
-                            font.features: ({ "tnum": 1 })
+                            font: Theme.type.label.figures
                         }
 
                         Icon {

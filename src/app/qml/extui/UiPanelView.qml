@@ -79,7 +79,7 @@ Item {
         textFormat: Text.PlainText
         text: qsTr("Waiting for %1 to draw this panel").arg(view.waitingFor)
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.label.size
+        font: Theme.type.text13.font
         wrapMode: Text.Wrap
     }
 }

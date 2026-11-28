@@ -29,7 +29,7 @@ Item {
     component Caption: Text {
         textFormat: Text.PlainText
         color: Theme.colors.textTertiary
-        font.pixelSize: Theme.type.cap.size
+        font: Theme.type.cap.font
         horizontalAlignment: Text.AlignHCenter
     }
 
@@ -216,8 +216,7 @@ Item {
                 textFormat: Text.PlainText
                 text: "Pixel 8 Pro"
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.body.size
-                font.weight: Font.DemiBold
+                font: Theme.type.labelLarge.font
             }
 
             StatusPill {
@@ -261,8 +260,7 @@ Item {
                 textFormat: Text.PlainText
                 text: qsTr("Pair with a QR code")
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
-                font.weight: Font.DemiBold
+                font: Theme.type.label.font
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
             }
@@ -287,7 +285,7 @@ Item {
                 textFormat: Text.PlainText
                 text: qsTr("Scan it with the phone")
                 color: Theme.colors.textTertiary
-                font.pixelSize: Theme.type.cap.size
+                font: Theme.type.cap.font
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
             }

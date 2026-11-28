@@ -194,8 +194,7 @@ FocusScope {
                             textFormat: Text.PlainText
                             text: titleButton.text
                             color: Theme.colors.textPrimary
-                            font.pixelSize: Theme.type.label.size
-                            font.weight: Font.DemiBold
+                            font: Theme.type.label.font
                             elide: Text.ElideRight
                         }
 
@@ -205,7 +204,7 @@ FocusScope {
                             textFormat: Text.PlainText
                             text: side.entry !== null ? side.entry.extensionName : ""
                             color: Theme.colors.textTertiary
-                            font.pixelSize: Theme.type.cap.size
+                            font: Theme.type.cap.font
                             elide: Text.ElideRight
                         }
                     }

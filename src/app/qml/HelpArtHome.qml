@@ -787,8 +787,7 @@ Item {
                         textFormat: Text.PlainText
                         text: "HID"
                         color: Theme.colors.accentText
-                        font.pixelSize: Theme.type.micro.size - 2
-                        font.weight: Font.DemiBold
+                        font: TypeFace.font(Theme.type.textStack, Theme.type.micro.size - 2, Font.DemiBold, 0, false)
                     }
                 }
             }

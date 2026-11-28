@@ -159,7 +159,7 @@ Item {
                 textFormat: Text.PlainText
                 text: qsTr("Changed on disk")
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.label.size
+                font: Theme.type.text13.font
             }
         }
 
@@ -209,7 +209,7 @@ Item {
                   : editor.profile ? qsTr("Read only here: change the keys in the key mapping editor")
                                    : qsTr("This kind of file is read only here")
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.cap.size
+            font: Theme.type.cap.font
         }
     }
 
@@ -295,8 +295,7 @@ Item {
             color: Theme.colors.textPrimary
             selectionColor: Theme.colors.accentLine
             selectedTextColor: Theme.colors.textPrimary
-            font.family: Theme.type.monoFamily
-            font.pixelSize: Theme.type.mono.size
+            font: Theme.type.mono.font
             tabStopDistance: metrics.averageCharacterWidth * 4
             inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
             Accessible.name: editor.document.name
@@ -419,8 +418,7 @@ Item {
                     text: mark.modelData.message
                     elide: Text.ElideRight
                     color: mark.tint
-                    font.pixelSize: Theme.type.cap.size
-                    font.italic: true
+                    font: TypeFace.slanted(Theme.type.cap.font)
                 }
             }
         }
@@ -545,8 +543,7 @@ Item {
                         }
                     }
                     color: Theme.colors.accentText
-                    font.family: Theme.type.monoFamily
-                    font.pixelSize: Theme.type.cap.size
+                    font: Theme.type.codeBox.font
                 }
 
                 Text {
@@ -558,8 +555,7 @@ Item {
                     textFormat: Text.PlainText
                     text: choice.modelData.label
                     color: Theme.colors.textPrimary
-                    font.family: Theme.type.monoFamily
-                    font.pixelSize: Theme.type.mono.size
+                    font: Theme.type.mono.font
                 }
 
                 Text {
@@ -572,8 +568,7 @@ Item {
                     text: choice.modelData.detail
                     elide: Text.ElideRight
                     color: Theme.colors.textTertiary
-                    font.family: Theme.type.monoFamily
-                    font.pixelSize: Theme.type.cap.size
+                    font: Theme.type.codeBox.font
                 }
             }
         }
@@ -591,7 +586,7 @@ Item {
             elide: Text.ElideRight
             text: completion.chosen !== null ? completion.chosen.documentation : ""
             color: Theme.colors.textSecondary
-            font.pixelSize: Theme.type.cap.size
+            font: Theme.type.cap.font
         }
     }
 

@@ -207,8 +207,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.micro.size
-                font.weight: Theme.type.micro.weight
+                font: Theme.type.micro.font
             }
 
             MouseArea {
@@ -280,8 +279,7 @@ Item {
                 text: editor.shown
                 elide: Text.ElideRight
                 color: editor.capturing ? Theme.colors.accentText : Theme.colors.textPrimary
-                font.family: Theme.type.monoFamily
-                font.pixelSize: Theme.type.micro.size
+                font: Theme.type.monoMicro.font
             }
 
             TextInput {
@@ -297,8 +295,7 @@ Item {
                 color: Theme.colors.textPrimary
                 selectionColor: Theme.colors.accentLine
                 selectedTextColor: Theme.colors.textPrimary
-                font.family: Theme.type.monoFamily
-                font.pixelSize: Theme.type.micro.size
+                font: Theme.type.monoMicro.font
                 inputMethodHints: editor.kind === "number" || editor.kind === "duration"
                                   ? Qt.ImhFormattedNumbersOnly : Qt.ImhNone
                 onAccepted: editor.stopTyping(true)

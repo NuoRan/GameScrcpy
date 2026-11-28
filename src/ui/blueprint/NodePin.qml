@@ -117,7 +117,7 @@ Item {
                 textFormat: Text.PlainText
                 text: side.pin.label ?? ""
                 color: Theme.colors.textSecondary
-                font.pixelSize: Theme.type.cap.size
+                font: Theme.type.cap.font
             }
         }
 
@@ -200,8 +200,7 @@ Item {
             textFormat: Text.PlainText
             text: side.pin.value ?? ""
             color: Theme.colors.textPrimary
-            font.family: Theme.type.monoFamily
-            font.pixelSize: Theme.type.micro.size
+            font: Theme.type.monoMicro.font
         }
     }
 
@@ -226,8 +225,7 @@ Item {
                 textFormat: Text.PlainText
                 text: side.valueTag
                 color: Theme.colors.textPrimary
-                font.family: Theme.type.monoFamily
-                font.pixelSize: Theme.type.micro.size
+                font: Theme.type.monoMicro.font
             }
         }
     }

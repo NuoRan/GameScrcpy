@@ -157,7 +157,7 @@ Shape {
                 textFormat: Text.PlainText
                 text: arrow.info.label ?? ""
                 color: Theme.colors.textPrimary
-                font.pixelSize: Theme.type.micro.size
+                font: Theme.type.eleven.font
             }
 
             MouseArea {

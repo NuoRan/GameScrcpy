@@ -342,7 +342,7 @@ Column {
                             textFormat: Text.PlainText
                             text: qsTr("Container")
                             color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.cap.size
+                            font: Theme.type.cap.font
                         }
 
                         SegmentedControl {
@@ -367,7 +367,7 @@ Column {
                             textFormat: Text.PlainText
                             text: qsTr("Default value")
                             color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.cap.size
+                            font: Theme.type.cap.font
                         }
 
                         Switch {
@@ -389,7 +389,7 @@ Column {
                             textFormat: Text.PlainText
                             text: qsTr("Default value")
                             color: Theme.colors.textSecondary
-                            font.pixelSize: Theme.type.cap.size
+                            font: Theme.type.cap.font
                         }
 
                         TextField {

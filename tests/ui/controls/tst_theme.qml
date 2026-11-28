@@ -36,6 +36,16 @@ TestCase {
         verify(Qt.colorEqual(Theme.colors.bgBase, "#0B0C10"))
     }
 
+    function test_R12_mediumStylesUseTheSemiboldInstanceTheDesignShows_data() {
+        return ["sub", "label", "labelLarge", "smallMedium", "capMedium", "tinyMedium", "elevenMedium", "rowTitle"]
+            .map(name => ({ tag: name, style: Theme.type[name] }))
+    }
+
+    function test_R12_mediumStylesUseTheSemiboldInstanceTheDesignShows(data) {
+        compare(data.style.weight, Font.DemiBold)
+        compare(data.style.font.weight, Font.DemiBold)
+    }
+
     function test_everyTextStyleIsDrawnAtAWholePixelSize_data() {
         return [
             { tag: "text13", style: Theme.type.text13, percent: 0 },

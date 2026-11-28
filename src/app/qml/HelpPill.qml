@@ -36,8 +36,7 @@ Rectangle {
             textFormat: Text.PlainText
             text: pill.text
             color: pill.hot ? Theme.colors.accentText : Theme.colors.textSecondary
-            font.pixelSize: Theme.type.micro.size
-            font.weight: Font.Medium
+            font: Theme.type.elevenMedium.font
         }
     }
 }

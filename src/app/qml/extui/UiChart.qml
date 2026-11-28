@@ -143,8 +143,7 @@ Item {
         textFormat: Text.PlainText
         text: chart.title
         color: Theme.colors.textSecondary
-        font.pixelSize: Theme.type.cap.size
-        font.weight: Font.Medium
+        font: Theme.type.capMedium.font
         elide: Text.ElideRight
     }
 
@@ -191,7 +190,7 @@ Item {
                     textFormat: Text.PlainText
                     text: key.modelData.title ?? ""
                     color: Theme.colors.textSecondary
-                    font.pixelSize: Theme.type.cap.size
+                    font: Theme.type.cap.font
                 }
             }
         }
