@@ -17,6 +17,8 @@ QtObject {
     property var holding: []
     property var wholeHolding: []
     property bool welcomeTourDue: false
+    property bool setupGuideShown: false
+    property int setupGuideMarks: 0
     property var recentConnections: []
     property var autostartState: ({ entry: "missing", program: "", windows: "allowed" })
     property bool startAtLogonWorks: true
@@ -132,5 +134,10 @@ QtObject {
     function resetWelcomeTour() {
         welcomePostponed = 0
         welcomeTourDue = true
+    }
+
+    function markSetupGuideShown() {
+        setupGuideShown = true
+        setupGuideMarks += 1
     }
 }

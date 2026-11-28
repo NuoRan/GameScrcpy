@@ -15,6 +15,7 @@ T.Popup {
     property int step: 0
     property bool playing: true
     property bool holdAfterWelcome: false
+    property bool finished: false
 
     signal welcomeAccepted()
 
@@ -88,6 +89,7 @@ T.Popup {
     }
 
     function show(start: int, vendorId: string, stepScreen: string) {
+        guide.finished = false
         guide.page = start
         const fromLead = guide.lead.vendor ?? ""
         guide.choose(vendorId !== "" ? vendorId : fromLead !== "" ? fromLead : guide.vendorId)
@@ -107,7 +109,7 @@ T.Popup {
     function advance() {
         if (guide.page === 0 && guide.holdAfterWelcome) {
             guide.welcomeAccepted()
-            guide.close()
+            guide.finish()
             return
         }
         if (guide.page < 2) {
@@ -116,10 +118,15 @@ T.Popup {
         }
         if (guide.canMirror) {
             const serial = guide.lead.serial ?? ""
-            guide.close()
+            guide.finish()
             Commands.trigger("device.mirror", serial)
             return
         }
+        guide.finish()
+    }
+
+    function finish() {
+        guide.finished = true
         guide.close()
     }
 
@@ -136,7 +143,11 @@ T.Popup {
     focus: true
     padding: 0
     closePolicy: T.Popup.CloseOnEscape
-    onClosed: AppSettings.markSetupGuideShown()
+    onOpened: guideNext.forceActiveFocus()
+    onClosed: {
+        if (guide.finished)
+            AppSettings.markSetupGuideShown()
+    }
     onVisibleChanged: {
         if (guide.visible)
             ModalStack.hold(guide)
@@ -408,7 +419,7 @@ T.Popup {
             small: true
             tone: "ghost"
             text: qsTr("Skip")
-            onClicked: guide.close()
+            onClicked: guide.finish()
         }
 
         Item {
@@ -533,6 +544,7 @@ T.Popup {
                                 required property var modelData
                                 required property int index
 
+                                objectName: "guideStep"
                                 width: stepList.width
                                 number: index + 1
                                 title: modelData.title
@@ -719,11 +731,13 @@ T.Popup {
                 spacing: Theme.space.sm - Theme.space.xxs
 
                 Repeater {
-                    model: 4
+                    model: 3
 
                     delegate: Rectangle {
                         required property int index
-                        readonly property bool lit: index === (guide.page === 0 ? 0 : guide.page + 1)
+                        readonly property bool lit: index === guide.page
+
+                        objectName: "guideDot"
 
                         anchors.verticalCenter: parent.verticalCenter
                         width: lit ? Theme.size.tourDotActive : Theme.size.tourDot
