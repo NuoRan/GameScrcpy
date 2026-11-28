@@ -10,6 +10,12 @@ import GameScrcpy.App
 T.Popup {
     id: commandPalette
 
+    readonly property PopupFollower follower: PopupFollower {
+        target: commandPalette
+        dismissible: true
+        pressOutside: PopupFollower.ClosesOutsideParent
+    }
+
     required property GlobalSearchField field
     property bool choosing: false
     property var options: []
@@ -17,8 +23,9 @@ T.Popup {
     property string optionsTitle
     property point pointer
     property bool pointerKnown: false
+    property real below: 0
     readonly property real room: Math.max(Theme.size.menuItem + 2 * Theme.size.menuPadding,
-                                          (parent ? parent.height : 0) - y - Theme.space.xxl)
+                                          below - Theme.space.xxl)
 
     function escaped(text: string): string {
         return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
@@ -49,14 +56,11 @@ T.Popup {
     }
 
     function place() {
-        if (parent === null)
-            return
-        const at = field.mapToItem(parent, 0, field.height)
-        x = Math.round(at.x) - Theme.size.menuPadding - Theme.size.stroke
-        y = Math.round(at.y) + Theme.space.xxs + Theme.size.stroke
-        const guardAt = field.mapToItem(fieldGuard.parent, 0, 0)
-        fieldGuard.x = Math.round(guardAt.x)
-        fieldGuard.y = Math.round(guardAt.y)
+        const at = field.mapToItem(null, 0, field.height)
+        const top = Math.round(at.y) + Theme.space.xxs + Theme.size.stroke
+        x = Math.round(at.x) - at.x - Theme.size.menuPadding - Theme.size.stroke
+        y = top - at.y + field.height
+        below = field.Window.height - top
     }
 
     function closeIfLeft() {
@@ -212,11 +216,12 @@ T.Popup {
     }
 
     objectName: "globalSearch"
-    parent: T.Overlay.overlay
+    parent: field
     width: Math.max(field.width, Theme.size.searchMax)
     implicitHeight: implicitContentHeight + topPadding + bottomPadding
     padding: Theme.size.menuPadding
-    modal: false
+    modal: !follower.passesInput
+    dim: true
     focus: false
     closePolicy: T.Popup.NoAutoClose
     onVisibleChanged: {
@@ -235,19 +240,6 @@ T.Popup {
     onClosed: {
         if (commandPalette.field.searching)
             commandPalette.field.input.focus = false
-    }
-
-    Connections {
-        target: commandPalette.parent
-        enabled: commandPalette.visible
-
-        function onWidthChanged() {
-            commandPalette.place()
-        }
-
-        function onHeightChanged() {
-            commandPalette.place()
-        }
     }
 
     Connections {
@@ -284,6 +276,11 @@ T.Popup {
         }
 
         function onWidthChanged() {
+            if (commandPalette.visible)
+                commandPalette.place()
+        }
+
+        function onHeightChanged() {
             if (commandPalette.visible)
                 commandPalette.place()
         }
@@ -570,16 +567,15 @@ T.Popup {
 
     background: PopupSurface {}
 
-    Item {
-        id: fieldGuard
+    T.Overlay.modal: Item {
+        id: shade
 
-        parent: T.Overlay.overlay ?? commandPalette
-        objectName: "commandPaletteFieldGuard"
-        visible: commandPalette.visible
-        enabled: false
-        width: commandPalette.field.width
-        height: commandPalette.field.height
-        z: (commandPalette.contentItem?.parentItem?.z ?? 0) + 1
+        containmentMask: QtObject {
+            function contains(point: point): bool {
+                const box = commandPalette.field
+                return !box.contains(box.mapFromItem(shade, point))
+            }
+        }
     }
 
     enter: Transition {

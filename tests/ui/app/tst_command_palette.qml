@@ -148,23 +148,5 @@ Item {
             root.Window.window.width = originalWindowWidth + 40
             tryVerify(() => !palette.visible)
         }
-
-        function test_R12_theFieldGuardCoversTheFieldWhereverItIs() {
-            slot.x = 120
-            typeQuery("shot")
-            const guard = findChild(palette, "commandPaletteFieldGuard")
-            verify(guard !== null)
-            verify(guard.enabled === false)
-            verify(guard.z > palette.contentItem.parentItem.z)
-            const at = field.mapToItem(palette.parent, 0, 0)
-            compare(guard.x, Math.round(at.x))
-            compare(guard.y, Math.round(at.y))
-            compare(guard.width, field.width)
-            compare(guard.height, field.height)
-            slot.x = 387
-            const moved = field.mapToItem(palette.parent, 0, 0)
-            compare(guard.x, Math.round(moved.x))
-            compare(guard.y, Math.round(moved.y))
-        }
     }
 }
