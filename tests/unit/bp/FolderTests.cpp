@@ -55,7 +55,7 @@ TEST_CASE("R11: a key file is named after the keys and the component name")
     const gs::input::Profile profile = loadProfileOf(profileJson());
     CHECK(gs::bp::keyFileTitle(profile, "fire") == "F 开火");
     CHECK(gs::bp::keyFileStem(profile, "fire") == "F 开火");
-    CHECK(gs::bp::keyFileTitle(profile, "move") == "WSAD 移动");
+    CHECK(gs::bp::keyFileTitle(profile, "move") == "WASD 移动");
     CHECK(gs::bp::keyFileTitle(profile, "jump") == "Space Jump");
     CHECK(gs::bp::keyFileTitle(profile, "gone") == "gone");
 }

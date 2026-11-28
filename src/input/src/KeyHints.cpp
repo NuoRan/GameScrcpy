@@ -69,8 +69,8 @@ std::vector<KeyHint> keyHints(const Profile& profile, const ScreenGeometry& scre
         } else if (const auto* wasd = std::get_if<WasdControl>(&control.kind)) {
             hint.extent = mapper.radius(wasd->radius);
             add(hint.keys, "up", wasd->up);
-            add(hint.keys, "down", wasd->down);
             add(hint.keys, "left", wasd->left);
+            add(hint.keys, "down", wasd->down);
             add(hint.keys, "right", wasd->right);
             add(hint.keys, "walk", wasd->walk);
             add(hint.keys, "sprint", wasd->sprint);
