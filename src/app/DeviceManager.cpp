@@ -8244,7 +8244,7 @@ void DeviceManager::takeTaskStepPicture(TaskRun& run)
         return;
     }
     if (shot->colored()) {
-        run.pendingFrame = pictureOf(*shot);
+        run.pendingFrame = app::pictureOf(*shot);
     }
     if (run.pendingFrame.isNull()) {
         const auto width = static_cast<std::size_t>(std::max(shot->width, 0));

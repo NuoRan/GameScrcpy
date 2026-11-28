@@ -53,13 +53,13 @@ Item {
         nameField.selectAll()
     }
 
-    function escape() {
+    function cancelSelection() {
         if (editor !== null)
             editor.select([])
         finished()
     }
 
-    Keys.onEscapePressed: panel.escape()
+    Keys.onEscapePressed: panel.cancelSelection()
 
     ProfileForm {
         id: propertyForm
@@ -259,7 +259,7 @@ Item {
                 if (nameField.typed || nameField.replaced)
                     nameField.revert()
                 else
-                    panel.escape()
+                    panel.cancelSelection()
             }
         }
 
@@ -517,7 +517,7 @@ Item {
                                         if (cellNameField.typed || cellNameField.replaced)
                                             cellNameField.revert()
                                         else
-                                            panel.escape()
+                                            panel.cancelSelection()
                                     }
                                 }
 
@@ -921,7 +921,7 @@ Item {
                                 if (codeNameField.typed || codeNameField.replaced)
                                     codeNameField.revert()
                                 else
-                                    panel.escape()
+                                    panel.cancelSelection()
                             }
                         }
                     }

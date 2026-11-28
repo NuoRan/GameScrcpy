@@ -313,7 +313,7 @@ TEST_CASE("ADR-0105: the examples shelf lists the four example tasks with their 
     CHECK(*find->params[1].min == 100.0);
     CHECK(find->steps.size() == 4);
     CHECK(find->materials.size() == 1);
-    CHECK(find->paramHints.isEmpty());
+    CHECK(find->paramHints.empty());
 
     const TaskExample* wait = library.findExample(QStringLiteral("examples/wait-then-tap"));
     REQUIRE(wait != nullptr);

@@ -648,7 +648,7 @@ std::vector<BlueprintUse> blueprintUsesIn(std::string_view json, const QString& 
             bool hit = false;
             if (entry != node.end() && entry->is_string()) {
                 hit = entry->get<std::string>() == wanted;
-            } else if (wanted == std::string(kCodeLibrary) && defaultLibraryNode(kind)) {
+            } else if (wanted == std::string(bp::kCodeLibrary) && defaultLibraryNode(kind)) {
                 hit = true;
             }
             if (!hit) {
