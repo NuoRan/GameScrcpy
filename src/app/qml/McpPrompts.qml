@@ -328,6 +328,7 @@ Item {
                             width: parent.width
                             height: Theme.size.mcpDraftThumb
                             keys: side.modelData.keys
+                            target: draft.target
                         }
                     }
                 }

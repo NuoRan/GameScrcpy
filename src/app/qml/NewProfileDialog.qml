@@ -803,6 +803,7 @@ Dialog {
                         width: parent.width
                         keys: AiProfileDraft.preview.afterKeys ?? []
                         portrait: dialog.portrait
+                        serial: dialog.target?.serial ?? ""
                     }
                 }
             }

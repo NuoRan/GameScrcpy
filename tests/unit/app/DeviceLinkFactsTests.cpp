@@ -101,6 +101,7 @@ TEST_CASE("R12: a phone's picture carries its latest frame and only says so when
     CHECK(changed == 1);
     CHECK(picture.hasImage());
     CHECK(picture.image().size() == QSize(16, 9));
+    CHECK(picture.size() == QSize(16, 9));
 
     picture.setImage(frame);
     CHECK(changed == 1);
@@ -114,6 +115,7 @@ TEST_CASE("R12: a phone's picture carries its latest frame and only says so when
     picture.setImage(QImage());
     CHECK(changed == 3);
     CHECK_FALSE(picture.hasImage());
+    CHECK(picture.size().isEmpty());
 
     picture.setImage(QImage());
     CHECK(changed == 3);

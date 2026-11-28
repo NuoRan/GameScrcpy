@@ -78,6 +78,30 @@ QtObject {
 
     property var backdrops: ({})
 
+    component Picture: QtObject {
+        property string serial
+        property var image: null
+        property bool hasImage: false
+        property size size: Qt.size(0, 0)
+    }
+
+    property var pictures: ({})
+
+    function pictureOf(serial) {
+        if (serial === "")
+            return null
+        let found = pictures[serial]
+        if (found === undefined) {
+            found = pictureComponent.createObject(manager, { serial: serial })
+            pictures[serial] = found
+        }
+        return found
+    }
+
+    readonly property Component pictureComponent: Component {
+        Picture {}
+    }
+
     function linkFactsOf(device) {
         if (device === "")
             return null

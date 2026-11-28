@@ -1227,6 +1227,7 @@ Item {
                                     width: parent.width
                                     height: Theme.size.aiPreviewThumb
                                     keys: panel.previewKeys(changeCard.keys, side.modelData.after)
+                                    target: changeCard.change.target ?? ""
                                 }
                             }
                         }

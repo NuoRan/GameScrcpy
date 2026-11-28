@@ -98,6 +98,7 @@ class DevicePicture final : public QObject
     Q_PROPERTY(QString serial READ serial CONSTANT FINAL)
     Q_PROPERTY(QImage image READ image NOTIFY changed FINAL)
     Q_PROPERTY(bool hasImage READ hasImage NOTIFY changed FINAL)
+    Q_PROPERTY(QSize size READ size NOTIFY changed FINAL)
 
 public:
     explicit DevicePicture(QString serial, QObject* parent = nullptr);
@@ -105,6 +106,7 @@ public:
     [[nodiscard]] QString serial() const { return m_serial; }
     [[nodiscard]] QImage image() const { return m_image; }
     [[nodiscard]] bool hasImage() const noexcept { return !m_image.isNull(); }
+    [[nodiscard]] QSize size() const { return m_image.size(); }
 
     void setImage(QImage image);
 
