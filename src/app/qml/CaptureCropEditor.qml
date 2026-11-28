@@ -17,9 +17,13 @@ Item {
 
     onBoxChanged: area = box
     onVisibleChanged: {
-        if (visible)
+        if (visible) {
             area = box
+            forceActiveFocus()
+        }
     }
+
+    Keys.onEscapePressed: editor.cancelled()
 
     MouseArea {
         anchors.fill: parent
