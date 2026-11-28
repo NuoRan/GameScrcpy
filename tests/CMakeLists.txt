@@ -1169,6 +1169,11 @@ if(GS_BUILD_APP)
                 "Frost::test_whatIsBehindAPopupSurfaceCannotBeRead")
     set_tests_properties(gs_frost_blur PROPERTIES TIMEOUT 300 RESOURCE_LOCK gpu_window
         ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+    add_test(NAME gs_soft_shadow
+        COMMAND gs_controls_tests -import "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}"
+                "SoftShadow::test_aSmallBoxCastsTheShadowAGaussianBlurOfItWould")
+    set_tests_properties(gs_soft_shadow PROPERTIES TIMEOUT 300 RESOURCE_LOCK gpu_window
+        ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
     add_executable(gs_tour_tests ui/tours/ToursTests.cpp ui/tours/tst_tour_overlay.qml
                                  ui/tours/tst_tour_menu.qml)
@@ -1233,7 +1238,7 @@ if(GS_BUILD_APP)
                                    ui/app/tst_ai_window.qml ui/app/tst_bento_layout.qml ui/app/tst_tray_menu.qml
                                    ui/app/tst_command_palette.qml ui/app/tst_logic_import.qml
                                    ui/app/tst_adb_console.qml ui/app/tst_task_runs.qml ui/app/tst_start_panel.qml
-                                   ui/app/tst_help_home.qml)
+                                   ui/app/tst_help_home.qml ui/app/tst_profiles_page.qml)
     target_link_libraries(gs_app_ui_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin
