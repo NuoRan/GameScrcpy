@@ -222,8 +222,9 @@ Item {
             toolbar.conceal()
             tryVerify(() => !toolbar.visible)
             tryCompare(dropped, "count", 1)
+            for (let index = 0; index < toolbar.pieces.length; ++index)
+                verify(!toolbar.pieces[index].focus)
             verify(!first.activeFocus)
-            verify(!first.focus)
             verify(!toolbar.holdsFocus)
 
             toolbar.reveal()
@@ -256,9 +257,16 @@ Item {
             holder.visible = false
             tryVerify(() => !nestedToolbar.visible)
             tryCompare(nestedDropped, "count", 1)
+            for (let index = 0; index < nestedToolbar.pieces.length; ++index)
+                verify(!nestedToolbar.pieces[index].focus)
             verify(!nestedButton.activeFocus)
-            verify(!nestedButton.focus)
             verify(!nestedToolbar.holdsFocus)
+
+            holder.visible = true
+            tryVerify(() => nestedToolbar.visible)
+            verify(!nestedButton.activeFocus)
+            verify(!nestedToolbar.holdsFocus)
+            compare(nestedDropped.count, 1)
         }
 
         function test_R12_aSingleButtonKeepsTheTabRing() {
