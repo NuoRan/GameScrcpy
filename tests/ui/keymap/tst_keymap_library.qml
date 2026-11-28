@@ -77,6 +77,35 @@ Item {
             tryVerify(() => view.contentY > 0)
         }
 
+        function tiles(item, found) {
+            if (item.objectName === "componentTile")
+                found.push(item)
+            for (let i = 0; i < item.children.length; ++i)
+                test.tiles(item.children[i], found)
+            return found
+        }
+
+        function test_R12_theComponentMenuOpensBelowItsBlock() {
+            ComponentLibrary.mine = [{ ref: "mine/tap", name: "My tap", description: "Taps once",
+                                       icon: "pointer", extensionId: "" }]
+            const view = library()
+            let tile = null
+            tryVerify(() => {
+                tile = test.tiles(view.contentItem, []).find(item => (item.modelData.ref ?? "") === "mine/tap") ?? null
+                return tile !== null
+            })
+            const at = tile.mapToItem(view, 0, 0)
+            if (at.y < 0 || at.y + tile.height > view.height)
+                view.contentY += at.y - view.height / 2
+            mouseClick(tile, tile.width / 2, tile.height / 2, Qt.RightButton)
+            const menu = findChild(test.editor, "componentTileMenu")
+            verify(menu !== null)
+            tryVerify(() => menu.visible)
+            verify(menu.y >= tile.height)
+            menu.close()
+            ComponentLibrary.mine = []
+        }
+
         function test_R11_theBackdropComesFromThePhoneAndFollowsWhatThePhoneReports() {
             test.editor.noPicture = true
             tryVerify(() => test.editor.backdropFacts !== null)

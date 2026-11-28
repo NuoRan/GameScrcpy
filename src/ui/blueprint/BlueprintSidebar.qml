@@ -35,16 +35,26 @@ Item {
     signal newRequested(string kind)
     signal blueprintFileChosen(string path)
 
+    activeFocusOnTab: true
+
     Keys.onDeletePressed: {
-        if (sidebar.currentItem !== null)
+        if (sidebar.currentItem !== null && String(sidebar.currentItem.item ?? "") !== "")
             sidebar.deleteRequested(sidebar.currentItem)
     }
     Keys.onPressed: event => {
-        if (event.key === Qt.Key_F2 && sidebar.currentItem !== null) {
+        if (event.key === Qt.Key_F2 && sidebar.currentItem !== null
+                && String(sidebar.currentItem.item ?? "") !== "") {
             sidebar.startRename(sidebar.currentItem)
             event.accepted = true
         }
     }
+    Keys.onUpPressed: sidebar.keyRow(-1)
+    Keys.onDownPressed: sidebar.keyRow(1)
+    Keys.onLeftPressed: sidebar.keyFold()
+    Keys.onRightPressed: sidebar.keyUnfold()
+    Keys.onReturnPressed: sidebar.keyActivate()
+    Keys.onEnterPressed: sidebar.keyActivate()
+    Keys.onSpacePressed: sidebar.keyActivate()
 
     function startRename(item: var) {
         const ask = sidebar.canRename
@@ -62,6 +72,169 @@ Item {
         if (typed !== "" && typed !== String(item.title ?? ""))
             sidebar.renameRequested(item, typed)
         sidebar.forceActiveFocus()
+    }
+
+    function visibleRows(): var {
+        const rows = []
+        for (const sectionData of sidebar.sections ?? []) {
+            const sectionKey = String(sectionData.key ?? "")
+            rows.push({ section: sectionKey, item: "", member: "" })
+            if (sidebar.collapsed[sectionKey] === true)
+                continue
+            for (const itemData of sectionData.items ?? []) {
+                const itemKey = String(itemData.key ?? "")
+                rows.push({ section: sectionKey, item: itemKey, member: "" })
+                if (sidebar.expanded[sectionKey + "/" + itemKey] !== true)
+                    continue
+                for (const memberData of itemData.members ?? [])
+                    rows.push({ section: sectionKey, item: itemKey, member: String(memberData.key ?? "") })
+            }
+        }
+        return rows
+    }
+
+    function rowChosen(row: var): bool {
+        return sidebar.currentItem !== null
+               && String(sidebar.currentItem.section ?? "") === row.section
+               && String(sidebar.currentItem.item ?? "") === row.item
+               && String(sidebar.currentItem.member ?? "") === row.member
+    }
+
+    function keyRow(step: int) {
+        const rows = sidebar.visibleRows()
+        if (rows.length === 0)
+            return
+        let index = -1
+        for (let at = 0; at < rows.length; ++at) {
+            if (sidebar.rowChosen(rows[at])) {
+                index = at
+                break
+            }
+        }
+        const next = index === -1
+                ? (step > 0 ? 0 : rows.length - 1)
+                : Math.min(rows.length - 1, Math.max(0, index + step))
+        sidebar.currentItem = rows[next]
+    }
+
+    function keyFold() {
+        const row = sidebar.currentItem
+        if (row === null)
+            return
+        const sectionKey = String(row.section ?? "")
+        const itemKey = String(row.item ?? "")
+        if (itemKey === "") {
+            if (sidebar.collapsed[sectionKey] !== true)
+                sidebar.toggleSection(sectionKey)
+        } else if (String(row.member ?? "") === "" && sidebar.expanded[sectionKey + "/" + itemKey] === true) {
+            sidebar.toggleItem(sectionKey + "/" + itemKey)
+        }
+    }
+
+    function keyUnfold() {
+        const row = sidebar.currentItem
+        if (row === null)
+            return
+        const sectionKey = String(row.section ?? "")
+        const itemKey = String(row.item ?? "")
+        if (itemKey === "") {
+            if (sidebar.collapsed[sectionKey] === true)
+                sidebar.toggleSection(sectionKey)
+        } else if (String(row.member ?? "") === "" && sidebar.expanded[sectionKey + "/" + itemKey] !== true) {
+            sidebar.toggleItem(sectionKey + "/" + itemKey)
+        }
+    }
+
+    function sectionDataOf(key: string): var {
+        for (const candidate of sidebar.sections ?? []) {
+            if (String(candidate.key ?? "") === key)
+                return candidate
+        }
+        return null
+    }
+
+    function itemDataOf(row: var): var {
+        const sectionData = sidebar.sectionDataOf(String(row.section ?? ""))
+        if (sectionData === null)
+            return null
+        for (const candidate of sectionData.items ?? []) {
+            if (String(candidate.key ?? "") === String(row.item ?? ""))
+                return candidate
+        }
+        return null
+    }
+
+    function payloadOf(row: var): var {
+        const itemKey = String(row.item ?? "")
+        if (itemKey === "")
+            return null
+        const itemData = sidebar.itemDataOf(row)
+        if (itemData === null)
+            return null
+        if (String(row.member ?? "") !== "") {
+            const memberData = (itemData.members ?? []).find(entry =>
+                String(entry.key ?? "") === String(row.member ?? ""))
+            if (memberData === undefined)
+                return null
+            return { section: row.section, item: itemKey, member: String(row.member ?? ""),
+                     place: memberData.place ?? itemData.place ?? "",
+                     placeSet: memberData.placeSet ?? "",
+                     title: memberData.title ?? "", icon: "" }
+        }
+        return { section: row.section, item: itemKey, member: "",
+                 place: itemData.place ?? "", placeSet: itemData.placeSet ?? "",
+                 title: itemData.title ?? "", icon: itemData.icon ?? "" }
+    }
+
+    function keyActivate() {
+        const row = sidebar.currentItem
+        if (row === null)
+            return
+        const itemKey = String(row.item ?? "")
+        if (itemKey === "") {
+            sidebar.toggleSection(String(row.section ?? ""))
+            return
+        }
+        const payload = sidebar.payloadOf(row)
+        if (payload !== null)
+            sidebar.activate(payload)
+    }
+
+    function findByObjectName(from: Item, wanted: string): Item {
+        for (let at = 0; at < from.children.length; ++at) {
+            const child = from.children[at]
+            if (child.objectName === wanted)
+                return child
+            const found = sidebar.findByObjectName(child, wanted)
+            if (found !== null)
+                return found
+        }
+        return null
+    }
+
+    function rowItemOf(row: var): Item {
+        const member = String(row.member ?? "")
+        const wanted = member !== ""
+                ? "bpMember_" + row.section + "_" + row.item + "_" + member
+                : String(row.item ?? "") !== ""
+                  ? "bpItem_" + row.section + "_" + row.item
+                  : "bpSection_" + row.section
+        return sidebar.findByObjectName(column, wanted)
+    }
+
+    function ensureRowVisible(row: var) {
+        const item = sidebar.rowItemOf(row)
+        if (item === null)
+            return
+        const at = item.mapToItem(scroller.contentItem, 0, 0)
+        const top = at.y - Theme.space.sm
+        const bottom = at.y + item.height + Theme.space.sm
+        if (top < scroller.contentY) {
+            scroller.contentY = Math.max(0, top)
+        } else if (bottom > scroller.contentY + scroller.height) {
+            const most = Math.max(0, scroller.contentHeight - scroller.height)
+            scroller.contentY = Math.min(most, bottom - scroller.height)
+        }
     }
 
     function sectionOf(key: string): var {
@@ -238,10 +411,6 @@ Item {
         cursorShape: dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
         onPressed: mouse => {
             grip.contextSeen = mouse.button === Qt.RightButton
-            if (grip.contextSeen) {
-                grip.contextRequested(grip.payload, grip.mapToItem(null, mouse.x, mouse.y))
-                return
-            }
             grip.origin = Qt.point(mouse.x, mouse.y)
             grip.modifiers = mouse.modifiers
             grip.dragging = false
@@ -263,9 +432,12 @@ Item {
             }
             grip.dragMoved(scene)
         }
-        onReleased: {
+        onReleased: mouse => {
             if (grip.contextSeen) {
                 grip.contextSeen = false
+                if (Math.hypot(mouse.x - grip.origin.x, mouse.y - grip.origin.y)
+                        < Application.styleHints.startDragDistance)
+                    grip.contextRequested(grip.payload, grip.mapToItem(null, mouse.x, mouse.y))
                 return
             }
             if (grip.dragging) {
@@ -460,6 +632,10 @@ Item {
 
                     Item {
                         objectName: "bpSection_" + section.key
+                        readonly property bool chosen: sidebar.currentItem !== null
+                                                       && String(sidebar.currentItem.section ?? "") === section.key
+                                                       && String(sidebar.currentItem.item ?? "") === ""
+                        onChosenChanged: if (chosen) sidebar.ensureRowVisible({ section: section.key, item: "", member: "" })
                         width: parent.width
                         height: Theme.size.outlineRow
 
@@ -472,7 +648,8 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: Theme.radius.md
-                            color: sectionArea.containsMouse ? Theme.colors.stateHover : "transparent"
+                            color: chosen ? Theme.colors.stateSelected
+                                   : sectionArea.containsMouse ? Theme.colors.stateHover : "transparent"
                         }
 
                         MouseArea {
@@ -578,6 +755,8 @@ Item {
                                                                && String(sidebar.currentItem.member ?? "") === ""
                                 readonly property bool renamingHere: sidebar.renaming === section.key + "/" + entry.key
 
+                                onChosenChanged: if (chosen)
+                                    sidebar.ensureRowVisible({ section: section.key, item: entry.key, member: "" })
                                 objectName: "bpItem_" + section.key + "_" + entry.key
                                 width: parent.width
                                 height: Theme.size.outlineRow
@@ -731,6 +910,13 @@ Item {
 
                                     required property var modelData
                                     readonly property string kind: modelData.kind ?? ""
+                                    readonly property string key: modelData.key ?? ""
+                                    readonly property bool chosen: sidebar.currentItem !== null
+                                                                   && String(sidebar.currentItem.section ?? "") === section.key
+                                                                   && String(sidebar.currentItem.item ?? "") === entry.key
+                                                                   && String(sidebar.currentItem.member ?? "") === key
+                                    onChosenChanged: if (chosen)
+                                        sidebar.ensureRowVisible({ section: section.key, item: entry.key, member: member.key })
 
                                     objectName: "bpMember_" + section.key + "_" + entry.key + "_" + (modelData.key ?? "")
                                     width: entry.width
@@ -738,11 +924,13 @@ Item {
 
                                     Accessible.role: Accessible.TreeItem
                                     Accessible.name: modelData.title ?? ""
+                                    Accessible.selected: chosen
 
                                     Rectangle {
                                         anchors.fill: parent
                                         radius: Theme.radius.md
-                                        color: memberGrip.containsMouse ? Theme.colors.stateHover : "transparent"
+                                        color: member.chosen ? Theme.colors.stateSelected
+                                               : memberGrip.containsMouse ? Theme.colors.stateHover : "transparent"
                                     }
 
                                     Grip {

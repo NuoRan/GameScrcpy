@@ -43,7 +43,13 @@ Item {
         nameField.selectAll()
     }
 
-    Keys.onEscapePressed: panel.finished()
+    function escape() {
+        if (editor !== null)
+            editor.select([])
+        finished()
+    }
+
+    Keys.onEscapePressed: panel.escape()
 
     ProfileForm {
         id: propertyForm
@@ -240,9 +246,10 @@ Item {
             onActiveFocusChanged: editingId = activeFocus ? panel.keyId : ""
             onAccepted: panel.finished()
             Keys.onEscapePressed: {
-                editingId = ""
-                nameField.revert()
-                panel.finished()
+                if (nameField.typed || nameField.replaced)
+                    nameField.revert()
+                else
+                    panel.escape()
             }
         }
 
@@ -483,6 +490,8 @@ Item {
                                 }
 
                                 TextField {
+                                    id: cellNameField
+
                                     objectName: "wheelCellName"
                                     width: (parent.width - Theme.size.wheelCellIndex - 2 * Theme.space.xs) / 2
                                     dense: true
@@ -493,6 +502,12 @@ Item {
                                     onEdited: entered => {
                                         if (panel.editor !== null && entered !== cellRow.modelData.name)
                                             panel.editor.setWheelCell(panel.keyId, cellRow.index, "name", entered)
+                                    }
+                                    Keys.onEscapePressed: {
+                                        if (cellNameField.typed || cellNameField.replaced)
+                                            cellNameField.revert()
+                                        else
+                                            panel.escape()
                                     }
                                 }
 
@@ -843,6 +858,12 @@ Item {
                                     panel.editor.renameCode(panel.keyId, entered)
                             }
                             onTextEdited: errorText = ""
+                            Keys.onEscapePressed: {
+                                if (codeNameField.typed || codeNameField.replaced)
+                                    codeNameField.revert()
+                                else
+                                    panel.escape()
+                            }
                         }
                     }
 

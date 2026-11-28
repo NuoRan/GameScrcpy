@@ -12,6 +12,9 @@ NewComponentDialog 1.0 NewComponentDialog.qml
 ExportPackageDialog 1.0 ExportPackageDialog.qml
 CopyToMineDialog 1.0 CopyToMineDialog.qml
 KeyProperties 1.0 KeyProperties.qml
+ProfileForm 1.0 ProfileForm.qml
+KeyFieldRow 1.0 KeyFieldRow.qml
+DeclaredParams 1.0 DeclaredParams.qml
 KeymapDraftLayer 1.0 KeymapDraftLayer.qml
 KeyHintLayer 1.0 KeyHintLayer.qml
 LogicView 1.0 LogicView.qml

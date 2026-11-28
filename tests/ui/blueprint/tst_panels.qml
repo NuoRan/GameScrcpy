@@ -8,6 +8,13 @@ Item {
 
     width: 1200
     height: 1800
+    property var deletedPageKeys: []
+
+    QtObject {
+        id: historyProbe
+
+        signal historyChanged()
+    }
 
     BlueprintMock {
         id: mock
@@ -143,8 +150,68 @@ Item {
 
         x: 520
         y: 900
-        visible: true
         search: query => mock.find(query)
+    }
+
+    BlueprintFindBar {
+        id: findBarWithExit
+
+        x: 520
+        y: 1300
+        search: query => mock.find(query)
+        exit: Transition {
+            NumberAnimation {
+                property: "opacity"
+                to: 0
+                duration: 200
+            }
+        }
+    }
+
+    Rectangle {
+        objectName: "findBarPressBelow"
+
+        x: 900
+        y: 1250
+        width: 200
+        height: 100
+        color: "transparent"
+        property int presses: 0
+        property int handlerPresses: 0
+        property int taps: 0
+
+        MouseArea {
+            anchors.fill: parent
+            onPressed: parent.presses += 1
+        }
+
+        TapHandler {
+            onPressedChanged: if (pressed) parent.handlerPresses += 1
+            onTapped: parent.taps += 1
+        }
+    }
+
+    Rectangle {
+        objectName: "findBarExitPressBelow"
+
+        x: 900
+        y: 1640
+        width: 200
+        height: 100
+        color: "transparent"
+        property int presses: 0
+        property int handlerPresses: 0
+        property int taps: 0
+
+        MouseArea {
+            anchors.fill: parent
+            onPressed: parent.presses += 1
+        }
+
+        TapHandler {
+            onPressedChanged: if (pressed) parent.handlerPresses += 1
+            onTapped: parent.taps += 1
+        }
     }
 
     BlueprintResults {
@@ -194,6 +261,13 @@ Item {
     }
 
     SignalSpy {
+        id: itemContexts
+
+        target: sidebar
+        signalName: "itemContextRequested"
+    }
+
+    SignalSpy {
         id: adds
 
         target: sidebar
@@ -226,13 +300,6 @@ Item {
 
         target: renameTabs
         signalName: "pageRenamed"
-    }
-
-    SignalSpy {
-        id: deletedPages
-
-        target: renameTabs
-        signalName: "pageDeleted"
     }
 
     SignalSpy {
@@ -297,14 +364,22 @@ Item {
         function init() {
             failOnWarning(/.?/)
             for (const spy of [activations, adds, drops, chosenPages, chosenCrumbs, edits, savedVariables, chosenResults,
-                               chosenFinds, closedFinds, newFiles, renamedPages, deletedPages, switchedRenames,
-                               sidebarDeletes])
+                               chosenFinds, closedFinds, newFiles, renamedPages, switchedRenames,
+                               sidebarDeletes, itemContexts])
                 spy.clear()
+            root.deletedPageKeys = []
             sidebar.collapsed = {}
             sidebar.expanded = {}
             modelSidebar.collapsed = {}
             modelSidebar.expanded = {}
             renameTabs.renaming = ""
+            renameTabs.history = historyProbe
+            renameTabs.deletePage = key => {
+                root.deletedPageKeys.push(key)
+                return ""
+            }
+            renameTabs.undoDelete = null
+            findChild(renameTabs, "bpPageDeletedNotice").close()
             switchingTabs.renaming = ""
             switchingTabs.shownPage = "s1"
             switchingTabs.shownPages = [{ key: "s1", title: "Events", icon: "workflow", kind: "events" },
@@ -318,6 +393,12 @@ Item {
             const field = findChild(findBar, "bpFindField")
             if (field !== null)
                 field.text = ""
+            const exitField = findChild(findBarWithExit, "bpFindField")
+            if (exitField !== null)
+                exitField.text = ""
+            findBar.close()
+            findBarWithExit.close()
+            tryVerify(() => !findBarWithExit.visible, 2000)
             results.close()
             waitForPolish(sidebar)
         }
@@ -373,6 +454,25 @@ Item {
             keyClick(Qt.Key_Delete)
             compare(sidebarDeletes.count, 1)
             compare(sidebarDeletes.signalArguments[0][0].item, "page:g1")
+        }
+
+        function test_R12_theSidebarContextMenuWaitsForTheRelease() {
+            const row = findChild(sidebar, "bpItem_graphs_page:g1")
+            verify(row !== null)
+            mousePress(row, row.width / 2, row.height / 2, Qt.RightButton)
+            compare(itemContexts.count, 0)
+            mouseRelease(row, row.width / 2, row.height / 2, Qt.RightButton)
+            compare(itemContexts.count, 1)
+            compare(itemContexts.signalArguments[0][0].item, "page:g1")
+        }
+
+        function test_R12_aSidebarRightDragDoesNotOpenTheMenu() {
+            const row = findChild(sidebar, "bpItem_graphs_page:g1")
+            verify(row !== null)
+            mousePress(row, row.width / 2, row.height / 2, Qt.RightButton)
+            mouseMove(row, row.width / 2 + 30, row.height / 2 + 5, -1, Qt.RightButton)
+            mouseRelease(row, row.width / 2 + 30, row.height / 2 + 5, Qt.RightButton)
+            compare(itemContexts.count, 0)
         }
 
         function test_membersShowAndActivate() {
@@ -441,8 +541,8 @@ Item {
             const remove = findChild(menu.contentItem, "bpPageMenuDelete")
             verify(remove !== null)
             mouseClick(remove)
-            compare(deletedPages.count, 1)
-            compare(deletedPages.signalArguments[0][0], "g2")
+            compare(root.deletedPageKeys.length, 1)
+            compare(root.deletedPageKeys[0], "g2")
             tryVerify(() => !menu.visible, 5000, "menu gone")
         }
 
@@ -523,11 +623,11 @@ Item {
 
         function test_r10_showingTheFindBarFocusesItsField() {
             const field = findChild(findBar, "bpFindField")
-            findBar.visible = false
-            wait(0)
-            findBar.visible = true
+            findBar.open()
+            tryVerify(() => findBar.visible)
             tryVerify(() => field.activeFocus)
-            findBar.visible = true
+            findBar.close()
+            tryVerify(() => !findBar.visible)
         }
 
         function test_r10_otherPageTabsAreOnlyOpened() {
@@ -542,25 +642,154 @@ Item {
         }
 
         function test_r10_aFocusedEventTabTakesF2AndDelete() {
-            const tab = findChild(renameTabs, "bpPage_g2")
-            verify(tab !== null)
-            tab.forceActiveFocus()
+            renameTabs.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => renameTabs.activeFocus)
             keyClick(Qt.Key_F2)
             const field = findChild(renameTabs, "bpPageRename")
             tryVerify(() => field.visible && field.activeFocus)
             keyClick(Qt.Key_Escape)
             tryVerify(() => !field.visible)
             compare(renamedPages.count, 0)
-            tab.forceActiveFocus()
+            renameTabs.forceActiveFocus(Qt.TabFocusReason)
             keyClick(Qt.Key_Delete)
-            compare(deletedPages.count, 1)
-            compare(deletedPages.signalArguments[0][0], "g2")
-            const other = findChild(renameTabs, "bpPage_m1")
-            other.forceActiveFocus()
+            compare(root.deletedPageKeys.length, 1)
+            compare(root.deletedPageKeys[0], "g1")
+            renameTabs.current = "m1"
             keyClick(Qt.Key_Delete)
             keyClick(Qt.Key_F2)
-            compare(deletedPages.count, 1)
+            compare(root.deletedPageKeys.length, 1)
             compare(renameTabs.renaming, "")
+        }
+
+        function test_R12_deletingAPageFromTheTabStripOffersUndo() {
+            const asked = []
+            let undos = 0
+            renameTabs.deletePage = key => {
+                asked.push(key)
+                return ""
+            }
+            renameTabs.undoDelete = () => ++undos
+            renameTabs.current = "g1"
+            renameTabs.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => renameTabs.activeFocus)
+            keyClick(Qt.Key_Delete)
+            compare(asked.length, 1)
+            compare(asked[0], "g1")
+            const notice = findChild(renameTabs, "bpPageDeletedNotice")
+            verify(notice !== null)
+            tryVerify(() => notice.visible)
+            compare(notice.text, "Deleted the page “Events”")
+            const undo = findChild(notice, "action")
+            verify(undo !== null)
+            mouseClick(undo, undo.width / 2, undo.height / 2)
+            compare(undos, 1)
+            tryVerify(() => !notice.visible)
+        }
+
+        function test_R12_theDeleteNoticeIsGoneOnceAnotherEditFollows() {
+            const asked = []
+            renameTabs.deletePage = key => {
+                asked.push(key)
+                historyProbe.historyChanged()
+                return ""
+            }
+            renameTabs.current = "g1"
+            renameTabs.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => renameTabs.activeFocus)
+            keyClick(Qt.Key_Delete)
+            compare(asked.length, 1)
+            const notice = findChild(renameTabs, "bpPageDeletedNotice")
+            verify(notice !== null)
+            tryVerify(() => notice.visible)
+            historyProbe.historyChanged()
+            tryVerify(() => !notice.visible)
+        }
+
+        function test_R12_thePageTabStripIsOneTabStopWithArrowKeys() {
+            compare(switchingTabs.shownPage, "s1")
+            switchingTabs.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => switchingTabs.activeFocus)
+            keyClick(Qt.Key_Right)
+            tryVerify(() => switchingTabs.shownPage === "s2")
+            keyClick(Qt.Key_Right)
+            tryVerify(() => switchingTabs.shownPage === "s1")
+            keyClick(Qt.Key_Home)
+            tryVerify(() => switchingTabs.shownPage === "s1")
+            keyClick(Qt.Key_End)
+            tryVerify(() => switchingTabs.shownPage === "s2")
+            keyClick(Qt.Key_Left)
+            tryVerify(() => switchingTabs.shownPage === "s1")
+            const first = findChild(switchingTabs, "bpPage_s1")
+            const second = findChild(switchingTabs, "bpPage_s2")
+            verify(first.focusPolicy === Qt.NoFocus)
+            verify(second.focusPolicy === Qt.NoFocus)
+            verify(switchingTabs.activeFocusOnTab === true)
+        }
+
+        function test_R12_theSidebarTreeWalksWithTheKeyboard() {
+            sidebar.currentItem = null
+            sidebar.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => sidebar.activeFocus)
+            keyClick(Qt.Key_Down)
+            verify(sidebar.currentItem !== null)
+            compare(sidebar.currentItem.section, "graphs")
+            compare(sidebar.currentItem.item, "")
+            compare(sidebar.currentItem.member, "")
+            const header = findChild(sidebar, "bpSection_graphs")
+            verify(Qt.colorEqual(header.children[0].color, Theme.colors.stateSelected))
+            keyClick(Qt.Key_Return)
+            tryVerify(() => sidebar.collapsed.graphs === true)
+            verify(findChild(sidebar, "bpItem_graphs_page:g1") === null)
+            keyClick(Qt.Key_Right)
+            tryVerify(() => sidebar.collapsed.graphs === false)
+            verify(findChild(sidebar, "bpItem_graphs_page:g1") !== null)
+            keyClick(Qt.Key_Down)
+            compare(sidebar.currentItem.item, "page:g1")
+            keyClick(Qt.Key_Space)
+            compare(activations.count, 1)
+            compare(activations.signalArguments[0][0].section, "graphs")
+            compare(activations.signalArguments[0][0].item, "page:g1")
+            compare(activations.signalArguments[0][0].place, "page:g1")
+            keyClick(Qt.Key_F2)
+            const field = findChild(sidebar, "bpRename_graphs_page:g1")
+            tryVerify(() => field.visible && field.activeFocus)
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !field.visible)
+            keyClick(Qt.Key_Delete)
+            compare(sidebarDeletes.count, 1)
+            compare(sidebarDeletes.signalArguments[0][0].item, "page:g1")
+        }
+
+        function test_R12_theSidebarTreeReachesMembersWithTheKeyboard() {
+            sidebar.collapsed = { graphs: true, functions: true, vars: true, events: true, dispatchers: true,
+                                  structs: true, code: true }
+            sidebar.expanded = {}
+            sidebar.currentItem = { section: "controls", item: "control:fire", member: "" }
+            sidebar.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => sidebar.activeFocus)
+            verify(findChild(sidebar, "bpMember_controls_control:fire_press") === null)
+            keyClick(Qt.Key_Right)
+            tryVerify(() => findChild(sidebar, "bpMember_controls_control:fire_press") !== null)
+            keyClick(Qt.Key_Down)
+            compare(sidebar.currentItem.member, "key")
+            keyClick(Qt.Key_Down)
+            compare(sidebar.currentItem.member, "press")
+            const memberRow = findChild(sidebar, "bpMember_controls_control:fire_press")
+            verify(Qt.colorEqual(memberRow.children[0].color, Theme.colors.stateSelected))
+            keyClick(Qt.Key_Return)
+            compare(activations.count, 1)
+            compare(activations.signalArguments[0][0].member, "press")
+            compare(activations.signalArguments[0][0].place, "call.control:fire:press")
+            keyClick(Qt.Key_Left)
+            verify(findChild(sidebar, "bpMember_controls_control:fire_press") !== null)
+            keyClick(Qt.Key_Up)
+            compare(sidebar.currentItem.member, "key")
+            keyClick(Qt.Key_Up)
+            compare(sidebar.currentItem.item, "control:fire")
+            compare(sidebar.currentItem.member, "")
+            keyClick(Qt.Key_Left)
+            tryVerify(() => findChild(sidebar, "bpMember_controls_control:fire_press") === null)
+            compare(sidebar.expanded["controls/control:fire"], false)
         }
 
         function test_r10_aTextFieldCommitsWhenEnterIsPressed() {
@@ -1103,7 +1332,8 @@ Item {
         }
 
         function test_theFindBarSearchesAndChooses() {
-            findBar.focusField()
+            findBar.open()
+            tryVerify(() => findBar.visible)
             const field = findChild(findBar, "bpFindField")
             tryVerify(() => field.activeFocus)
             field.text = "find"
@@ -1117,13 +1347,19 @@ Item {
         }
 
         function test_theFindBarSaysWhenNothingMatchesAndClosesOnEscape() {
-            findBar.focusField()
+            findBar.open()
+            tryVerify(() => findBar.visible)
             const field = findChild(findBar, "bpFindField")
             tryVerify(() => field.activeFocus)
             field.text = "zzzz"
             tryVerify(() => findBar.results.length === 0)
             verify(findChild(findBar, "bpFindEmpty").visible)
             keyClick(Qt.Key_Escape)
+            compare(field.text, "")
+            verify(findBar.visible)
+            compare(closedFinds.count, 0)
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !findBar.visible)
             compare(closedFinds.count, 1)
         }
 
@@ -1389,26 +1625,23 @@ Item {
             const field = findChild(findBar, "bpFindField")
             const other = findChild(sidebar, "bpItem_controls_control:fire")
             verify(other !== null)
-            findBar.visible = false
-            wait(0)
             other.forceActiveFocus()
             verify(other.activeFocus)
-            findBar.open()
+            findBar.close()
+            verify(!findBar.visible)
             verify(other.activeFocus)
-            findBar.visible = true
             findBar.open()
             tryVerify(() => field.activeFocus)
-            findBar.visible = false
-            verify(!field.visible)
-            compare(field.selectedText, "")
-            findBar.visible = true
-            wait(0)
-            verify(field.activeFocus)
-            field.text = ""
+            findBar.close()
+            tryVerify(() => !findBar.visible)
+            tryVerify(() => other.activeFocus)
         }
 
         function test_theFindBarOffersEveryBlueprintOfTheProfile() {
+            findBar.open()
+            tryVerify(() => findBar.visible)
             const field = findChild(findBar, "bpFindField")
+            tryVerify(() => field.activeFocus)
             field.text = "find"
             tryVerify(() => findBar.results.length > 0)
             compare(findChild(findBar, "bpFindCount").text, findBar.results.length + " result(s)")
@@ -1423,6 +1656,90 @@ Item {
             compare(asked.length, 1)
             field.text = ""
             verify(!all.visible)
+        }
+
+        function test_R12_theFindBarDismissesOnOutsideClick() {
+            findBar.open()
+            tryVerify(() => findBar.visible)
+            const field = findChild(findBar, "bpFindField")
+            tryVerify(() => field.activeFocus)
+            field.text = "find"
+            tryVerify(() => findBar.results.length > 0)
+            mouseClick(sidebar, Theme.space.x3, Theme.size.bpSection / 2)
+            tryVerify(() => !findBar.visible)
+            compare(field.text, "find")
+        }
+
+        function test_R12_theFindBarClosesOnAPressOutsideAndThePressDoesNotReachBelow() {
+            const below = findChild(root, "findBarPressBelow")
+            verify(below !== null)
+            below.presses = 0
+            below.handlerPresses = 0
+            below.taps = 0
+            findBar.open()
+            tryVerify(() => findBar.visible)
+            const field = findChild(findBar, "bpFindField")
+            tryVerify(() => field.activeFocus)
+            field.text = "find"
+            tryVerify(() => findBar.results.length > 0)
+            mouseClick(below, below.width / 2, below.height / 2)
+            tryVerify(() => !findBar.visible)
+            compare(below.presses, 0)
+            compare(below.handlerPresses, 0)
+            compare(below.taps, 0)
+        }
+
+        function test_R12_theFindBarWithAnExitTransitionAlsoKeepsThePressFromReachingBelow() {
+            const below = findChild(root, "findBarExitPressBelow")
+            verify(below !== null)
+            below.presses = 0
+            below.handlerPresses = 0
+            below.taps = 0
+            findBarWithExit.open()
+            tryVerify(() => findBarWithExit.visible)
+            const field = findChild(findBarWithExit, "bpFindField")
+            tryVerify(() => field.activeFocus)
+            field.text = "find"
+            tryVerify(() => findBarWithExit.results.length > 0)
+            mouseClick(below, below.width / 2, below.height / 2)
+            tryVerify(() => !findBarWithExit.visible, 2000)
+            compare(below.presses, 0)
+            compare(below.handlerPresses, 0)
+            compare(below.taps, 0)
+        }
+
+        function test_R12_theFindBarReopensWithTheSameWord() {
+            findBar.open()
+            tryVerify(() => findBar.visible)
+            const field = findChild(findBar, "bpFindField")
+            tryVerify(() => field.activeFocus)
+            field.text = "find"
+            tryVerify(() => findBar.results.length > 0)
+            findBar.close()
+            tryVerify(() => !findBar.visible)
+            compare(field.text, "find")
+            findBar.open()
+            tryVerify(() => field.activeFocus)
+            compare(field.selectedText, "find")
+            tryVerify(() => findBar.results.length > 0)
+        }
+
+        function test_R12_findInAllBlueprintsIsATabbableButton() {
+            findBar.open()
+            tryVerify(() => findBar.visible)
+            const field = findChild(findBar, "bpFindField")
+            tryVerify(() => field.activeFocus)
+            field.text = "find"
+            tryVerify(() => findBar.results.length > 0)
+            keyClick(Qt.Key_Tab)
+            const all = findChild(findBar, "bpFindAll")
+            tryVerify(() => all.activeFocus)
+            const asked = []
+            const listen = () => asked.push(true)
+            findBar.allRequested.connect(listen)
+            keyClick(Qt.Key_Return)
+            findBar.allRequested.disconnect(listen)
+            compare(asked.length, 1)
         }
 
         function test_theReferencePanelSearchesEveryFileAndNamesTheFile() {

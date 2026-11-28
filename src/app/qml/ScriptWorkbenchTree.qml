@@ -134,16 +134,25 @@ Item {
         const at = tree.mapToItem(files, x, y)
         if (at.x < 0 || at.y < 0 || at.x >= files.width || at.y >= files.height)
             return -1
-        return files.indexAt(at.x, files.contentY + at.y)
+        const index = files.indexAt(at.x, files.contentY + at.y)
+        if (index < 0)
+            return -1
+        const row = files.itemAtIndex(index)
+        if (row === null)
+            return -1
+        const corner = row.mapToItem(files, 0, 0)
+        return at.x >= corner.x && at.x < corner.x + row.width
+               && at.y >= corner.y && at.y < corner.y + row.height ? index : -1
     }
 
-    MouseArea {
-        anchors.fill: parent
+    TapHandler {
+        objectName: "treeBlankMenu"
         acceptedButtons: Qt.RightButton
-        onClicked: mouse => {
-            if (tree.rowAt(mouse.x, mouse.y) >= 0)
+        gesturePolicy: TapHandler.ReleaseWithinBounds
+        onTapped: eventPoint => {
+            if (tree.rowAt(eventPoint.position.x, eventPoint.position.y) >= 0)
                 return
-            tree.openNewMenuAt(mouse.x, mouse.y)
+            tree.openNewMenuAt(eventPoint.position.x, eventPoint.position.y)
         }
     }
 
@@ -227,17 +236,6 @@ Item {
                 const path = tree.bench.currentPath
                 tree.startRename(path, path.substring(path.lastIndexOf("/") + 1))
                 event.accepted = true
-            }
-        }
-
-        TapHandler {
-            acceptedButtons: Qt.RightButton
-            gesturePolicy: TapHandler.ReleaseWithinBounds
-            onTapped: eventPoint => {
-                if (files.indexAt(eventPoint.position.x, files.contentY + eventPoint.position.y) >= 0)
-                    return
-                const at = files.mapToItem(tree, eventPoint.position.x, eventPoint.position.y)
-                tree.openNewMenuAt(at.x, at.y)
             }
         }
 

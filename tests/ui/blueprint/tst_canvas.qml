@@ -915,6 +915,16 @@ Item {
             compare(watches.signalArguments[0][1], "pos")
         }
 
+        function test_R12_rightClickingAPinWaitsForTheRelease() {
+            const pin = pinItem("find", "pos", true)
+            mousePress(pin, pin.width / 2, pin.height / 2, Qt.RightButton)
+            const menu = findChild(canvas, "bpPinMenu")
+            verify(menu !== null)
+            compare(menu.opened, false)
+            mouseRelease(pin, pin.width / 2, pin.height / 2, Qt.RightButton)
+            tryVerify(() => menu.opened)
+        }
+
         function test_revealNodeWaitsForThePageAndCentresIt() {
             canvas.graph = { key: "other", kind: "events", nodes: [], wires: [], comments: [] }
             canvas.revealNode("find")

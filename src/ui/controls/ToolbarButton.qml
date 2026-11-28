@@ -9,6 +9,7 @@ T.AbstractButton {
     property string iconName
     property string iconPath
     property string shortcut
+    property string note
     property bool selected: checked
     property bool compact: false
     property bool alert: false
@@ -55,16 +56,23 @@ T.AbstractButton {
     }
 
     Accessible.name: text
-    Accessible.description: shortcut
+    Accessible.description: control.note !== "" ? control.note : control.shortcut
     Accessible.checkable: checkable || selected
     Accessible.checked: selected
+
+    HoverHandler {
+        id: noteHover
+    }
 
     Tooltip {
         objectName: "toolTip"
         y: control.height + Theme.space.sm
         text: control.text
         shortcut: control.shortcut
-        wanted: !control.labelled && control.text !== "" && control.hovered && !control.down
+        detail: control.note
+        wanted: control.text !== "" && !control.down
+                && (control.note !== "" ? (noteHover.hovered || control.activeFocus)
+                                        : control.hovered && !control.labelled)
     }
 
     contentItem: Item {

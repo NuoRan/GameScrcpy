@@ -598,6 +598,7 @@ Workbench {
                 objectName: row.header ? "resourceGroup" : "resourceRow"
                 width: ListView.view.width
                 height: row.header ? groupLabel.implicitHeight : Theme.size.visionRow
+                activeFocusOnTab: !row.header
 
                 Accessible.role: row.header ? Accessible.Heading : Accessible.ListItem
                 Accessible.name: row.header ? root.groupText(row.modelData.kind) + " · " + row.modelData.count
@@ -606,6 +607,24 @@ Workbench {
                 Accessible.onPressAction: {
                     if (!row.header)
                         root.bench.select(row.modelData.kind, row.modelData.name)
+                }
+                Keys.onSpacePressed: event => {
+                    if (!row.header) {
+                        root.bench.select(row.modelData.kind, row.modelData.name)
+                        event.accepted = true
+                    }
+                }
+                Keys.onReturnPressed: event => {
+                    if (!row.header) {
+                        root.bench.select(row.modelData.kind, row.modelData.name)
+                        event.accepted = true
+                    }
+                }
+                Keys.onEnterPressed: event => {
+                    if (!row.header) {
+                        root.bench.select(row.modelData.kind, row.modelData.name)
+                        event.accepted = true
+                    }
                 }
 
                 Text {
@@ -640,6 +659,11 @@ Workbench {
                     TapHandler {
                         enabled: !row.header
                         onTapped: root.bench.select(row.modelData.kind, row.modelData.name)
+                    }
+
+                    FocusRing {
+                        visible: row.activeFocus
+                        baseRadius: Theme.radius.resource
                     }
 
                     Rectangle {
@@ -980,16 +1004,20 @@ Workbench {
 
                         MouseArea {
                             property point start
+                            property bool travelled: false
 
                             anchors.fill: parent
                             enabled: root.tool === "select"
                             cursorShape: Qt.SizeAllCursor
                             onPressed: mouse => {
                                 start = mapToItem(view, mouse.x, mouse.y)
-                                root.bench.select("region", regionBox.modelData.name)
+                                travelled = false
                             }
                             onPositionChanged: mouse => {
                                 const at = mapToItem(view, mouse.x, mouse.y)
+                                if (!travelled && Math.hypot(at.x - start.x, at.y - start.y)
+                                               >= Application.styleHints.startDragDistance)
+                                    travelled = true
                                 const dx = Math.max(-regionBox.baseX, Math.min(at.x - start.x,
                                                                                view.width - regionBox.baseX - regionBox.baseWidth))
                                 const dy = Math.max(-regionBox.baseY, Math.min(at.y - start.y,
@@ -1000,8 +1028,16 @@ Workbench {
                                 regionBox.shiftBottom = dy
                             }
                             onReleased: {
-                                if (regionBox.shiftLeft !== 0 || regionBox.shiftTop !== 0)
-                                    regionBox.commit()
+                                if (travelled) {
+                                    if (regionBox.shiftLeft !== 0 || regionBox.shiftTop !== 0)
+                                        regionBox.commit()
+                                } else {
+                                    regionBox.shiftLeft = 0
+                                    regionBox.shiftTop = 0
+                                    regionBox.shiftRight = 0
+                                    regionBox.shiftBottom = 0
+                                    root.bench.select("region", regionBox.modelData.name)
+                                }
                             }
                         }
 
@@ -1102,6 +1138,7 @@ Workbench {
 
                                 required property var modelData
 
+                                objectName: "pathKnot"
                                 x: knot.modelData.x * view.width - width / 2
                                 y: knot.modelData.y * view.height - height / 2
                                 width: Theme.size.keyHintDot
@@ -1113,6 +1150,7 @@ Workbench {
 
                                 MouseArea {
                                     property point start
+                                    property bool travelled: false
 
                                     anchors.fill: parent
                                     anchors.margins: -Theme.space.xs
@@ -1120,20 +1158,29 @@ Workbench {
                                     cursorShape: Qt.SizeAllCursor
                                     onPressed: mouse => {
                                         start = mapToItem(view, mouse.x, mouse.y)
-                                        root.bench.select("path", route.modelData.name)
+                                        travelled = false
                                     }
                                     onPositionChanged: mouse => {
                                         const at = mapToItem(view, mouse.x, mouse.y)
+                                        if (!travelled && Math.hypot(at.x - start.x, at.y - start.y)
+                                                       >= Application.styleHints.startDragDistance)
+                                            travelled = true
                                         route.shiftX = at.x - start.x
                                         route.shiftY = at.y - start.y
                                     }
                                     onReleased: {
-                                        const dx = route.shiftX / view.width
-                                        const dy = route.shiftY / view.height
-                                        route.shiftX = 0
-                                        route.shiftY = 0
-                                        if (dx !== 0 || dy !== 0)
-                                            root.bench.movePath(route.modelData.name, dx, dy)
+                                        if (travelled) {
+                                            const dx = route.shiftX / view.width
+                                            const dy = route.shiftY / view.height
+                                            route.shiftX = 0
+                                            route.shiftY = 0
+                                            if (dx !== 0 || dy !== 0)
+                                                root.bench.movePath(route.modelData.name, dx, dy)
+                                        } else {
+                                            route.shiftX = 0
+                                            route.shiftY = 0
+                                            root.bench.select("path", route.modelData.name)
+                                        }
                                     }
                                 }
                             }
@@ -1181,6 +1228,7 @@ Workbench {
 
                         MouseArea {
                             property point start
+                            property bool travelled: false
 
                             anchors.fill: parent
                             anchors.margins: -Theme.space.xs
@@ -1188,21 +1236,30 @@ Workbench {
                             cursorShape: Qt.SizeAllCursor
                             onPressed: mouse => {
                                 start = mapToItem(view, mouse.x, mouse.y)
-                                root.bench.select("point", pin.modelData.name)
+                                travelled = false
                             }
                             onPositionChanged: mouse => {
                                 const at = mapToItem(view, mouse.x, mouse.y)
+                                if (!travelled && Math.hypot(at.x - start.x, at.y - start.y)
+                                               >= Application.styleHints.startDragDistance)
+                                    travelled = true
                                 pin.shiftX = at.x - start.x
                                 pin.shiftY = at.y - start.y
                             }
                             onReleased: {
-                                const x = (pin.modelData.x * view.width + pin.shiftX) / view.width
-                                const y = (pin.modelData.y * view.height + pin.shiftY) / view.height
-                                const moved = pin.shiftX !== 0 || pin.shiftY !== 0
-                                pin.shiftX = 0
-                                pin.shiftY = 0
-                                if (moved)
-                                    root.bench.movePoint(pin.modelData.name, x, y)
+                                if (travelled) {
+                                    const x = (pin.modelData.x * view.width + pin.shiftX) / view.width
+                                    const y = (pin.modelData.y * view.height + pin.shiftY) / view.height
+                                    const moved = pin.shiftX !== 0 || pin.shiftY !== 0
+                                    pin.shiftX = 0
+                                    pin.shiftY = 0
+                                    if (moved)
+                                        root.bench.movePoint(pin.modelData.name, x, y)
+                                } else {
+                                    pin.shiftX = 0
+                                    pin.shiftY = 0
+                                    root.bench.select("point", pin.modelData.name)
+                                }
                             }
                         }
                     }

@@ -717,6 +717,7 @@ Item {
             SearchField {
                 id: search
 
+                objectName: "profilesSearch"
                 width: Theme.size.profileSearch
                 dense: true
                 placeholderText: qsTr("Search profiles or games")
@@ -858,6 +859,7 @@ Item {
             spacing: Theme.space.md
 
             Text {
+                objectName: "noMatches"
                 visible: page.shown.length === 0 && page.filter !== "deleted"
                 width: parent.width
                 topPadding: Theme.space.x3
@@ -867,6 +869,8 @@ Item {
                                         : qsTr("No profile here.")
                 color: Theme.colors.textSecondary
                 font: Theme.type.body.font
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
             }
 
             Column {
@@ -1015,9 +1019,31 @@ Item {
                         lifts: true
                         padding: 0
                         horizontalPadding: 0
+                        activeFocusOnTab: true
                         Accessible.role: Accessible.Button
                         Accessible.name: card.modelData.displayName ?? card.modelData.name
                         Accessible.description: card.usable ? page.describe(card.modelData) : card.modelData.error
+                        Accessible.onPressAction: page.chosen = card.modelData.id
+                        Keys.onSpacePressed: event => {
+                            page.chosen = card.modelData.id
+                            event.accepted = true
+                        }
+                        Keys.onReturnPressed: event => {
+                            page.chosen = card.modelData.id
+                            event.accepted = true
+                        }
+                        Keys.onEnterPressed: event => {
+                            page.chosen = card.modelData.id
+                            event.accepted = true
+                        }
+                        Keys.onPressed: event => {
+                            if (card.usable && (event.key === Qt.Key_Menu
+                                                || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier) !== 0))) {
+                                page.openMenu(card.modelData, card,
+                                              Qt.point(Theme.space.sm, Theme.space.sm))
+                                event.accepted = true
+                            }
+                        }
                         onFreshChanged: {
                             if (card.fresh)
                                 page.revealFresh(card)
@@ -1025,6 +1051,11 @@ Item {
                         Component.onCompleted: {
                             if (card.fresh)
                                 page.revealFresh(card)
+                        }
+
+                        FocusRing {
+                            visible: card.activeFocus
+                            baseRadius: Theme.radius.lg
                         }
 
                         TapHandler {

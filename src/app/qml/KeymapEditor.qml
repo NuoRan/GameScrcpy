@@ -762,7 +762,7 @@ Item {
                 acceptedButtons: Qt.RightButton
                 onTapped: {
                     if ((tile.modelData.ref ?? "").startsWith("mine/") || tile.copyOnly)
-                        tileMenu.popup()
+                        tileMenu.popup(tile, 0, tile.height + Theme.space.xs)
                 }
             }
         }
@@ -770,6 +770,7 @@ Item {
         Menu {
             id: tileMenu
 
+            objectName: "componentTileMenu"
             MenuItem {
                 objectName: "copyComponentToMine"
                 visible: tile.copyOnly
@@ -2327,6 +2328,12 @@ Item {
                                     const problem = ProfileLibrary.lastRenameProblem()
                                     errorText = problem !== "" ? problem : qsTr("Could not rename the profile")
                                 }
+                                Keys.onEscapePressed: event => {
+                                    if (typed || replaced)
+                                        revert()
+                                    else
+                                        event.accepted = false
+                                }
                             }
                         }
 
@@ -2344,6 +2351,12 @@ Item {
                                 onEdited: entered => {
                                     if (!ProfileLibrary.setApp(profileColumn.entry.id, entered.trim()))
                                         errorText = qsTr("Could not link the game")
+                                }
+                                Keys.onEscapePressed: event => {
+                                    if (typed || replaced)
+                                        revert()
+                                    else
+                                        event.accepted = false
                                 }
                             }
                         }

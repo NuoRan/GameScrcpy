@@ -96,6 +96,59 @@ QtObject {
         return true
     }
 
+    property var selectCalls: []
+    property var renameCalls: []
+    property var renameCodeCalls: []
+    property var cells: []
+
+    function select(ids) {
+        selection = ids.slice()
+        selectionRevision += 1
+        selectCalls.push(ids.slice())
+    }
+
+    function componentOf(id) {
+        return ""
+    }
+
+    function wheelCells(id) {
+        return cells
+    }
+
+    function wheelTargets(id) {
+        return []
+    }
+
+    function behaviorParams(id) {
+        return []
+    }
+
+    function behaviorParamsUnreadable(id) {
+        return false
+    }
+
+    function attachmentsOf(id) {
+        return []
+    }
+
+    function attachable(id) {
+        return []
+    }
+
+    function codeNameProblem(id, wanted) {
+        return ""
+    }
+
+    function renameCode(id, wanted) {
+        renameCodeCalls.push(wanted)
+        return true
+    }
+
+    function rename(id, name) {
+        renameCalls.push(name)
+        return true
+    }
+
     function markers(width, height) {
         return []
     }
