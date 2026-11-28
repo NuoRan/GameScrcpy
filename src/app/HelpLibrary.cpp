@@ -297,7 +297,7 @@ void HelpLibrary::setQuery(const QString& query)
     m_query = query;
     emit queryChanged();
     if (refilter) {
-        m_contents = listed();
+        m_contents = listed(wordsOf(m_query));
         emit contentsChanged();
     }
 }
@@ -306,6 +306,12 @@ QVariantList HelpLibrary::contents() const
 {
     ensureLoaded();
     return m_contents;
+}
+
+QVariantList HelpLibrary::directory() const
+{
+    ensureLoaded();
+    return listed(QStringList{});
 }
 
 void HelpLibrary::ensureLoaded() const
@@ -331,7 +337,7 @@ void HelpLibrary::ensureLoaded() const
     }
     m_pendingPacks.reset();
     m_pendingTopics.reset();
-    self->m_contents = self->listed();
+    self->m_contents = self->listed(wordsOf(m_query));
 }
 
 const std::vector<HelpTopic>& HelpLibrary::topics() const
@@ -378,8 +384,9 @@ void HelpLibrary::setExtensionTopics(std::vector<ExtensionHelp> topics)
         return;
     }
     applyExtensionTopics(std::move(topics));
-    m_contents = listed();
+    m_contents = listed(wordsOf(m_query));
     emit contentsChanged();
+    emit directoryChanged();
 }
 
 void HelpLibrary::applyExtensionTopics(std::vector<ExtensionHelp> topics)
@@ -432,8 +439,9 @@ void HelpLibrary::setLanguagePacks(std::vector<HelpLanguage> packs)
     if (!applyLanguagePacks(std::move(packs))) {
         return;
     }
-    m_contents = listed();
+    m_contents = listed(wordsOf(m_query));
     emit contentsChanged();
+    emit directoryChanged();
 }
 
 bool HelpLibrary::applyLanguagePacks(std::vector<HelpLanguage> packs)
@@ -1076,14 +1084,14 @@ void HelpLibrary::followLanguage()
         emit languageChanged();
         return;
     }
-    m_contents = listed();
+    m_contents = listed(wordsOf(m_query));
     emit languageChanged();
     emit contentsChanged();
+    emit directoryChanged();
 }
 
-QVariantList HelpLibrary::listed() const
+QVariantList HelpLibrary::listed(const QStringList& words) const
 {
-    const QStringList words = wordsOf(m_query);
     const auto matches = [&words](const QString& text) {
         return std::ranges::all_of(words, [&text](const QString& word) { return text.contains(word); });
     };

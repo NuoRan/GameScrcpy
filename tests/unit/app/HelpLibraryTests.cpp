@@ -553,6 +553,45 @@ TEST_CASE("the help search narrows the table of contents by title and text, in t
     CHECK(listed(help.contents(), QStringLiteral("slug")).size() == 6);
 }
 
+TEST_CASE("R12: the directory stays complete while the search narrows the contents")
+{
+    const QTemporaryDir data;
+    const QTemporaryDir root;
+    REQUIRE(data.isValid());
+    REQUIRE(root.isValid());
+    writeSmallLibrary(root.path());
+    AppSettings settings(data.path().toStdWString());
+    REQUIRE(settings.setValue(kLanguage, kEnglish));
+    HelpLibrary help(settings, root.path());
+    int directories = 0;
+    QObject::connect(&help, &HelpLibrary::directoryChanged, &help, [&directories] { ++directories; });
+
+    CHECK(listed(help.directory(), QStringLiteral("slug")).size() == 6);
+    CHECK(listed(help.directory(), QStringLiteral("label")) ==
+          QStringList{QStringLiteral("Guides"), QStringLiteral("Script API")});
+
+    help.setQuery(QStringLiteral("green"));
+    CHECK(listed(help.contents(), QStringLiteral("slug")) == QStringList{QStringLiteral("pears")});
+    CHECK(listed(help.directory(), QStringLiteral("slug")).size() == 6);
+    CHECK(directories == 0);
+
+    help.setQuery(QStringLiteral("sweet trees"));
+    CHECK(help.contents().isEmpty());
+    CHECK(listed(help.directory(), QStringLiteral("slug")).size() == 6);
+    CHECK(directories == 0);
+
+    help.setQuery({});
+    CHECK(listed(help.contents(), QStringLiteral("slug")).size() == 6);
+    CHECK(listed(help.directory(), QStringLiteral("slug")).size() == 6);
+    CHECK(directories == 0);
+
+    REQUIRE(settings.setValue(kLanguage, kChinese));
+    CHECK(directories == 1);
+    CHECK(listed(help.directory(), QStringLiteral("label")) ==
+          QStringList{QStringLiteral("指南"), QStringLiteral("Script API")});
+    CHECK(listed(help.directory(), QStringLiteral("slug")).size() == 6);
+}
+
 TEST_CASE("the bundled help reads in Chinese for a Chinese interface and its search finds pairing in both languages (REL-003)")
 {
     const QTemporaryDir data;
