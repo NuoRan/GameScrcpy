@@ -57,6 +57,8 @@ Item {
             profileEditor.visionBlocked = ""
             profileEditor.visionShown = false
             profileEditor.logicShown = false
+            profileEditor.trying = false
+            profileEditor.tryingCalls = []
             profileEditor.componentLogic = false
             visionBench.canUndo = false
             visionBench.canRedo = false
@@ -95,6 +97,39 @@ Item {
             verify(!profileEditor.visionShown)
             compare(modes.currentIndex, 0)
             verify(!findChild(test.editor, "visionLoader").active)
+        }
+
+        function test_R12_theTryButtonIsOnlyOnThePictureView() {
+            const tryButton = findChild(test.editor, "tryToggle")
+            verify(tryButton !== null)
+            verify(tryButton.visible)
+            const modes = findChild(test.editor, "modeSwitch")
+            modes.select(1)
+            verify(profileEditor.logicShown)
+            verify(!tryButton.visible)
+            modes.select(2)
+            verify(profileEditor.visionShown)
+            verify(!tryButton.visible)
+            modes.select(0)
+            verify(!profileEditor.logicShown)
+            verify(!profileEditor.visionShown)
+            verify(tryButton.visible)
+        }
+
+        function test_R12_leavingThePictureViewEndsTrying() {
+            const modes = findChild(test.editor, "modeSwitch")
+            profileEditor.setTrying(true)
+            verify(profileEditor.trying)
+            modes.select(1)
+            verify(profileEditor.logicShown)
+            verify(!profileEditor.trying)
+            compare(profileEditor.tryingCalls[profileEditor.tryingCalls.length - 1], false)
+            profileEditor.setTrying(true)
+            verify(profileEditor.trying)
+            modes.select(2)
+            verify(profileEditor.visionShown)
+            verify(!profileEditor.trying)
+            compare(profileEditor.tryingCalls[profileEditor.tryingCalls.length - 1], false)
         }
 
         function test_R12_undoAndRedoGoToTheVisionResourcesWhileTheyAreShown() {

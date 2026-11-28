@@ -135,6 +135,23 @@ Item {
         model: mock
     }
 
+    BlueprintSidebar {
+        id: emptySidebar
+
+        objectName: "emptySidebar"
+        x: 620
+        y: 1460
+        width: Theme.size.workbenchLeft
+        height: 180
+        sections: [{ key: "macros", title: "Macros", count: "0", addable: true, action: "addType",
+                     actionKind: "macro", items: [] },
+                   { key: "codeTypes", title: "Code types", count: "0", addable: false, action: "",
+                     actionKind: "", items: [] },
+                   { key: "code", title: "Code", count: "0", addable: true, action: "newCode",
+                     actionKind: "", items: [] }]
+        model: mock
+    }
+
     BlueprintStatusChip {
         id: chip
 
@@ -275,6 +292,13 @@ Item {
     }
 
     SignalSpy {
+        id: emptyAdds
+
+        target: emptySidebar
+        signalName: "addClicked"
+    }
+
+    SignalSpy {
         id: drops
 
         target: canvas
@@ -363,8 +387,8 @@ Item {
 
         function init() {
             failOnWarning(/.?/)
-            for (const spy of [activations, adds, drops, chosenPages, chosenCrumbs, edits, savedVariables, chosenResults,
-                               chosenFinds, closedFinds, newFiles, renamedPages, switchedRenames,
+            for (const spy of [activations, adds, emptyAdds, drops, chosenPages, chosenCrumbs, edits, savedVariables,
+                               chosenResults, chosenFinds, closedFinds, newFiles, renamedPages, switchedRenames,
                                sidebarDeletes, itemContexts])
                 spy.clear()
             root.deletedPageKeys = []
@@ -372,6 +396,8 @@ Item {
             sidebar.expanded = {}
             modelSidebar.collapsed = {}
             modelSidebar.expanded = {}
+            emptySidebar.collapsed = {}
+            emptySidebar.expanded = {}
             renameTabs.renaming = ""
             renameTabs.history = historyProbe
             renameTabs.deletePage = key => {
@@ -405,6 +431,25 @@ Item {
 
         function argsOf(spy, index) {
             return Array.prototype.slice.call(spy.signalArguments[index])
+        }
+
+        function test_R12_anEmptySectionKeepsItsHeaderAndAddButton() {
+            const head = findChild(emptySidebar, "bpSection_macros")
+            verify(head !== null)
+            verify(head.visible)
+            const add = findChild(emptySidebar, "bpAdd_macros")
+            verify(add !== null)
+            verify(add.visible)
+            mouseClick(add)
+            compare(mock.typesMade.length, 1)
+            compare(mock.typesMade[0].kind, "macro")
+            verify(!findChild(emptySidebar, "bpAdd_codeTypes").visible)
+            const codeAdd = findChild(emptySidebar, "bpAdd_code")
+            verify(codeAdd !== null)
+            verify(codeAdd.visible)
+            mouseClick(codeAdd)
+            compare(emptyAdds.count, 1)
+            compare(emptyAdds.signalArguments[0][0], "code")
         }
 
         function test_sectionsCollapseAndAdd() {

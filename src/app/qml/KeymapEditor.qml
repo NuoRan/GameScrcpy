@@ -339,6 +339,11 @@ Item {
             canvas.forceActiveFocus()
     }
 
+    function stopTrying() {
+        if (keymapEditor.editor !== null && keymapEditor.trying)
+            keymapEditor.editor.setTrying(false)
+    }
+
     function showView(logic: bool) {
         if (keymapEditor.editor === null)
             return
@@ -346,8 +351,11 @@ Item {
             keymapEditor.editor.showVision(false)
         if (!keymapEditor.editor.showLogic(logic))
             return
-        if (!logic)
-            keymapEditor.focusCanvas()
+        if (logic) {
+            keymapEditor.stopTrying()
+            return
+        }
+        keymapEditor.focusCanvas()
     }
 
     function saveAll() {
@@ -510,7 +518,7 @@ Item {
     Shortcut {
         sequence: "Esc"
         enabled: keymapEditor.trying && keymapEditor.visible
-        onActivated: keymapEditor.editor.setTrying(false)
+        onActivated: keymapEditor.stopTrying()
     }
 
     NewComponentDialog {
@@ -1714,7 +1722,9 @@ Item {
                 Accessible.name: qsTr("Edit the picture, the logic or the vision resources")
                 onActivated: index => {
                     if (index === 2) {
-                        keymapEditor.editor.showVision(true)
+                        if (!keymapEditor.editor.showVision(true))
+                            return
+                        keymapEditor.stopTrying()
                         return
                     }
                     keymapEditor.showView(index === 1)
@@ -1773,6 +1783,7 @@ Item {
                     showText: true
                     iconName: "flask"
                     text: qsTr("Try")
+                    visible: !keymapEditor.logicShown && !keymapEditor.visionShown
                     selected: keymapEditor.trying
                     enabled: keymapEditor.editor !== null
                     onClicked: keymapEditor.editor.setTrying(!keymapEditor.trying)
