@@ -498,8 +498,8 @@ Dialog {
             Column {
                 objectName: "communitySource"
                 visible: dialog.source === "community"
-                width: dialog.middleWidth
-                spacing: Theme.space.md
+                width: dialog.narrow ? body.width : body.width - dialog.navWidth - dialog.sideGap
+                spacing: Theme.space.sm
 
                 Row {
                     width: parent.width
@@ -789,6 +789,7 @@ Dialog {
             }
 
             Column {
+                visible: dialog.source !== "community"
                 width: dialog.narrow ? body.width : dialog.sideWidth
                 spacing: Theme.space.md - Theme.space.xxs
 

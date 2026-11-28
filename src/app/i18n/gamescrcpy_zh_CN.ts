@@ -18138,7 +18138,7 @@
     </message>
     <message>
         <source>Search profile packs on GitHub</source>
-        <translation>在 GitHub 上搜索方案包</translation>
+        <translation>搜索 GitHub 上的方案包</translation>
     </message>
     <message>
         <source>Profile packs shared on GitHub will be listed here with their repository, author, game and stars. Before installing one you will see its keys and the permissions it needs.</source>

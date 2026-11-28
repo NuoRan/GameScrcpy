@@ -1051,10 +1051,17 @@ Item {
                         enabled: hints.value === true
                     }
                     SwitchSetting {
+                        objectName: "phoneStatusSwitch"
+                        path: "display.phoneStatus"
+                    }
+                    SwitchSetting {
+                        objectName: "cameraGlowSwitch"
+                        path: "display.cameraGlow"
+                    }
+                    SwitchSetting {
                         id: intro
 
                         path: "keymap.hintIntro"
-                        nested: true
                         enabled: hints.value === true
                     }
                     SliderSetting {
@@ -1066,14 +1073,6 @@ Item {
                         nested: true
                         numberWidth: Theme.size.rangeNumberSmall
                         enabled: hints.value === true && intro.value === true
-                    }
-                    SwitchSetting {
-                        objectName: "phoneStatusSwitch"
-                        path: "display.phoneStatus"
-                    }
-                    SwitchSetting {
-                        objectName: "cameraGlowSwitch"
-                        path: "display.cameraGlow"
                     }
                 }
 

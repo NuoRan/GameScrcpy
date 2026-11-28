@@ -704,35 +704,50 @@ Item {
                 Accessible.name: text
             }
 
-            Column {
+            Card {
+                id: browseCard
+
                 objectName: "extensionBrowse"
                 width: cards.width
                 visible: page.tab === 1 && page.extensionCount > 0
-                topPadding: Theme.space.x4 + Theme.space.x4
-                spacing: Theme.space.md
+                padding: Theme.space.lg
 
-                Tile {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    huge: true
-                    iconName: "github"
-                    tone: "slate"
-                }
+                Item {
+                    width: browseCard.availableWidth
+                    implicitHeight: Math.max(browseTile.height, browseText.implicitHeight)
 
-                Chip {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    tone: "info"
-                    text: qsTr("Coming soon")
-                }
+                    Tile {
+                        id: browseTile
 
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: Math.min(implicitWidth, Theme.size.dialogWidth)
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                    textFormat: Text.PlainText
-                    text: qsTr("Extension packs shared on GitHub will be listed here by kind, ready to install in one click.")
-                    color: Theme.colors.textSecondary
-                    font: Theme.type.small.font
+                        anchors.verticalCenter: parent.verticalCenter
+                        huge: true
+                        iconName: "github"
+                        tone: "slate"
+                    }
+
+                    Column {
+                        id: browseText
+
+                        anchors.left: browseTile.right
+                        anchors.leftMargin: Theme.space.lg
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.space.sm
+
+                        Chip {
+                            tone: "info"
+                            text: qsTr("Coming soon")
+                        }
+
+                        Text {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            text: qsTr("Extension packs shared on GitHub will be listed here by kind, ready to install in one click.")
+                            color: Theme.colors.textSecondary
+                            font: Theme.type.small.font
+                        }
+                    }
                 }
             }
 
