@@ -2626,6 +2626,7 @@ Item {
             y: -parent.y
             width: keymapEditor.width
             height: keymapEditor.height
+            frostSource: true
         }
     }
 
@@ -2673,6 +2674,7 @@ Item {
             y: -parent.y
             width: keymapEditor.width
             height: keymapEditor.height
+            frostSource: true
         }
     }
 
