@@ -165,7 +165,6 @@ Column {
     Item {
         id: hero
 
-        visible: !home.searching
         width: parent.width
         height: Math.max(heroText.implicitHeight, heroArt.visible ? heroArt.height : 0) + 2 * Theme.space.xl + Theme.space.xxs
 
@@ -183,6 +182,7 @@ Column {
             width: parent.width - 2 * Theme.space.xxl - (heroArt.visible ? heroArt.width + Theme.space.xxl : 0)
 
             Text {
+                visible: !home.searching
                 textFormat: Text.PlainText
                 text: qsTr("Help")
                 color: Theme.colors.accentText
@@ -191,6 +191,7 @@ Column {
 
             Text {
                 objectName: "helpHomeTitle"
+                visible: !home.searching
                 width: parent.width
                 topPadding: Theme.space.sm - Theme.space.xxs
                 textFormat: Text.PlainText
@@ -203,7 +204,7 @@ Column {
 
             Item {
                 width: parent.width
-                height: Theme.space.md + Theme.space.xxs + Theme.size.helpSearch
+                height: (home.searching ? 0 : Theme.space.md + Theme.space.xxs) + Theme.size.helpSearch
 
                 SearchField {
                     id: bigSearch
@@ -228,6 +229,7 @@ Column {
             }
 
             Flow {
+                visible: !home.searching
                 width: parent.width
                 topPadding: Theme.space.sm + Theme.space.xxs
                 spacing: Theme.space.sm - Theme.space.xxs
@@ -263,7 +265,7 @@ Column {
             anchors.right: parent.right
             anchors.rightMargin: Theme.space.xxl
             anchors.verticalCenter: parent.verticalCenter
-            visible: home.width >= Theme.size.helpHeroMin
+            visible: !home.searching && home.width >= Theme.size.helpHeroMin
             width: Theme.size.helpHeroArtWidth
             height: Theme.size.helpHeroArtHeight
             kind: "connect"

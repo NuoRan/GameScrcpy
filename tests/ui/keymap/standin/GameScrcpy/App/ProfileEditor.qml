@@ -23,6 +23,32 @@ QtObject {
     property var selection: []
     property var keys: []
     property var handedOver: []
+    property var bound: []
+    property int gestures: 0
+
+    function inputOfKey(scanCode, modifiers) {
+        return "Key" + scanCode
+    }
+
+    function inputOfMouse(button, modifiers) {
+        return "Mouse" + button
+    }
+
+    function inputOfWheel(x, y, modifiers) {
+        return "Wheel"
+    }
+
+    function bindInput(target, slot, name) {
+        bound = bound.concat([{ target: target, slot: slot, name: name }])
+    }
+
+    function rebind(target, slot, name) {
+        bound = bound.concat([{ target: target, replacing: slot, name: name }])
+    }
+
+    function endGesture() {
+        gestures += 1
+    }
     property int revision: 0
     property int contentRevision: 0
     property int selectionRevision: 0

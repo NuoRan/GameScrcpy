@@ -150,8 +150,14 @@ Window {
                     if (index === 2)
                         return
                     modeSwitch.currentIndex = 2
-                    if (root.bench.phone !== "")
-                        DeviceManager.editProfile(root.bench.phone, root.bench.profileId)
+                    if (root.bench.phone === "") {
+                        toast.show(qsTr("Choose a phone to edit the picture or the logic"), "bad")
+                        return
+                    }
+                    if (!DeviceManager.editProfile(root.bench.phone, root.bench.profileId)) {
+                        toast.show(qsTr("Could not open %1 in the editor").arg(root.bench.profileName), "bad")
+                        return
+                    }
                     root.close()
                 }
             },

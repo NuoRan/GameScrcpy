@@ -2664,7 +2664,7 @@ Item {
         }
     }
 
-    Item {
+    T.Popup {
         id: capture
 
         property string target
@@ -2683,7 +2683,6 @@ Item {
             slot = path
             targetLabel = name
             at = Qt.point(place.x + canvas.x, place.y + canvas.y)
-            forceActiveFocus()
         }
 
         function beginReplace(id: string, keySlot: string, keyText: string, name: string, place: point) {
@@ -2693,7 +2692,6 @@ Item {
             swapping = keyText !== "?"
             targetLabel = swapping ? keyText : name
             at = Qt.point(place.x + canvas.x, place.y + canvas.y)
-            forceActiveFocus()
         }
 
         function clear() {
@@ -2727,18 +2725,45 @@ Item {
             end()
         }
 
+        readonly property PopupFollower follower: PopupFollower {
+            target: capture
+            dismissible: true
+            holdsInput: true
+        }
+
         objectName: "capture"
         x: keymapEditor.view.x
         y: keymapEditor.view.y
         width: keymapEditor.view.width
         height: keymapEditor.view.height
-        visible: active
+        padding: 0
+        modal: false
+        focus: true
+        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+        onActiveChanged: {
+            if (active)
+                open()
+            else
+                close()
+        }
+        onClosed: end()
 
-        Keys.onShortcutOverride: event => event.accepted = true
-        Keys.onPressed: event => {
+        contentItem: Item {
+            focus: true
+
+            Keys.onShortcutOverride: event => event.accepted = true
+            Keys.onPressed: event => capture.press(event)
+            Keys.onReleased: event => capture.release(event)
+        }
+
+        function press(event: KeyEvent) {
             event.accepted = true
             if (event.isAutoRepeat)
                 return
+            if (event.key === Qt.Key_Escape) {
+                capture.close()
+                return
+            }
             if (event.key === Qt.Key_Control || event.key === Qt.Key_Shift || event.key === Qt.Key_Alt
                     || event.key === Qt.Key_Meta) {
                 pendingScanCode = event.nativeScanCode
@@ -2747,17 +2772,14 @@ Item {
             pendingScanCode = 0
             finish(keymapEditor.editor.inputOfKey(event.nativeScanCode, event.modifiers))
         }
-        Keys.onReleased: event => {
+
+        function release(event: KeyEvent) {
             event.accepted = true
             if (event.isAutoRepeat || pendingScanCode === 0 || event.nativeScanCode !== pendingScanCode)
                 return
             const scanCode = pendingScanCode
             pendingScanCode = 0
             finish(keymapEditor.editor.inputOfKey(scanCode, 0))
-        }
-        onActiveFocusChanged: {
-            if (!activeFocus && active)
-                end()
         }
 
         MouseArea {

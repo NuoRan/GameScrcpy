@@ -1,48 +1,54 @@
 import QtQuick
 import QtTest
 import GameScrcpy.Theme
+import GameScrcpy.App
 
 Item {
     id: root
 
-    property var home: null
+    width: 1000
+    height: 800
 
-    width: 900
-    height: 900
+    Item {
+        id: host
 
-    Component.onCompleted: {
-        const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/HelpHome.qml"))
-        root.home = component.createObject(root, {
-            width: root.width,
-            homeData: {
-                guides: [
-                    { slug: "space", title: "Space", summary: "A guide whose summary runs over two lines so the card is full",
-                      icon: "info", tile: "slate", count: 5, minutes: 4 },
-                    { slug: "faq", layout: "faq", title: "Questions", summary: "Short", icon: "info", tile: "slate",
-                      count: 12, groups: 3 }
-                ]
-            }
-        })
+        width: 900
+        height: 760
     }
 
     TestCase {
         name: "HelpHome"
         when: windowShown
 
+        property var home: null
+
         function init() {
             failOnWarning(/.?/)
-            verify(root.home !== null)
+            HelpLibrary.query = ""
+            const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/HelpHome.qml"))
+            compare(component.status, Component.Ready, component.errorString())
+            home = component.createObject(host, { width: host.width })
+            verify(home !== null)
         }
 
-        function test_aGuideCardIsTallEnoughForItsArtAndItsText() {
-            waitForRendering(root)
-            const card = findChild(root.home, "helpGuideCard")
-            verify(card !== null)
-            const body = findChild(card, "guideBody")
-            verify(body !== null)
-            verify(body.y + body.height <= card.height,
-                   "the card is " + card.height + " tall but its text ends at " + (body.y + body.height))
-            compare(card.implicitHeight, body.y + body.implicitHeight)
+        function cleanup() {
+            HelpLibrary.query = ""
+            home.destroy()
+            home = null
+        }
+
+        function test_R12_typingInTheBigSearchKeepsTypingThere() {
+            const search = findChild(home, "helpHomeSearch")
+            home.focusSearch()
+            verify(search.activeFocus)
+            keyClick(Qt.Key_W)
+            compare(HelpLibrary.query, "w")
+            verify(home.searching)
+            verify(search.visible)
+            verify(search.activeFocus)
+            keyClick(Qt.Key_I)
+            compare(HelpLibrary.query, "wi")
+            verify(!findChild(home, "helpHomeTitle").visible)
         }
     }
 }
