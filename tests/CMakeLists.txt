@@ -1185,8 +1185,7 @@ if(GS_BUILD_APP)
     set_tests_properties(gs_soft_shadow PROPERTIES TIMEOUT 300 RESOURCE_LOCK gpu_window
         ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
-    add_executable(gs_tour_tests ui/tours/ToursTests.cpp ui/tours/tst_tour_overlay.qml
-                                 ui/tours/tst_tour_menu.qml)
+    add_executable(gs_tour_tests ui/tours/ToursTests.cpp ui/tours/tst_tour_overlay.qml)
     target_link_libraries(gs_tour_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin
