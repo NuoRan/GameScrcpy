@@ -295,8 +295,13 @@ Item {
                 skip("the software scene graph runs no shaders; gs_frost_blur checks this on the graphics card")
         }
 
-        function shade(image: var, x: int, y: int): real {
-            const pixel = image.pixel(x, y)
+        function pixelAt(image: var, x: real, y: real): color {
+            const scale = image.width / root.width
+            return image.pixel(Math.floor(x * scale), Math.floor(y * scale))
+        }
+
+        function shade(image: var, x: real, y: real): real {
+            const pixel = pixelAt(image, x, y)
             return (pixel.r + pixel.g + pixel.b) / 3
         }
 
@@ -363,8 +368,8 @@ Item {
             Theme.reducedTransparency = data.solid
             waitForRendering(root)
             const image = grabImage(root)
-            const overLight = image.pixel(surface.x + 60, surface.y + surface.height / 2)
-            const overDark = image.pixel(surface.x + surface.width - 60, surface.y + surface.height / 2)
+            const overLight = pixelAt(image, surface.x + 60, surface.y + surface.height / 2)
+            const overDark = pixelAt(image, surface.x + surface.width - 60, surface.y + surface.height / 2)
             const apart = Math.max(Math.abs(overLight.r - overDark.r), Math.abs(overLight.g - overDark.g),
                                    Math.abs(overLight.b - overDark.b))
             verify(apart <= 6 / 255, "white and black behind the surface differ by " + Math.round(apart * 255))
@@ -378,12 +383,12 @@ Item {
             Theme.dark = data.dark
             root.surfaceShown = false
             waitForRendering(root)
-            const before = grabImage(root).pixel(10, 10)
+            const before = pixelAt(grabImage(root), 10, 10)
             compare(before.r, 1)
             dialog.open()
             opened.wait()
             waitForRendering(root)
-            const after = grabImage(root).pixel(10, 10)
+            const after = pixelAt(grabImage(root), 10, 10)
             verify(after.r < data.under, "the page next to the dialog is not dimmed: " + Math.round(after.r * 255))
         }
 
@@ -402,6 +407,26 @@ Item {
             const lightSide = shade(image, across.x + 2, middle)
             const darkSide = shade(image, across.x + across.width - 2, middle)
             verify(lightSide > darkSide, "the glass does not keep the light side on the left: " + lightSide + " / " + darkSide)
+        }
+
+        function test_R12_theGlassBlursAgainWhenItIsShownAfterBeingHidden() {
+            needsShaders()
+            root.edgeShown = true
+            const glass = createTemporaryQmlObject("import GameScrcpy.Controls\n"
+                                                   + "Frosted { x: 200; y: 120; width: 80; height: 80; blur: 32 }", root)
+            const middle = glass.y + glass.height / 2
+            tryVerify(() => shade(grabImage(root), glass.x + glass.width - 2, middle) < 0.5, 5000,
+                      "the glass that was there from the start never drew the dark half behind it")
+            glass.visible = false
+            waitForRendering(root)
+            glass.visible = true
+            tryVerify(() => shade(grabImage(root), glass.x + glass.width - 2, middle) < 0.5, 5000,
+                      "shown again, the glass no longer draws the dark half behind it")
+            const image = grabImage(root)
+            const lightSide = shade(image, glass.x + 2, middle)
+            const darkSide = shade(image, glass.x + glass.width - 2, middle)
+            verify(lightSide > darkSide, "shown again, the glass does not keep the light side on the left: " + lightSide
+                                         + " / " + darkSide)
         }
 
         function test_theGlassFollowsWhenAnAncestorMoves() {

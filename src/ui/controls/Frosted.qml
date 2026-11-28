@@ -69,7 +69,7 @@ Item {
         width: grabs.width
         height: grabs.height
         visible: false
-        layer.enabled: frosted.active
+        layer.enabled: true
 
         Rectangle {
             x: frosted.reach
