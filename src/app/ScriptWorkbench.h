@@ -380,6 +380,7 @@ public:
     Q_INVOKABLE void toggleFolder(const QString& path);
     Q_INVOKABLE QVariantList newFileMenu() const;
     Q_INVOKABLE int newBlueprintFile(const QString& path);
+    Q_INVOKABLE QString createGlobalVariable(const QVariantMap& spec);
     Q_INVOKABLE QString newFile(const QString& name, const QString& mode);
     Q_INVOKABLE QString renameFile(const QString& path, const QString& name);
     Q_INVOKABLE QString deleteFile(const QString& path);

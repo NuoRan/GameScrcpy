@@ -1,5 +1,7 @@
 #include "BlueprintModel.h"
 
+#include "BlueprintJson.h"
+
 #include "AppSettings.h"
 #include "BlueprintApi.h"
 #include "ComponentLibrary.h"
@@ -1738,6 +1740,13 @@ QVariantMap BlueprintModel::variableForm(QVariantMap spec) const
                                          {QStringLiteral("text"), qs(m_labels.text(pair.second))}});
     }
     spec.insert(QStringLiteral("containers"), containers);
+    QVariantList scopes;
+    scopes.push_back(QVariantMap{{QStringLiteral("value"), QStringLiteral("file")},
+                                 {QStringLiteral("text"), label(m_labels, "variable:scope:file", "This file")}});
+    scopes.push_back(QVariantMap{{QStringLiteral("value"), QStringLiteral("global")},
+                                 {QStringLiteral("text"), label(m_labels, "variable:scope:global", "Global")}});
+    spec.insert(QStringLiteral("scopes"), scopes);
+    spec.insert(QStringLiteral("scopeTitle"), label(m_labels, "variable:scopeTitle", "Scope"));
     QVariantList keyKinds;
     for (const std::pair<const char*, const char*> pair :
          {std::pair{"text", "variable:keyText"}, std::pair{"number", "variable:keyNumber"}}) {
@@ -1792,11 +1801,24 @@ void BlueprintModel::closeVariable()
 
 QString BlueprintModel::saveVariable(const QVariantMap& spec)
 {
+    const QString key = spec.value(QStringLiteral("key")).toString();
+    if (key.isEmpty() && spec.value(QStringLiteral("scope")).toString() == QStringLiteral("global")) {
+        QString reason;
+        if (m_bench == nullptr
+            || !QMetaObject::invokeMethod(m_bench, "createGlobalVariable", Qt::DirectConnection,
+                                          Q_RETURN_ARG(QString, reason), Q_ARG(QVariantMap, spec))) {
+            return label(m_labels, "reason:readOnly", "The blueprint is read only");
+        }
+        if (reason.isEmpty()) {
+            m_variableEditor.clear();
+            emit variableEditorChanged();
+        }
+        return reason;
+    }
     gs::bp::Blueprint* edited = blueprint();
     if (edited == nullptr) {
         return {};
     }
-    const QString key = spec.value(QStringLiteral("key")).toString();
     const nlohmann::json payload = jsonOf(spec);
     const bp::Outcome outcome = key.isEmpty() ? edited->createVariable(utf8(m_page), payload)
                                               : edited->saveVariable(utf8(m_page), utf8(key), payload);

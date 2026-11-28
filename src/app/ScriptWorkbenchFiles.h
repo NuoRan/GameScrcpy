@@ -174,6 +174,18 @@ enum class FileNameMode : std::uint8_t { Code, Any };
 [[nodiscard]] TextWrite writeTextFile(const QString& file, const QString& text, bool crlf, bool bom);
 
 [[nodiscard]] LogicWrite writeStarterLogic(const QString& folder, const QStringList& controlIds);
+
+[[nodiscard]] QString sharedVariablesPath();
+
+enum class SharedVariableWrite : std::uint8_t { Written, Refused, Busy, Failed };
+
+struct SharedVariableResult {
+    SharedVariableWrite write = SharedVariableWrite::Failed;
+    QString path;
+    QString problem;
+};
+
+[[nodiscard]] SharedVariableResult createSharedVariable(const QString& folder, const QVariantMap& spec);
 [[nodiscard]] QString checkedFileName(const QString& typed, QString& problem,
                                       FileNameMode mode = FileNameMode::Code);
 [[nodiscard]] QString renamedFilePath(QStringView path, const QString& typed, QString& problem);

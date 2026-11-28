@@ -1,5 +1,6 @@
 #include "ScriptWorkbenchFiles.h"
 
+#include "BlueprintJson.h"
 #include "BlueprintLabels.h"
 #include "BlueprintModel.h"
 #include "ComponentLibrary.h"
@@ -55,6 +56,7 @@ namespace {
 
 constexpr std::size_t kMostTreeEntries = 2000;
 constexpr std::size_t kMostTaskJsonBytes = std::size_t{1} << 16;
+constexpr std::size_t kMostBlueprintBytes = std::size_t{2} << 20;
 constexpr qint64 kMostKeyFileBytes = qint64{1} << 22;
 constexpr int kMostTreeDepth = 12;
 constexpr qsizetype kMostWatchedFolders = 256;
@@ -1164,6 +1166,82 @@ TextWrite writeTextFile(const QString& file, const QString& text, bool crlf, boo
         return platform::fileBusy(error) ? TextWrite::Busy : TextWrite::Failed;
     }
     return TextWrite::Written;
+}
+
+QString sharedVariablesPath()
+{
+    const std::string folder = bp::keyFolderOf(bp::FileRole::Variables);
+    const std::string name = bp::roleFileName(bp::FileRole::Variables);
+    if (folder.empty() || name.empty()) {
+        return {};
+    }
+    return toQString(folder + "/" + name + std::string(bp::kExtension));
+}
+
+SharedVariableResult createSharedVariable(const QString& folder, const QVariantMap& spec)
+{
+    SharedVariableResult result;
+    result.path = sharedVariablesPath();
+    if (result.path.isEmpty()) {
+        return result;
+    }
+    const QString file = QDir(folder).filePath(result.path);
+    const std::shared_ptr<const bp::Context> environment = blueprintContext(folder, result.path);
+    std::shared_ptr<const bp::Asset> base;
+    if (QFileInfo(file).isFile()) {
+        std::string bytes;
+        if (const std::error_code error =
+                platform::readFile(toPath(file), kMostBlueprintBytes, bytes, platform::WhenBusy::GiveUp);
+            error) {
+            result.write = platform::fileBusy(error) ? SharedVariableWrite::Busy : SharedVariableWrite::Failed;
+            return result;
+        }
+        bp::ReadResult read = bp::readAsset(bytes);
+        if (!read.asset) {
+            result.problem = toQString(read.error);
+            return result;
+        }
+        base = std::make_shared<const bp::Asset>(std::move(*read.asset));
+    } else {
+        bp::Asset starter = bp::Blueprint::starter(bp::AssetKind::Profile, *environment);
+        starter.scope = bp::Scope::Global;
+        starter.control.clear();
+        starter.graphs.clear();
+        base = std::make_shared<const bp::Asset>(std::move(starter));
+    }
+    if (base->scope != bp::Scope::Global) {
+        result.write = SharedVariableWrite::Refused;
+        result.problem = translated(QT_TRANSLATE_NOOP("ScriptWorkbenchFiles",
+                                                      "The shared variables file is not a global blueprint"));
+        return result;
+    }
+    const bp::Blueprint blueprint(base, environment);
+    nlohmann::json payload = jsonOf(spec);
+    payload["scope"] = "file";
+    payload["local"] = false;
+    payload["inClass"] = false;
+    payload["public"] = true;
+    payload["page"] = "";
+    const bp::Outcome outcome = blueprint.createVariable(std::string_view(), payload);
+    if (!outcome.ok()) {
+        result.write = SharedVariableWrite::Refused;
+        result.problem = toQString(outcome.reason);
+        return result;
+    }
+    if (!QDir().mkpath(QFileInfo(file).absolutePath())) {
+        return result;
+    }
+    switch (writeTextFile(file, toQString(bp::writeAsset(*outcome.asset)), false, false)) {
+    case TextWrite::Written:
+        result.write = SharedVariableWrite::Written;
+        break;
+    case TextWrite::Busy:
+        result.write = SharedVariableWrite::Busy;
+        break;
+    case TextWrite::Failed:
+        break;
+    }
+    return result;
 }
 
 }

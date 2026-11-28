@@ -1908,6 +1908,44 @@ int ScriptWorkbench::createBlueprintFile(const QString& path, QString& problem)
     return open(clean);
 }
 
+QString ScriptWorkbench::createGlobalVariable(const QVariantMap& spec)
+{
+    if (m_locked || m_readOnly) {
+        return tr("This blueprint cannot be written here");
+    }
+    const QString path = sharedVariablesPath();
+    if (path.isEmpty()) {
+        return tr("The shared variables file cannot be created here");
+    }
+    int index = documentIndex(path);
+    if (index < 0) {
+        index = recordedIndex(path);
+    }
+    ScriptDocument* document = index >= 0 ? m_documents.at(index) : nullptr;
+    if (document != nullptr && document->dirty()) {
+        return tr("Save %1 before adding a global variable").arg(path);
+    }
+    const SharedVariableResult result = createSharedVariable(m_folder, spec);
+    switch (result.write) {
+    case SharedVariableWrite::Written:
+        break;
+    case SharedVariableWrite::Refused:
+        return result.problem;
+    case SharedVariableWrite::Busy:
+        return busyText();
+    case SharedVariableWrite::Failed:
+        return result.problem.isEmpty() ? tr("%1 could not be created").arg(path) : result.problem;
+    }
+    if (InputReadGrants* grants = InputReadGrants::instance()) {
+        grants->allowFolder(m_folder);
+    }
+    if (document != nullptr) {
+        document->reload();
+    }
+    rescan();
+    return {};
+}
+
 QString ScriptWorkbench::newFile(const QString& name, const QString& mode)
 {
     QString problem;
