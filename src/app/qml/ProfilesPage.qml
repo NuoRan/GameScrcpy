@@ -1786,16 +1786,10 @@ Item {
         anchors.fill: parent
         objectName: "profilesTour"
         tourKey: "profiles"
+        title: qsTr("Profiles")
         settings: AppSettings
         startWhen: page.visible && !AppSettings.toursQuiet
         steps: [
-            {
-                centered: true,
-                title: qsTr("Profiles"),
-                text: qsTr("A profile is a set of keys: which key taps where on the screen and how it feels, "
-                           + "optionally with logic and pictures to look for. A game can have several, and you can "
-                           + "switch between them at any time.")
-            },
             {
                 target: function() { return tour.findItem(page, "newProfile") },
                 title: qsTr("New profile"),

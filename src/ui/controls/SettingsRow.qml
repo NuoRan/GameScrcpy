@@ -34,7 +34,6 @@ Item {
     readonly property int padding: compact ? Theme.size.settingCompactPaddingV : Theme.size.settingRowPaddingV
     readonly property int baseHeight: compact ? Theme.size.settingCompact : blocked ? Theme.size.settingBlockRow
                                                                                    : Theme.size.settingRow
-    readonly property bool explainedInline: highlight !== "" && description !== ""
     readonly property bool stacked: !headless && (stack || belowArea.visibleChildren.length > 0)
     readonly property real controlWidth: compact ? trailing.implicitWidth
                                                  : wide ? Theme.size.settingControlWide : Theme.size.settingControl
@@ -131,7 +130,7 @@ Item {
             InfoButton {
                 objectName: "info"
                 anchors.verticalCenter: parent.verticalCenter
-                visible: row.description !== "" && !row.explainedInline
+                visible: row.description !== ""
                 title: row.title
                 info: row.description
             }
@@ -206,18 +205,6 @@ Item {
             }
         }
 
-        Text {
-            objectName: "description"
-            visible: row.explainedInline
-            width: parent.width
-            textFormat: Text.StyledText
-            text: row.explainedInline ? row.marked(row.description, row.highlight) : ""
-            color: Theme.colors.textTertiary
-            font: Theme.type.cap.font
-            wrapMode: Text.Wrap
-            Accessible.role: Accessible.StaticText
-            Accessible.name: row.description
-        }
 
         Text {
             objectName: "note"

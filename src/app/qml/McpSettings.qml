@@ -133,22 +133,22 @@ Column {
 
                 x: Theme.size.settingRowPaddingH
                 width: parent.width - 2 * x
-                height: Math.max(configText.implicitHeight, copyButton.height + Theme.space.sm)
-                        + 2 * Theme.space.md
+                height: Math.max(configText.implicitHeight + 2 * Theme.space.md, copyButton.height + 2 * Theme.space.sm)
                 radius: Theme.radius.thumb
+                clip: true
                 color: Theme.glass.codeBg
 
                 TextEdit {
                     id: configText
 
                     x: Theme.space.md + Theme.space.xxs
-                    y: Theme.space.md
+                    anchors.verticalCenter: parent.verticalCenter
                     width: copyButton.x - x - Theme.space.sm
                     readOnly: true
                     selectByMouse: true
                     textFormat: TextEdit.PlainText
-                    wrapMode: TextEdit.WrapAnywhere
-                    text: McpServer.configuration()
+                    wrapMode: TextEdit.NoWrap
+                    text: McpServer.configuration().replace(/\s*\n\s*/g, " ")
                     color: Theme.colors.textSecondary
                     selectionColor: Theme.colors.accentLine
                     selectedTextColor: Theme.colors.textPrimary
@@ -161,7 +161,7 @@ Column {
                     objectName: "mcpCopy"
                     anchors.right: parent.right
                     anchors.rightMargin: Theme.space.sm
-                    y: Theme.space.sm
+                    anchors.verticalCenter: parent.verticalCenter
                     small: true
                     iconName: "copy"
                     text: qsTr("Copy")

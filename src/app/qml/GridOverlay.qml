@@ -342,7 +342,16 @@ Item {
                 anchors.fill: parent
                 radius: Theme.radius.lg
                 color: Theme.glass.island
-                border.width: cell.chosen ? Theme.size.focusRing : 0
+            }
+
+            Rectangle {
+                objectName: "gridChosenRing"
+                anchors.fill: parent
+                anchors.margins: -Theme.size.focusRing
+                visible: cell.chosen
+                radius: Theme.radius.lg + Theme.size.focusRing
+                color: "transparent"
+                border.width: Theme.size.focusRing
                 border.color: Theme.colors.accent
             }
 

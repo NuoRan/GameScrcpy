@@ -135,14 +135,10 @@ Item {
         anchors.fill: parent
         objectName: "settingsTour"
         tourKey: "settings"
+        title: qsTr("Settings")
         settings: AppSettings
         startWhen: page.visible && !AppSettings.toursQuiet
         steps: [
-            {
-                centered: true,
-                title: qsTr("Settings"),
-                text: qsTr("Every setting is here, and a change takes effect right away; there is nothing to save.")
-            },
             {
                 target: search,
                 title: qsTr("Search settings"),

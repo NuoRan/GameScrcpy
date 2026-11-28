@@ -2380,7 +2380,9 @@ Item {
 
         objectName: "startPanel"
         x: Math.round(overlay.pictureRect.x + (overlay.pictureRect.width - width) / 2)
-        y: Math.round(overlay.pictureRect.y + Math.max(Theme.space.lg, (overlay.pictureRect.height - height) / 2))
+        y: Math.round(Math.max(overlay.pictureRect.y + Math.max(Theme.space.lg, (overlay.pictureRect.height - height) / 2),
+                               !overlay.mini && !overlay.editing
+                               ? floatingToolbar.y + floatingToolbar.height + Theme.space.sm : 0))
         width: Math.min(implicitWidth, overlay.width - 2 * Theme.space.lg)
         height: implicitHeight
         visible: overlay.startShown
@@ -2853,6 +2855,7 @@ Item {
         anchors.fill: parent
         objectName: "mirrorTour"
         tourKey: "mirror"
+        title: qsTr("The mirror window")
         settings: AppSettings
         startWhen: overlay.Window.visibility !== Window.Hidden && overlay.Window.visibility !== Window.Minimized
                    && !overlay.mini && !overlay.editing && !overlay.startShown && floatingToolbar.visible
@@ -2860,13 +2863,6 @@ Item {
         property int keymapFlips: 0
         onStarted: tour.keymapFlips = 0
         steps: [
-            {
-                centered: true,
-                title: qsTr("The mirror window"),
-                text: qsTr("This is the phone's screen. Clicking, dragging and scrolling here taps, swipes and "
-                           + "scrolls on the phone, and what you type goes into the phone. The toolbar shows when "
-                           + "the mouse moves to the top of the window.")
-            },
             {
                 target: keymapButton,
                 optional: true,

@@ -2953,17 +2953,12 @@ Item {
         anchors.fill: parent
         objectName: "keymapTour"
         tourKey: "keymap"
+        title: qsTr("Editing the key mapping")
         settings: AppSettings
         startWhen: keymapEditor.editor !== null && !keymapEditor.logicShown && !keymapEditor.visionShown
                    && !keymapEditor.trying
                    && !AppSettings.toursQuiet
         steps: [
-            {
-                centered: true,
-                title: qsTr("Editing the key mapping"),
-                text: qsTr("Here you set up the keys for a game: drag components onto the phone picture and give "
-                           + "each one a key. Every change can be undone, and Save writes them into the profile.")
-            },
             {
                 target: libraryView,
                 title: qsTr("The component library"),

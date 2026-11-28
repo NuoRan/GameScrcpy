@@ -8,6 +8,7 @@ Rectangle {
     property string iconName
     property string iconPath
     property string tone: "slate"
+    property color ink: Theme.toneInk(tile.tone)
     property bool large: false
     property bool huge: false
     property bool small: false
@@ -26,6 +27,6 @@ Rectangle {
         customPath: tile.iconPath
         size: tile.huge ? Theme.size.iconHuge : tile.large ? Theme.size.iconLarge
               : tile.small ? Theme.size.iconSmall : Theme.size.iconTile
-        color: Theme.toneInk(tile.tone)
+        color: tile.ink
     }
 }

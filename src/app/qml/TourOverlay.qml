@@ -677,6 +677,9 @@ Item {
         y: tour.cardSpot.y
         width: tour.bubbleWidth
         height: content.implicitHeight + 2 * Theme.space.md + Theme.space.xxs
+
+        readonly property real chrome: 2 * Theme.space.md + Theme.space.xxs + artPanel.height + kicker.height
+                                       + footer.height
         transform: [
             Translate {
                 id: slider
@@ -803,87 +806,110 @@ Item {
                 }
             }
 
-            Text {
-                id: title
+            Flickable {
+                id: bodyView
 
-                objectName: "title"
+                objectName: "tourBody"
                 width: parent.width
-                visible: text !== ""
-                topPadding: Theme.space.sm
-                textFormat: Text.PlainText
-                text: tour.current !== null ? (tour.current.title ?? "") : ""
-                color: Theme.colors.textPrimary
-                font: Theme.type.head.font
-                wrapMode: Text.Wrap
-            }
+                height: Math.min(bodyColumn.implicitHeight,
+                                 Math.max(0, tour.height - 2 * Theme.space.lg - bubble.chrome))
+                contentHeight: bodyColumn.implicitHeight
+                clip: true
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
 
-            Text {
-                id: sentence
+                T.ScrollBar.vertical: ScrollBar {}
 
-                objectName: "sentence"
-                width: parent.width
-                topPadding: Theme.space.xs
-                textFormat: Text.PlainText
-                text: tour.current !== null ? (tour.current.text ?? "") : ""
-                color: Theme.colors.textSecondary
-                font: Theme.type.cap.font
-                lineHeight: Theme.size.helpStepLine
-                lineHeightMode: Text.FixedHeight
-                wrapMode: Text.Wrap
-            }
+                Column {
+                    id: bodyColumn
 
-            Text {
-                objectName: "tip"
-                visible: tour.tip !== ""
-                width: parent.width
-                topPadding: Theme.space.sm - Theme.space.xxs
-                textFormat: Text.PlainText
-                text: tour.tip
-                color: Theme.colors.textTertiary
-                font: Theme.type.cap.font
-                wrapMode: Text.Wrap
-            }
+                    width: parent.width
 
-            Flow {
-                objectName: "keys"
-                width: parent.width
-                visible: tour.keys.length > 0
-                topPadding: Theme.space.sm
-                spacing: Theme.size.kbdGap
+                    Text {
+                        id: title
 
-                Repeater {
-                    model: tour.keys
+                        objectName: "title"
+                        width: parent.width
+                        visible: text !== ""
+                        topPadding: Theme.space.sm
+                        textFormat: Text.PlainText
+                        text: tour.current !== null ? (tour.current.title ?? "") : ""
+                        color: Theme.colors.textPrimary
+                        font: Theme.type.head.font
+                        wrapMode: Text.Wrap
+                    }
 
-                    Keycap {
-                        required property var modelData
+                    Text {
+                        id: sentence
 
-                        text: String(modelData)
+                        objectName: "sentence"
+                        width: parent.width
+                        topPadding: Theme.space.xs
+                        textFormat: Text.PlainText
+                        text: tour.current !== null ? (tour.current.text ?? "") : ""
+                        color: Theme.colors.textSecondary
+                        font: Theme.type.cap.font
+                        lineHeight: Theme.size.helpStepLine
+                        lineHeightMode: Text.FixedHeight
+                        wrapMode: Text.Wrap
+                    }
+
+                    Text {
+                        objectName: "tip"
+                        visible: tour.tip !== ""
+                        width: parent.width
+                        topPadding: Theme.space.sm - Theme.space.xxs
+                        textFormat: Text.PlainText
+                        text: tour.tip
+                        color: Theme.colors.textTertiary
+                        font: Theme.type.cap.font
+                        wrapMode: Text.Wrap
+                    }
+
+                    Flow {
+                        objectName: "keys"
+                        width: parent.width
+                        visible: tour.keys.length > 0
+                        topPadding: Theme.space.sm
+                        spacing: Theme.size.kbdGap
+
+                        Repeater {
+                            model: tour.keys
+
+                            Keycap {
+                                required property var modelData
+
+                                text: String(modelData)
+                            }
+                        }
+                    }
+
+                    Row {
+                        objectName: "waiting"
+                        visible: tour.waitingForClick
+                        topPadding: Theme.space.sm + Theme.space.xxs
+                        spacing: Theme.space.sm - Theme.space.xxs
+
+                        Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: "pointer"
+                            color: Theme.colors.accentText
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
+                            text: tour.clickText !== "" ? tour.clickText : qsTr("Click the highlighted part to go on")
+                            color: Theme.colors.accentText
+                            font: Theme.type.cap.font
+                        }
                     }
                 }
             }
 
-            Row {
-                objectName: "waiting"
-                visible: tour.waitingForClick
-                topPadding: Theme.space.sm + Theme.space.xxs
-                spacing: Theme.space.sm - Theme.space.xxs
-
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "pointer"
-                    color: Theme.colors.accentText
-                }
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    textFormat: Text.PlainText
-                    text: tour.clickText !== "" ? tour.clickText : qsTr("Click the highlighted part to go on")
-                    color: Theme.colors.accentText
-                    font: Theme.type.cap.font
-                }
-            }
-
             Item {
+                id: footer
+
                 width: parent.width
                 height: Theme.space.md + Math.max(dots.height, buttons.height)
 

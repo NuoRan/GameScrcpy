@@ -487,6 +487,7 @@ QtObject {
     final readonly property int runDuration: 70
     final readonly property real runNameShare: 0.45
     final readonly property int newTaskDialog: 600
+    final readonly property int taskExamplePreview: 540
     final readonly property int taskRunsDialog: 560
     final readonly property int runRecords: 420
     final readonly property int runFrameWidth: 150

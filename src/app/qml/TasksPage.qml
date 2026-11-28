@@ -635,16 +635,10 @@ Item {
         anchors.fill: parent
         objectName: "tasksTour"
         tourKey: "tasks"
+        title: qsTr("Tasks")
         settings: AppSettings
         startWhen: page.visible && !AppSettings.toursQuiet
         steps: [
-            {
-                centered: true,
-                title: qsTr("Tasks"),
-                text: qsTr("A task is logic that runs by itself: check in every day, farm a level while you are "
-                           + "away, remind you of something. It can run on the computer alone or work a phone that "
-                           + "is mirroring.")
-            },
             {
                 target: function() { return tour.findItem(page, page.tasks.length > 0 ? "newTask" : "newFirstTask") },
                 title: qsTr("New task"),

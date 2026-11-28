@@ -396,7 +396,10 @@ Window {
             break
         case "S1.14":
             root.showSettings("video")
-            settingsPage.whenReady(item => (item as SettingsPage).searchFor(words))
+            settingsPage.whenReady(item => {
+                (item as SettingsPage).searchFor(words)
+                (item as SettingsPage).focusSearch()
+            })
             break
         case "DL1.20":
             root.showSettings("video")
@@ -405,6 +408,7 @@ Window {
         case "H1.5":
             root.showHelp("")
             HelpLibrary.query = words
+            (helpPage.ensure() as HelpPage).focusSearch()
             break
         case "TR1.1":
             setupGuide.show(0, "", "")

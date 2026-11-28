@@ -332,13 +332,11 @@ Item {
     }
 
     function byline(entry: var): string {
-        const parts = []
-        if ((entry.writtenFor ?? "") !== "")
-            parts.push(qsTr("Made for GameScrcpy %1").arg(entry.writtenFor))
-        if (entry.authors.length > 0)
-            parts.push(qsTr("By %1").arg(entry.authors.join(qsTr(", ", "list separator"))))
-        if (entry.license)
-            parts.push(entry.license)
+        if (entry.builtin === true)
+            return qsTr("Built-in")
+        const parts = [qsTr("Community")]
+        if ((entry.authors ?? []).length > 0)
+            parts.push(entry.authors.join(qsTr(", ", "list separator")))
         return parts.join(" · ")
     }
 
@@ -1012,7 +1010,7 @@ Item {
                                         width: Math.min(implicitWidth, parent.width - (signatureMark.visible
                                                                                        ? signatureMark.width + parent.spacing : 0))
                                         textFormat: Text.PlainText
-                                        text: card.modelData.builtin ? qsTr("Built-in") : page.byline(card.modelData)
+                                        text: page.byline(card.modelData)
                                         color: card.modelData.builtin ? Theme.colors.textTertiary : Theme.colors.accentText
                                         font: Theme.type.cap.font
                                         elide: Text.ElideRight
@@ -1238,7 +1236,9 @@ Item {
         tone: ExtensionLook.tone(detailsDialog.lead)
         title: detailsDialog.shown.name ?? ""
         subtitle: [qsTr("Extension"), detailsDialog.shown.version ?? "",
-                   detailsDialog.shown.builtin === true ? qsTr("Built-in") : page.byline(detailsDialog.shown),
+                   (detailsDialog.shown.writtenFor ?? "") !== ""
+                   ? qsTr("Made for GameScrcpy %1").arg(detailsDialog.shown.writtenFor) : "",
+                   detailsDialog.shown.name !== undefined ? page.byline(detailsDialog.shown) : "",
                    detailsDialog.shown.license ?? ""].filter(part => part !== "").join(" · ")
         acceptText: qsTr("Close")
         rejectText: ""
@@ -1745,15 +1745,10 @@ Item {
         anchors.fill: parent
         objectName: "extensionsTour"
         tourKey: "extensions"
+        title: qsTr("Extensions")
         settings: AppSettings
         startWhen: page.visible && !AppSettings.toursQuiet
         steps: [
-            {
-                centered: true,
-                title: qsTr("Extensions"),
-                text: qsTr("Extensions add to GameScrcpy: new components, picture filters, themes, hardware such as "
-                           + "a touch box, side panels, and new blocks for profiles and logic.")
-            },
             {
                 target: function() { return tour.findItem(page, "extensionCard") },
                 optional: true,

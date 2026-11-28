@@ -395,6 +395,114 @@ Column {
         }
     }
 
+    Item {
+        visible: !home.searching
+        width: parent.width
+        height: Theme.space.md
+    }
+
+    RowLayout {
+        visible: !home.searching
+        width: parent.width
+        spacing: Theme.space.md
+
+        SmallCard {
+            objectName: "helpQuestions"
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            Layout.horizontalStretchFactor: 5
+            Layout.alignment: Qt.AlignTop
+            title: qsTr("Common questions")
+
+            Repeater {
+                model: home.popular.slice(0, 3)
+
+                delegate: LineButton {
+                    required property var modelData
+
+                    objectName: "helpPopular"
+                    iconName: "help"
+                    text: modelData.title ?? ""
+                    onClicked: home.linkActivated("help:" + modelData.slug + "#" + modelData.anchor)
+                }
+            }
+        }
+
+        SmallCard {
+            objectName: "helpShortcuts"
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            Layout.horizontalStretchFactor: 4
+            Layout.alignment: Qt.AlignTop
+            title: qsTr("Keyboard shortcuts")
+
+            Repeater {
+                model: [paletteCommand, assistantCommand, fullScreenCommand]
+
+                delegate: Item {
+                    id: shortcutRow
+
+                    required property CommandState modelData
+
+                    visible: shortcutRow.modelData.shortcut !== ""
+                    width: parent ? parent.width : 0
+                    height: visible ? Theme.size.helpCardRow : 0
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - keycaps.width - Theme.space.sm
+                        textFormat: Text.PlainText
+                        text: shortcutRow.modelData.title
+                        color: Theme.colors.textSecondary
+                        font: Theme.type.small.font
+                        elide: Text.ElideRight
+                    }
+
+                    Row {
+                        id: keycaps
+
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.size.kbdGap
+
+                        Repeater {
+                            model: home.capsOf(shortcutRow.modelData)
+
+                            Keycap {
+                                required property string modelData
+
+                                text: modelData
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        SmallCard {
+            objectName: "helpTours"
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            Layout.horizontalStretchFactor: 4
+            Layout.alignment: Qt.AlignTop
+            title: qsTr("Tours")
+
+            Repeater {
+                model: home.tours
+
+                delegate: LineButton {
+                    required property var modelData
+
+                    objectName: "helpTour"
+                    iconName: "play"
+                    iconColor: Theme.colors.accentText
+                    text: modelData.name
+                    onClicked: home.tourWanted(modelData.key)
+                }
+            }
+        }
+    }
+
     Text {
         visible: !home.searching
         width: parent.width
@@ -539,114 +647,6 @@ Column {
                             font: Theme.type.cap.figures
                         }
                     }
-                }
-            }
-        }
-    }
-
-    Item {
-        visible: !home.searching
-        width: parent.width
-        height: Theme.space.md
-    }
-
-    RowLayout {
-        visible: !home.searching
-        width: parent.width
-        spacing: Theme.space.md
-
-        SmallCard {
-            objectName: "helpQuestions"
-            Layout.fillWidth: true
-            Layout.preferredWidth: 1
-            Layout.horizontalStretchFactor: 5
-            Layout.alignment: Qt.AlignTop
-            title: qsTr("Common questions")
-
-            Repeater {
-                model: home.popular.slice(0, 3)
-
-                delegate: LineButton {
-                    required property var modelData
-
-                    objectName: "helpPopular"
-                    iconName: "help"
-                    text: modelData.title ?? ""
-                    onClicked: home.linkActivated("help:" + modelData.slug + "#" + modelData.anchor)
-                }
-            }
-        }
-
-        SmallCard {
-            objectName: "helpShortcuts"
-            Layout.fillWidth: true
-            Layout.preferredWidth: 1
-            Layout.horizontalStretchFactor: 4
-            Layout.alignment: Qt.AlignTop
-            title: qsTr("Keyboard shortcuts")
-
-            Repeater {
-                model: [paletteCommand, assistantCommand, fullScreenCommand]
-
-                delegate: Item {
-                    id: shortcutRow
-
-                    required property CommandState modelData
-
-                    visible: shortcutRow.modelData.shortcut !== ""
-                    width: parent ? parent.width : 0
-                    height: visible ? Theme.size.helpCardRow : 0
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - keycaps.width - Theme.space.sm
-                        textFormat: Text.PlainText
-                        text: shortcutRow.modelData.title
-                        color: Theme.colors.textSecondary
-                        font: Theme.type.small.font
-                        elide: Text.ElideRight
-                    }
-
-                    Row {
-                        id: keycaps
-
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: Theme.size.kbdGap
-
-                        Repeater {
-                            model: home.capsOf(shortcutRow.modelData)
-
-                            Keycap {
-                                required property string modelData
-
-                                text: modelData
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        SmallCard {
-            objectName: "helpTours"
-            Layout.fillWidth: true
-            Layout.preferredWidth: 1
-            Layout.horizontalStretchFactor: 4
-            Layout.alignment: Qt.AlignTop
-            title: qsTr("Tours")
-
-            Repeater {
-                model: home.tours
-
-                delegate: LineButton {
-                    required property var modelData
-
-                    objectName: "helpTour"
-                    iconName: "play"
-                    iconColor: Theme.colors.accentText
-                    text: modelData.name
-                    onClicked: home.tourWanted(modelData.key)
                 }
             }
         }

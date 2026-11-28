@@ -59,12 +59,14 @@ T.AbstractButton {
             }
 
             Tile {
+                objectName: "rowTile"
                 anchors.verticalCenter: parent.verticalCenter
                 visible: control.tileTone !== ""
                 small: true
                 iconName: control.iconName
                 iconPath: control.iconPath
                 tone: control.tileTone
+                ink: control.sideNav && control.current ? Theme.colors.accentText : Theme.toneInk(control.tileTone)
             }
 
             Icon {

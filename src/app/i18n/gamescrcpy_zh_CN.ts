@@ -5,7 +5,7 @@
     <name>AboutPage</name>
     <message>
         <source>Author on Bilibili</source>
-        <translation>作者的 B 站主页</translation>
+        <translation>B 站主页</translation>
     </message>
     <message>
         <source>GitHub</source>
@@ -10944,10 +10944,6 @@
         <translation>采集卡没有分配</translation>
     </message>
     <message>
-        <source>Every phone connected to this computer gets a card here, and so do capture cards and the devices extensions add, such as touch boxes. A card shows up as soon as the device connects; there is nothing to refresh.</source>
-        <translation>连在这台电脑上的每台手机在这里都有一张卡片，采集卡和扩展添加的设备（比如触控盒）也一样。设备一连上卡片就出现，不用手动刷新。</translation>
-    </message>
-    <message>
         <source>Connect a phone</source>
         <translation>连接手机</translation>
     </message>
@@ -11288,10 +11284,6 @@
         <translation>预设</translation>
     </message>
     <message>
-        <source>By %1</source>
-        <translation>作者：%1</translation>
-    </message>
-    <message>
         <source>, </source>
         <comment>list separator</comment>
         <translation>、</translation>
@@ -11575,6 +11567,10 @@
         <translation>设置 › 扩展</translation>
     </message>
     <message>
+        <source>Community</source>
+        <translation>社区</translation>
+    </message>
+    <message>
         <source>Extensions</source>
         <translation>扩展</translation>
     </message>
@@ -11759,10 +11755,6 @@
     <message>
         <source>Version %1 is moved to Recently deleted. You can put it back from there, and its settings and data come back with it.</source>
         <translation>版本 %1 已移到“最近删除”，可以在那里放回，它的设置与数据会一起回来。</translation>
-    </message>
-    <message>
-        <source>Extensions add to GameScrcpy: new components, picture filters, themes, hardware such as a touch box, side panels, and new blocks for profiles and logic.</source>
-        <translation>扩展给 GameScrcpy 增加功能：新的组件、画面滤镜、主题、触控盒这样的硬件、侧边面板，以及方案和逻辑里用的新方块。</translation>
     </message>
     <message>
         <source>An extension card</source>
@@ -15960,10 +15952,6 @@
         <translation>编辑键位</translation>
     </message>
     <message>
-        <source>Here you set up the keys for a game: drag components onto the phone picture and give each one a key. Every change can be undone, and Save writes them into the profile.</source>
-        <translation>在这里给游戏摆按键：把组件拖到手机画面上，再给每个组件配一个键。每一步都能撤销，点“保存”写进方案。</translation>
-    </message>
-    <message>
         <source>The component library</source>
         <translation>组件库</translation>
     </message>
@@ -16503,10 +16491,6 @@
     <message>
         <source>The logic view</source>
         <translation>逻辑视图</translation>
-    </message>
-    <message>
-        <source>Logic lets keys do more: a combo on one press, a tap when a picture shows up, a different move depending on what is happening. A blueprint draws the logic as blocks and is a file of its own; code files stay code.</source>
-        <translation>逻辑让按键能做更多事：按一下打出一套连招、画面出现时自动点一下、按当前情况做不同的动作。蓝图用方块把逻辑画出来，是一个单独的文件；代码文件仍然是代码。</translation>
     </message>
     <message>
         <source>Each event graph, function and state machine has a page of its own; switch between them here.</source>
@@ -17892,10 +17876,6 @@
     <message>
         <source>The mirror window</source>
         <translation>投屏窗口</translation>
-    </message>
-    <message>
-        <source>This is the phone&apos;s screen. Clicking, dragging and scrolling here taps, swipes and scrolls on the phone, and what you type goes into the phone. The toolbar shows when the mouse moves to the top of the window.</source>
-        <translation>这里就是手机屏幕。在这里点、拖、滚轮，就是在手机上点、滑、滚；打的字直接输入到手机里。鼠标移到窗口上方，工具栏就会出来。</translation>
     </message>
     <message>
         <source>Key mapping</source>
@@ -20747,10 +20727,6 @@
     <message>
         <source>Could not restore %1.</source>
         <translation>无法还原 %1。</translation>
-    </message>
-    <message>
-        <source>A profile is a set of keys: which key taps where on the screen and how it feels, optionally with logic and pictures to look for. A game can have several, and you can switch between them at any time.</source>
-        <translation>方案就是一套按键：哪个键点屏幕哪里、手感怎样，还可以带上逻辑和要找的图片。一个游戏可以有好几套方案，随时切换。</translation>
     </message>
     <message>
         <source>New profile</source>
@@ -28112,10 +28088,6 @@
         <translation>设置</translation>
     </message>
     <message>
-        <source>Every setting is here, and a change takes effect right away; there is nothing to save.</source>
-        <translation>所有设置都在这里，改了马上生效，不用保存。</translation>
-    </message>
-    <message>
         <source>Not sure where a setting is? Search for it, such as frame rate or key hints.</source>
         <translation>不知道某个设置在哪？直接搜，比如“帧率”“键位提示”。</translation>
     </message>
@@ -29715,10 +29687,6 @@
     <message>
         <source>Added %1 to your tasks</source>
         <translation>已把 %1 加到你的任务</translation>
-    </message>
-    <message>
-        <source>A task is logic that runs by itself: check in every day, farm a level while you are away, remind you of something. It can run on the computer alone or work a phone that is mirroring.</source>
-        <translation>任务是一段自己会跑的逻辑：每天签到、人不在时刷关卡、到点提醒你。它可以只在电脑上跑，也可以操作一台正在投屏的手机。</translation>
     </message>
     <message>
         <source>A task card</source>

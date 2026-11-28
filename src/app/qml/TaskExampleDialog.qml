@@ -69,7 +69,7 @@ Dialog {
     }
 
     objectName: "taskExampleDialog"
-    implicitWidth: Theme.size.newTaskDialog
+    implicitWidth: dialog.previewing !== null ? Theme.size.taskExamplePreview : Theme.size.newTaskDialog
     iconName: "bot"
     tone: "teal"
     title: dialog.previewing !== null ? qsTr("Example: %1").arg(dialog.previewing.name) : qsTr("New task")
@@ -78,7 +78,7 @@ Dialog {
     acceptCloses: false
     alternativeText: dialog.previewing !== null ? qsTr("Back") : ""
     alternativeCloses: false
-    rejectText: qsTr("Cancel")
+    rejectText: dialog.previewing !== null ? "" : qsTr("Cancel")
     onAcceptWanted: dialog.create()
     onAlternativeChosen: dialog.previewing = null
 

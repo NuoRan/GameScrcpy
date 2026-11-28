@@ -316,7 +316,7 @@ Dialog {
         id: scroller
 
         width: dialog.availableWidth
-        implicitHeight: dialog.narrow ? Math.min(body.implicitHeight, Theme.size.newProfileBody) : Theme.size.newProfileBody
+        implicitHeight: Math.min(body.implicitHeight, Theme.size.newProfileBody)
         height: implicitHeight
         contentWidth: width
         contentHeight: body.implicitHeight
@@ -840,22 +840,6 @@ Dialog {
                     model: [qsTr("Landscape"), qsTr("Portrait")]
                     Accessible.name: qsTr("Orientation")
                     onActivated: index => currentIndex = index
-                }
-
-                Text {
-                    objectName: "templateIncludes"
-                    width: parent.width
-                    visible: dialog.source === "template" && text !== ""
-                    topPadding: Theme.space.xs
-                    textFormat: Text.PlainText
-                    text: dialog.current === null ? ""
-                          : dialog.current.controls === 0 ? qsTr("No keys yet")
-                                                          : dialog.current.includes.join(" · ")
-                    color: Theme.colors.textTertiary
-                    font: Theme.type.cap.font
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 4
-                    elide: Text.ElideRight
                 }
 
                 Checkbox {

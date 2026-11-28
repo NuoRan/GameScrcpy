@@ -2130,16 +2130,10 @@ Item {
         anchors.fill: parent
         objectName: "logicTour"
         tourKey: "logic"
+        title: qsTr("The logic view")
         settings: AppSettings
         startWhen: view.visible && view.blueprint && !AppSettings.toursQuiet
         steps: [
-            {
-                centered: true,
-                title: qsTr("The logic view"),
-                text: qsTr("Logic lets keys do more: a combo on one press, a tap when a picture shows up, a "
-                           + "different move depending on what is happening. A blueprint draws the logic as "
-                           + "blocks and is a file of its own; code files stay code.")
-            },
             {
                 target: blueprintSidebar,
                 title: qsTr("My blueprint"),

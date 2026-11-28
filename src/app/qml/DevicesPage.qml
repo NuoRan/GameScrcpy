@@ -925,16 +925,10 @@ Item {
         anchors.fill: parent
         objectName: "devicesTour"
         tourKey: "devices"
+        title: qsTr("Devices")
         settings: AppSettings
         startWhen: page.listShown && DeviceManager.adbReady && !AppSettings.toursQuiet
         steps: [
-            {
-                centered: true,
-                title: qsTr("Devices"),
-                text: qsTr("Every phone connected to this computer gets a card here, and so do capture cards and "
-                           + "the devices extensions add, such as touch boxes. A card shows up as soon as the device "
-                           + "connects; there is nothing to refresh.")
-            },
             {
                 target: function() { return list.count > 0 ? list.itemAtIndex(0) : list.headerItem },
                 title: qsTr("Connect a phone"),

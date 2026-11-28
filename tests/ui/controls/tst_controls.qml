@@ -1017,19 +1017,17 @@ Item {
 
         function test_settingsRowKeepsItsExplanationBehindInfo() {
             const info = findChild(settingsRow, "info")
-            const description = findChild(settingsRow, "description")
             const note = findChild(settingsRow, "note")
             verify(!info.visible)
             settingsRow.description = "How many frames per second"
             verify(info.visible)
-            verify(!description.visible)
+            verify(findChild(settingsRow, "description") === null)
             compare(info.info, "How many frames per second")
             compare(info.title, "Setting")
             compare(settingsRow.Accessible.description, "How many frames per second")
             settingsRow.highlight = "frames"
-            verify(!info.visible)
-            verify(description.visible)
-            verify(description.text.indexOf(">frames</font>") >= 0)
+            verify(info.visible)
+            verify(findChild(settingsRow, "description") === null)
             settingsRow.highlight = ""
             verify(info.visible)
             verify(!note.visible)
@@ -2236,6 +2234,28 @@ Item {
             menu.close()
         }
 
+        function test_R12_aSideNavRowDrawsItsCurrentTileInTheAccentInk() {
+            const row = createTemporaryQmlObject('import GameScrcpy.Controls\nListRow { width: 240; text: "Guides"; '
+                                                 + 'iconName: "doc"; tileTone: "teal"; sideNav: true }', root)
+            const tile = findChild(row, "rowTile")
+            compare(tile.ink, Theme.toneInk("teal"))
+            compare(tile.children[0].color, Theme.toneInk("teal"))
+            row.current = true
+            compare(tile.ink, Theme.colors.accentText)
+            compare(tile.children[0].color, Theme.colors.accentText)
+            row.sideNav = false
+            compare(tile.ink, Theme.toneInk("teal"))
+        }
+
+        function test_R12_aSelectedCardKeepsItsRestingGlass() {
+            const panel = createTemporaryQmlObject('import GameScrcpy.Controls\nGlassPanel { level: GlassPanel.Card; '
+                                                   + 'solid: false; width: 120; height: 80 }', root)
+            verify(Qt.colorEqual(panel.tint, Theme.glass.cardClear))
+            panel.selected = true
+            verify(Qt.colorEqual(panel.tint, Theme.glass.cardClear))
+            panel.hovered = true
+            verify(Qt.colorEqual(panel.tint, Theme.glass.cardHoverClear))
+        }
         function test_connectionStepperPhases() {
             const stepper = createTemporaryQmlObject("import GameScrcpy.Controls\nConnectionStepper { current: 2 }", root)
             compare([0, 1, 2, 3, 4].map(i => stepper.phaseOf(i)), ["done", "done", "current", "pending", "pending"])
@@ -2321,9 +2341,8 @@ Item {
             verify(findChild(settingsRow, "title").Accessible.ignored)
             settingsRow.description = "How many frames per second"
             settingsRow.note = "Global default: 60"
-            compare(findChild(settingsRow, "description").Accessible.name, "How many frames per second")
+            compare(settingsRow.Accessible.description, "How many frames per second")
             compare(findChild(settingsRow, "note").Accessible.name, "Global default: 60")
-            verify(!findChild(settingsRow, "description").visible)
             settingsRow.description = ""
             settingsRow.note = ""
         }
