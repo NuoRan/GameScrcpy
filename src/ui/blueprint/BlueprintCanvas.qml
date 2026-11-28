@@ -2434,6 +2434,7 @@ FocusScope {
         property var choices: []
         readonly property PopupFollower follower: PopupFollower {
             target: choiceMenu
+            dismissible: true
         }
 
         objectName: "bpChoices"

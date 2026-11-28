@@ -19,7 +19,9 @@ FocusScope {
     property real leftPadding: Theme.size.fieldPadding
     property real rightPadding: Theme.size.fieldPadding + Theme.size.icon + Theme.space.sm
     property int highlighted: 0
+    property int keyHighlighted: 0
     property bool focusedByPointer: false
+    readonly property bool expanded: choices.visible
 
     readonly property int count: rows.count
     readonly property bool hovered: hover.hovered
@@ -60,7 +62,7 @@ FocusScope {
         if (count === 0)
             return
         if (choices.visible) {
-            control.highlighted = Math.max(0, Math.min(control.highlighted + direction, count - 1))
+            control.highlightByKey(Math.max(0, Math.min(control.highlighted + direction, count - 1)))
             return
         }
         const next = control.currentIndex + direction
@@ -73,11 +75,16 @@ FocusScope {
         if (count === 0)
             return
         if (choices.visible) {
-            control.highlighted = index
+            control.highlightByKey(index)
             return
         }
         if (index !== control.currentIndex)
             control.activated(index)
+    }
+
+    function highlightByKey(index: int) {
+        control.keyHighlighted = index
+        control.highlighted = index
     }
 
     function choose(index: int) {
@@ -98,12 +105,16 @@ FocusScope {
     height: implicitHeight
     opacity: enabled ? 1 : Theme.disabledOpacity
     onActiveFocusChanged: {
-        if (!activeFocus)
-            control.focusedByPointer = false
+        if (activeFocus)
+            return
+        control.focusedByPointer = false
+        choices.close()
     }
 
     Accessible.role: Accessible.ComboBox
     Accessible.name: displayText
+    Accessible.expandable: true
+    Accessible.expanded: choices.visible
     Accessible.onPressAction: control.togglePopup()
 
     Keys.onDownPressed: control.step(1)
@@ -183,6 +194,7 @@ FocusScope {
 
         readonly property PopupFollower follower: PopupFollower {
             target: choices
+            dismissible: true
         }
 
         y: control.height + Theme.space.xs
@@ -190,9 +202,11 @@ FocusScope {
         implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
         padding: Theme.size.menuPadding
         margins: Theme.space.sm
-        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
+        modal: true
+        dim: false
+        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
         onAboutToShow: {
-            control.highlighted = Math.max(0, Math.min(control.currentIndex, control.count - 1))
+            control.highlightByKey(Math.max(0, Math.min(control.currentIndex, control.count - 1)))
             choices.width = Math.max(control.width, control.widestText() + choices.leftPadding + choices.rightPadding
                                      + 2 * Theme.size.menuItemPadding + Theme.size.menuCheck + Theme.size.menuGap)
         }
@@ -220,12 +234,15 @@ FocusScope {
                 text: modelData
                 highlighted: control.highlighted === index
                 hoverEnabled: true
+                focusPolicy: Qt.NoFocus
                 font: Theme.type.text13.font
 
                 onClicked: control.choose(index)
                 onHoveredChanged: {
                     if (hovered)
                         control.highlighted = index
+                    else if (control.highlighted === index)
+                        control.highlighted = control.keyHighlighted
                 }
 
                 contentItem: Row {

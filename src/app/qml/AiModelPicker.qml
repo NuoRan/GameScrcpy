@@ -148,6 +148,7 @@ T.AbstractButton {
 
         readonly property PopupFollower follower: PopupFollower {
             target: choices
+            dismissible: true
         }
 
         objectName: "aiModelChoices"
@@ -156,6 +157,8 @@ T.AbstractButton {
         implicitHeight: implicitContentHeight + topPadding + bottomPadding
         padding: Theme.space.sm
         margins: Theme.space.sm
+        modal: true
+        dim: false
         focus: true
 
         background: PopupSurface {}

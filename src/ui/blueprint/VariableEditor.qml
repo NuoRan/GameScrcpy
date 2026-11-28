@@ -323,6 +323,7 @@ Item {
 
                     readonly property PopupFollower follower: PopupFollower {
                         target: kindPopup
+                        dismissible: true
                     }
 
                     objectName: "bpVarTypePopup"

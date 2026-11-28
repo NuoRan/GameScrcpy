@@ -779,6 +779,7 @@ Item {
         readonly property WirelessSection wireless: addLoader.item as WirelessSection
         readonly property PopupFollower follower: PopupFollower {
             target: addPanel
+            dismissible: true
         }
 
         objectName: "addDevicePanel"
@@ -791,6 +792,8 @@ Item {
         bottomPadding: Theme.space.lg
         leftPadding: Theme.space.lg
         rightPadding: Theme.space.lg
+        modal: true
+        dim: false
         focus: true
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
 

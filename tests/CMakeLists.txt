@@ -1249,7 +1249,8 @@ if(GS_BUILD_APP)
                                    ui/app/tst_command_palette.qml ui/app/tst_logic_import.qml
                                    ui/app/tst_adb_console.qml ui/app/tst_task_runs.qml ui/app/tst_start_panel.qml
                                    ui/app/tst_help_home.qml ui/app/tst_profiles_page.qml
-                                   ui/app/tst_wireless_section.qml ui/app/tst_rename_profile.qml)
+                                   ui/app/tst_wireless_section.qml ui/app/tst_rename_profile.qml
+                                   ui/app/tst_volume_panel.qml)
     target_link_libraries(gs_app_ui_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin

@@ -11,7 +11,12 @@ T.Popup {
 
     readonly property PopupFollower follower: PopupFollower {
         target: popup
+        dismissible: true
     }
+
+    modal: true
+    dim: false
+    focus: true
 
     property var entry: null
 

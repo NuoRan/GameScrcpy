@@ -41,6 +41,10 @@ T.AbstractButton {
         if (!visible)
             bubble.close()
     }
+    onActiveFocusChanged: {
+        if (!activeFocus && pinned)
+            bubble.close()
+    }
     onHoveredChanged: {
         if (hovered) {
             showSoon.restart()
@@ -89,6 +93,7 @@ T.AbstractButton {
 
         readonly property PopupFollower follower: PopupFollower {
             target: bubble
+            dismissible: true
         }
 
         objectName: "bubble"
@@ -101,7 +106,10 @@ T.AbstractButton {
         bottomPadding: Theme.size.tipPaddingV
         leftPadding: Theme.size.tipPaddingH
         rightPadding: Theme.size.tipPaddingH
-        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
+        modal: control.pinned
+        dim: false
+        closePolicy: control.pinned ? T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+                                    : T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
         onClosed: control.pinned = false
 
         background: PopupSurface {

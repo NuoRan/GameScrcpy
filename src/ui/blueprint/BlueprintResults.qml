@@ -11,6 +11,7 @@ T.Popup {
 
     readonly property PopupFollower follower: PopupFollower {
         target: panel
+        dismissible: true
     }
 
     property var results: []

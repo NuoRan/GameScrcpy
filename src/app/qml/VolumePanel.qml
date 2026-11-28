@@ -12,7 +12,9 @@ T.Popup {
 
     readonly property PopupFollower follower: PopupFollower {
         target: panel
+        dismissible: true
     }
+    property bool keyboardOpened: false
 
     required property CommandState muteCommand
     property real volume: 1
@@ -26,8 +28,21 @@ T.Popup {
     topPadding: Theme.space.sm + Theme.space.xxs
     bottomPadding: Theme.space.sm
     horizontalPadding: 0
-    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
-    onOpened: stay.restart()
+    modal: true
+    dim: false
+    focus: true
+    closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+    onAboutToShow: {
+        const focused = panel.parent?.Window.activeFocusItem as T.Control
+        panel.keyboardOpened = focused !== null && focused.visualFocus
+    }
+    onOpened: {
+        if (panel.keyboardOpened) {
+            track.forceActiveFocus(Qt.TabFocusReason)
+            return
+        }
+        stay.restart()
+    }
 
     background: PopupSurface {
         radius: Theme.radius.lg
@@ -50,7 +65,7 @@ T.Popup {
 
         interval: Theme.motion.volumeStay
         onTriggered: {
-            if (!hover.hovered && !track.dragging)
+            if (!hover.hovered && !track.dragging && !panel.keyboardOpened)
                 panel.close()
         }
     }
@@ -156,7 +171,7 @@ T.Popup {
                 onReleased: {
                     panel.volumeEdited(track.dragValue)
                     track.dragging = false
-                    if (!hover.hovered)
+                    if (!hover.hovered && !panel.keyboardOpened)
                         stay.restart()
                 }
                 onCanceled: track.dragging = false

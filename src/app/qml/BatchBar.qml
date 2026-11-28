@@ -386,6 +386,7 @@ Item {
 
         readonly property PopupFollower follower: PopupFollower {
             target: appPicker
+            dismissible: true
         }
 
         objectName: "batchAppPicker"
@@ -395,6 +396,8 @@ Item {
         implicitHeight: implicitContentHeight + topPadding + bottomPadding
         margins: Theme.space.sm
         padding: Theme.space.md
+        modal: true
+        dim: false
         focus: true
         closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
 
