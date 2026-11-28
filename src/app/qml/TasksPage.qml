@@ -127,23 +127,13 @@ Item {
     }
 
     function resultText(entry: var): string {
-        switch (entry.result) {
-        case "done":
-            return qsTr("Done")
-        case "failed":
-            return entry.message !== "" ? qsTr("Failed: %1").arg(entry.message) : qsTr("Failed")
-        case "stopped":
-            return qsTr("Stopped")
-        case "disconnected":
-            return qsTr("The phone disconnected")
-        case "offline":
-            return qsTr("Skipped: not mirroring")
-        case "missed":
-            return qsTr("Missed while the computer was asleep")
-        case "unreachable":
-            return entry.message !== "" ? qsTr("Could not connect: %1").arg(entry.message) : qsTr("Could not connect")
+        if (entry.message !== "") {
+            if (entry.result === "failed")
+                return qsTr("Failed: %1").arg(entry.message)
+            if (entry.result === "unreachable")
+                return qsTr("Could not connect: %1").arg(entry.message)
         }
-        return entry.result
+        return page.resultWord(entry)
     }
 
     function warns(entry: var): bool {
