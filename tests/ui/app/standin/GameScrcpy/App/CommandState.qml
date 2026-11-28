@@ -3,7 +3,7 @@ import QtQuick
 QtObject {
     property string command
     property string target
-    property bool enabled: true
+    property bool enabled: Commands.isEnabled(command, target)
     property bool checked: false
     property string title: command
     property string icon: ""

@@ -1,6 +1,8 @@
 import QtQuick
 import QtTest
+import GameScrcpy.Theme
 import GameScrcpy.App
+import "../TextFit.js" as TextFit
 
 Item {
     id: root
@@ -123,6 +125,72 @@ Item {
             verify(info.Accessible.description.indexOf("Independent displays") >= 0)
             test.card.unavailableFeatures = []
             verify(!line.visible)
+        }
+
+        function test_R12_everyCardStateKeepsItsTextInsideAtTheNarrowestWidths_data() {
+            return [
+                { tag: "connecting", disabled: ["device.mirror", "device.showWindow"],
+                  values: { stage: 1, connected: false, failed: false, pill: "Connecting", tone: "live" } },
+                { tag: "mirroring", disabled: ["device.mirror", "device.cancel"],
+                  values: { stage: -1, connected: true, failed: false, pill: "Mirroring", tone: "live" } },
+                { tag: "failed", disabled: ["device.showWindow", "device.cancel"],
+                  values: { stage: -1, connected: false, failed: true, tunnelOffer: true, pill: "Picture did not appear",
+                            tone: "bad",
+                            problemDetail: "adb: device offline (error 7)",
+                            fixes: [{ id: "retry", title: "Reconnect over USB", kind: 0 },
+                                    { id: "restart", title: "Restart the adb server", kind: 1 },
+                                    { id: "help", title: "Why does this happen?", kind: 2 }] } }
+            ]
+        }
+
+        function test_R12_everyCardStateKeepsItsTextInsideAtTheNarrowestWidths(data) {
+            const plain = { stage: -1, connected: false, failed: false, tunnelOffer: false, problemDetail: "", fixes: [],
+                            row: false, pill: "Ready", tone: "ok", links: [], name: "Pixel 8" }
+            Commands.disabled = data.disabled
+            test.card.name = "Galaxy S24 Ultra"
+            test.card.links = [{ serial: "A", wireless: true, chosen: true }]
+            try {
+                for (const shape of [{ row: false, width: Theme.size.bentoMin }, { row: true, width: 560 }]) {
+                    test.card.row = shape.row
+                    test.card.width = shape.width
+                    for (const key in data.values)
+                        test.card[key] = data.values[key]
+                    for (const language of ["zh_CN", "en"]) {
+                        verify(TestLanguage.use(language))
+                        waitForRendering(test.card)
+                        compare(TextFit.overflows(test.card), [], data.tag + " " + language + " " + shape.width)
+                        const actions = shownChild(test.card, "deviceActions")
+                        verify(actions !== null)
+                        const at = actions.mapToItem(test.card.contentItem, 0, 0)
+                        verify(at.x + actions.width <= test.card.availableWidth + 1,
+                               data.tag + " " + language + " " + shape.width + ": " + at.x + "+" + actions.width + " > "
+                               + test.card.availableWidth)
+                    }
+                }
+            } finally {
+                TestLanguage.use("en")
+                Commands.disabled = []
+                for (const key in plain)
+                    test.card[key] = plain[key]
+                test.card.width = root.width
+            }
+        }
+
+        function test_R12_aConnectingCardShowsOnlyTheCurrentStep() {
+            test.card.width = Theme.size.bentoMin
+            test.card.stage = 1
+            try {
+                const stages = shownChild(test.card, "deviceStages")
+                verify(stages !== null)
+                compare(findChild(stages, "stepName").text, stages.steps[1])
+                const at = stages.mapToItem(test.card.contentItem, 0, 0)
+                verify(at.x + stages.width <= test.card.availableWidth + 1)
+                const track = findChild(stages, "stepTrack")
+                verify(track.x + track.width <= stages.width + 1)
+            } finally {
+                test.card.stage = -1
+                test.card.width = root.width
+            }
         }
     }
 }

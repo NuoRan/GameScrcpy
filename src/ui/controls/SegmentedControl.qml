@@ -19,6 +19,14 @@ T.Control {
         }
         return null
     }
+    readonly property real naturalWidth: {
+        const items = row.children
+        let total = 0
+        for (let index = 0; index < items.length; ++index)
+            total += items[index].natural ?? 0
+        return total
+    }
+    readonly property real squeeze: naturalWidth > 0 ? Math.min(1, availableWidth / naturalWidth) : 1
 
     signal activated(int index)
 
@@ -84,7 +92,7 @@ T.Control {
     }
 
     contentItem: Item {
-        implicitWidth: row.implicitWidth
+        implicitWidth: control.naturalWidth
         implicitHeight: row.implicitHeight
 
         Item {
@@ -164,12 +172,16 @@ T.Control {
                     readonly property color foreground: !available ? Theme.colors.textDisabled
                                                         : selected ? Theme.colors.textPrimary
                                                                    : Theme.colors.textSecondary
+                    readonly property real iconRoom: iconName !== "" ? segmentIcon.implicitWidth + spacing : 0
+                    readonly property real natural: text === "" ? implicitHeight
+                                                    : leftPadding + rightPadding + iconRoom + segmentText.implicitWidth
 
                     text: plain ? modelData : modelData.text ?? ""
                     focusPolicy: Qt.NoFocus
                     hoverEnabled: true
                     implicitHeight: control.small ? Theme.size.segmentSmall : Theme.size.segment
-                    implicitWidth: text === "" ? implicitHeight : implicitContentWidth + leftPadding + rightPadding
+                    implicitWidth: natural
+                    width: natural * control.squeeze
                     horizontalPadding: text === "" ? 0 : control.small ? Theme.size.segmentPaddingSmall
                                                                         : Theme.size.segmentPadding
                     verticalPadding: 0
@@ -196,6 +208,8 @@ T.Control {
                             spacing: segment.spacing
 
                             Icon {
+                                id: segmentIcon
+
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: segment.iconName !== ""
                                 name: segment.iconName
@@ -203,10 +217,14 @@ T.Control {
                             }
 
                             Text {
+                                id: segmentText
+
                                 anchors.verticalCenter: parent.verticalCenter
+                                width: Math.max(0, Math.min(implicitWidth, segment.availableWidth - segment.iconRoom))
                                 visible: segment.text !== ""
                                 textFormat: Text.PlainText
                                 text: segment.text
+                                elide: Text.ElideRight
                                 font: segment.font
                                 color: segment.foreground
                             }

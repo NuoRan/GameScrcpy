@@ -1,6 +1,8 @@
 import QtQuick
 import QtTest
+import GameScrcpy.Theme
 import GameScrcpy.App
+import "../TextFit.js" as TextFit
 
 Item {
     id: root
@@ -106,6 +108,22 @@ Item {
             const face = findChild(center, "face")
             verify(face !== null)
             verify(!face.visible)
+        }
+
+        function test_R12_theEditorKeepsItsTextInsideAtTheSmallestWindow() {
+            test.editor.width = Theme.size.windowMinWidth
+            test.editor.height = Theme.size.windowMinHeight
+            try {
+                for (const language of ["zh_CN", "en"]) {
+                    verify(TestLanguage.use(language))
+                    waitForRendering(test.editor)
+                    compare(TextFit.overflows(test.editor), [], language)
+                }
+            } finally {
+                TestLanguage.use("en")
+                test.editor.width = root.width
+                test.editor.height = root.height
+            }
         }
     }
 }

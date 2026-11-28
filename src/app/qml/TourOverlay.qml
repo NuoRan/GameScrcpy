@@ -885,12 +885,17 @@ Item {
                     }
 
                     Row {
+                        id: waitingRow
+
                         objectName: "waiting"
+                        width: parent.width
                         visible: tour.waitingForClick
                         topPadding: Theme.space.sm + Theme.space.xxs
                         spacing: Theme.space.sm - Theme.space.xxs
 
                         Icon {
+                            id: waitingIcon
+
                             anchors.verticalCenter: parent.verticalCenter
                             name: "pointer"
                             color: Theme.colors.accentText
@@ -898,6 +903,8 @@ Item {
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
+                            width: waitingRow.width - waitingIcon.width - waitingRow.spacing
+                            wrapMode: Text.Wrap
                             textFormat: Text.PlainText
                             text: tour.clickText !== "" ? tour.clickText : qsTr("Click the highlighted part to go on")
                             color: Theme.colors.accentText

@@ -185,7 +185,7 @@ Item {
         id: stepper
 
         visible: art.kind === "stepper"
-        width: thumb.width + Theme.space.lg + steps.implicitWidth
+        width: thumb.width + Theme.space.lg + Math.max(steps.implicitWidth, stepperTitle.implicitWidth)
         height: thumb.height
 
         Rectangle {
@@ -207,6 +207,8 @@ Item {
         }
 
         Row {
+            id: stepperTitle
+
             x: thumb.width + Theme.space.lg
             y: Theme.space.xs
             spacing: Theme.space.sm

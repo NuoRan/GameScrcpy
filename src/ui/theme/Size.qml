@@ -267,6 +267,7 @@ QtObject {
     final readonly property int spinner: 14
     final readonly property int spinnerStroke: 2
     final readonly property int progress: 4
+    final readonly property int stepperSegment: 14
 
     final readonly property int scrollBar: 4
     final readonly property int scrollBarInset: 3

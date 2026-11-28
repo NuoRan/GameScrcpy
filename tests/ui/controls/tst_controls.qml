@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import GameScrcpy.Theme
 import GameScrcpy.Controls
+import "../TextFit.js" as TextFit
 
 Item {
     id: root
@@ -396,6 +397,25 @@ Item {
             compare(segmented.currentIndex, 0)
             compare(activations.count, 3)
             compare(activations.signalArguments[2][0], 0)
+        }
+
+        function test_R12_aNarrowSegmentedControlShrinksItsSegmentsInsteadOfSpilling() {
+            const control = createTemporaryQmlObject(
+                "import GameScrcpy.Controls\nSegmentedControl { small: true; model: [\"adb tunnel\", \"Direct Wi-Fi\", "
+                + "{ text: \"Automatic\", icon: \"wifi\" }] }", root)
+            waitForItemPolished(control)
+            const natural = control.implicitWidth
+            verify(Math.abs(control.contentItem.children[1].implicitWidth - control.availableWidth) <= 1)
+            const row = control.contentItem.children[1]
+            control.width = natural * 0.6
+            waitForItemPolished(row)
+            verify(row.x + row.implicitWidth <= control.availableWidth + 1)
+            compare(control.implicitWidth, natural)
+            compare(TextFit.overflows(control), [])
+            control.width = natural
+            waitForItemPolished(row)
+            verify(Math.abs(row.implicitWidth - control.availableWidth) <= 1)
+            compare(TextFit.overflows(control), [])
         }
 
         function test_tabsSwitchByClickAndArrowKeysAndShowACount() {
@@ -2264,6 +2284,83 @@ Item {
             stepper.failed = false
             stepper.current = stepper.steps.length
             verify([0, 1, 2, 3, 4].every(i => stepper.phaseOf(i) === "done"))
+        }
+
+        function stepperParts(stepper: var): var {
+            const segments = []
+            const track = findChild(stepper, "stepTrack")
+            for (let i = 0; i < track.children.length; ++i) {
+                if (track.children[i].objectName === "stepSegment")
+                    segments.push(track.children[i])
+            }
+            return { name: findChild(stepper, "stepName"), icon: findChild(stepper, "stepIcon"), track: track,
+                     segments: segments }
+        }
+
+        function test_R12_aLongSettingTitleElidesBeforeItsControl() {
+            const setting = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nSettingsRow {\nwidth: 480\n'
+                + 'title: "Show the floating toolbar whenever the mouse comes near the top edge"\n'
+                + 'description: "Why"\nSwitch { objectName: "toggle" }\n}', root)
+            waitForItemPolished(setting)
+            const title = findChild(setting, "title")
+            verify(title.width > 0)
+            verify(title.truncated)
+            const toggle = findChild(setting, "toggle")
+            const info = findChild(setting, "info")
+            const infoAt = info.mapToItem(setting, 0, 0)
+            verify(infoAt.x + info.width <= toggle.mapToItem(setting, 0, 0).x)
+            compare(TextFit.overflows(setting), [])
+        }
+
+        function test_R12_theStepperDefaultsToTheConnectionStageNames() {
+            const stepper = createTemporaryQmlObject("import GameScrcpy.Controls\nConnectionStepper {}", root)
+            compare(Array.from(stepper.steps), ["Connect", "Start the service", "Handshake", "Picture"])
+        }
+
+        function test_R12_theStepperNamesOnlyTheCurrentStep() {
+            const stepper = createTemporaryQmlObject("import GameScrcpy.Controls\nConnectionStepper { current: 1 }", root)
+            const parts = stepperParts(stepper)
+            compare(parts.name.text, stepper.steps[1])
+            compare(parts.segments.length, stepper.steps.length)
+            compare(parts.segments.map(segment => segment.color.toString()),
+                    [Theme.colors.success, Theme.colors.accent, Theme.colors.textDisabled, Theme.colors.textDisabled]
+                    .map(color => color.toString()))
+            verify(!parts.icon.visible)
+            compare(stepper.Accessible.name, stepper.steps[1] + ", step 2 of 4")
+        }
+
+        function test_R12_aFailedStepTurnsItsSegmentRed() {
+            const stepper = createTemporaryQmlObject(
+                "import GameScrcpy.Controls\nConnectionStepper { current: 2; failed: true }", root)
+            const parts = stepperParts(stepper)
+            compare(parts.name.text, stepper.steps[2])
+            compare(parts.segments[2].color, Theme.colors.danger)
+            compare(parts.segments[1].color, Theme.colors.success)
+            compare(parts.segments[3].color, Theme.colors.textDisabled)
+            verify(parts.icon.visible)
+            compare(parts.icon.name, "xc")
+            compare(parts.name.color, Theme.colors.dangerText)
+        }
+
+        function test_R12_aFinishedStepperFillsEverySegment() {
+            const stepper = createTemporaryQmlObject("import GameScrcpy.Controls\nConnectionStepper { current: 4 }", root)
+            const parts = stepperParts(stepper)
+            compare(parts.name.text, stepper.steps[3])
+            verify(parts.segments.every(segment => Qt.colorEqual(segment.color, Theme.colors.success)))
+            verify(parts.icon.visible)
+            compare(parts.icon.name, "okc")
+            compare(stepper.Accessible.name, stepper.steps[3] + ", step 4 of 4")
+        }
+
+        function test_R12_aNarrowStepperElidesTheNameInsteadOfSpilling() {
+            const stepper = createTemporaryQmlObject(
+                "import GameScrcpy.Controls\nConnectionStepper { width: 120; current: 3; steps: [\"One\", \"Two\", "
+                + "\"Three\", \"A very long final step name that cannot fit\"] }", root)
+            const parts = stepperParts(stepper)
+            verify(parts.name.truncated)
+            verify(parts.track.x + parts.track.width <= stepper.width)
+            compare(TextFit.overflows(stepper), [])
         }
 
         function test_workbenchLeavesTheCanvasBetweenItsBars() {

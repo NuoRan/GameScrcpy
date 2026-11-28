@@ -10234,20 +10234,24 @@
 <context>
     <name>ConnectionStepper</name>
     <message>
-        <source>Start server</source>
-        <translation>启动服务端</translation>
+        <source>Start the service</source>
+        <translation>启动服务</translation>
     </message>
     <message>
         <source>Handshake</source>
         <translation>握手</translation>
     </message>
     <message>
-        <source>Picture ready</source>
-        <translation>画面就绪</translation>
+        <source>Picture</source>
+        <translation>画面</translation>
+    </message>
+    <message>
+        <source>%1, step %2 of %3</source>
+        <translation>%1，第 %2 步，共 %3 步</translation>
     </message>
     <message>
         <source>Connect</source>
-        <translation>建立连接</translation>
+        <translation>连接</translation>
     </message>
 </context>
 <context>

@@ -590,13 +590,18 @@ Item {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(0, Math.min(implicitWidth, field.width - (fieldInfo.visible ? fieldInfo.width
+                                                                                             + parent.spacing : 0)))
                 textFormat: Text.PlainText
                 text: field.label
+                elide: Text.ElideRight
                 color: Theme.colors.textSecondary
                 font: Theme.type.capMedium.font
             }
 
             InfoButton {
+                id: fieldInfo
+
                 anchors.verticalCenter: parent.verticalCenter
                 visible: field.info !== ""
                 title: field.label

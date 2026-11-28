@@ -2,6 +2,7 @@ import QtQuick
 
 Item {
     property string tourKey: ""
+    property string title: ""
     property var settings: null
     property var steps: []
     property bool startWhen: false
