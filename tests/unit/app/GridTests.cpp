@@ -578,6 +578,35 @@ TEST_CASE("R12: a separate cell reports no double click action, header included"
     CHECK(cells.press(headerOf(cells, u"A"_s), Qt::LeftButton, true).action == GridCells::Action::None);
 }
 
+TEST_CASE("R12: letting go inside the same cell chooses it")
+{
+    GridCells cells = laidOut({u"A"_s, u"B"_s});
+    const QPointF a = middleOf(cells, u"A"_s);
+
+    const GridCells::Press pressed = cells.press(a, Qt::LeftButton, false);
+    CHECK(pressed.action == GridCells::Action::None);
+    CHECK(pressed.serial == u"A"_s);
+    const GridCells::Press chosen = cells.release(a);
+    CHECK(chosen.action == GridCells::Action::Select);
+    CHECK(chosen.serial == u"A"_s);
+    CHECK(cells.target() == u"A"_s);
+}
+
+TEST_CASE("R12: dragging off a cell before letting go keeps the input target")
+{
+    GridCells cells = laidOut({u"A"_s, u"B"_s});
+    const QPointF a = middleOf(cells, u"A"_s);
+    const QPointF b = middleOf(cells, u"B"_s);
+
+    CHECK(cells.press(a, Qt::LeftButton, false).action == GridCells::Action::None);
+    CHECK(cells.release(b).action == GridCells::Action::None);
+    CHECK(cells.target().isEmpty());
+
+    CHECK(cells.press(a, Qt::LeftButton, false).action == GridCells::Action::None);
+    CHECK(cells.release(QPointF(1.0, 1.0)).action == GridCells::Action::None);
+    CHECK(cells.target().isEmpty());
+}
+
 TEST_CASE("R11: the grid opens and closes the phone's own window only on the double clicks the window system reports")
 {
     GridCells cells = laidOut({u"A"_s, u"B"_s});
