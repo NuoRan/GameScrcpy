@@ -27,7 +27,7 @@ Item {
     readonly property real readable: page.reading && (page.shown.layout ?? "guide") === "guide"
                                      ? Theme.size.helpArticle : Theme.size.helpWide
     readonly property var nav: {
-        const contents = HelpLibrary.contents
+        const contents = page.searching ? HelpLibrary.contents : HelpLibrary.directory
         if (page.searching)
             return [{ kind: "home" }].concat(contents)
         const guides = []
