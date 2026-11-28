@@ -20,6 +20,16 @@ std::optional<DeviceFacts> AppCommandHost::device(const QString& serial) const
     return m_devices.facts(serial);
 }
 
+std::vector<EditorFacts> AppCommandHost::editors() const
+{
+    return m_devices.editors();
+}
+
+std::optional<EditorFacts> AppCommandHost::editor(const QString& key) const
+{
+    return m_devices.editorFacts(key);
+}
+
 bool AppCommandHost::canRetryAdb() const
 {
     return m_devices.canRetryAdb() && !m_devices.adbStarting();
@@ -115,9 +125,9 @@ void AppCommandHost::setEditing(const QString& serial, bool on)
     m_devices.setEditing(serial, on);
 }
 
-void AppCommandHost::editorAction(const QString& serial, const QString& action)
+void AppCommandHost::editorAction(const QString& key, const QString& action)
 {
-    m_devices.editorAction(serial, action);
+    m_devices.editorAction(key, action);
 }
 
 void AppCommandHost::setMeasuringLatency(const QString& serial, bool on)

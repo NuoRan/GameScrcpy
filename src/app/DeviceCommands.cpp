@@ -17,6 +17,8 @@ constexpr double kVolumeStep = 0.1;
 
 using Predicate = std::function<bool(const DeviceFacts&)>;
 using Action = std::function<void(const DeviceFacts&)>;
+using EditorPredicate = std::function<bool(const EditorFacts&)>;
+using EditorAction = std::function<void(const EditorFacts&)>;
 
 struct DeviceCommand {
     const char* id;
@@ -32,6 +34,37 @@ struct DeviceCommand {
     Predicate checked;
     Action run;
 };
+
+struct EditorCommand {
+    const char* id;
+    const char* title;
+    const char* checkedTitle = nullptr;
+    const char* keywords = "";
+    const char* icon = "";
+    CommandScope scope = bothScopes(CommandScope::Mirror, CommandScope::Editor);
+    QKeyCombination shortcut;
+    EditorPredicate enabled;
+    EditorPredicate checked;
+    EditorAction run;
+};
+
+void record(CommandTable& table, Command command)
+{
+    const QString id = command.id;
+    switch (table.add(std::move(command))) {
+    case CommandTable::Result::Added:
+        return;
+    case CommandTable::Result::DuplicateId:
+        table.recordProblem(QStringLiteral("a command is registered twice: ") + id);
+        return;
+    case CommandTable::Result::InvalidId:
+        table.recordProblem(QStringLiteral("a command has an id that is not dotted lower camel case words: ") + id);
+        return;
+    case CommandTable::Result::NoAction:
+        table.recordProblem(QStringLiteral("a command has nothing to do: ") + id);
+        return;
+    }
+}
 
 void add(CommandTable& table, DeviceCommandHost& host, const DeviceCommand& spec)
 {
@@ -61,20 +94,36 @@ void add(CommandTable& table, DeviceCommandHost& host, const DeviceCommand& spec
             run(*facts);
         }
     };
-    const QString id = command.id;
-    switch (table.add(std::move(command))) {
-    case CommandTable::Result::Added:
-        return;
-    case CommandTable::Result::DuplicateId:
-        table.recordProblem(QStringLiteral("a command is registered twice: ") + id);
-        return;
-    case CommandTable::Result::InvalidId:
-        table.recordProblem(QStringLiteral("a command has an id that is not dotted lower camel case words: ") + id);
-        return;
-    case CommandTable::Result::NoAction:
-        table.recordProblem(QStringLiteral("a command has nothing to do: ") + id);
-        return;
+    record(table, std::move(command));
+}
+
+void addEditor(CommandTable& table, DeviceCommandHost& host, const EditorCommand& spec)
+{
+    Command command;
+    command.id = QString::fromLatin1(spec.id);
+    command.title = spec.title;
+    command.checkedTitle = spec.checkedTitle;
+    command.keywords = spec.keywords;
+    command.icon = QString::fromLatin1(spec.icon);
+    command.scope = spec.scope;
+    command.target = CommandTarget::Editor;
+    command.shortcut = spec.shortcut;
+    command.enabled = [&host, enabled = spec.enabled](const QString& key) {
+        const auto facts = host.editor(key);
+        return facts && (!enabled || enabled(*facts));
+    };
+    if (spec.checked) {
+        command.checked = [&host, checked = spec.checked](const QString& key) {
+            const auto facts = host.editor(key);
+            return facts && checked(*facts);
+        };
     }
+    command.run = [&host, run = spec.run](const QString& key) {
+        if (const auto facts = host.editor(key)) {
+            run(*facts);
+        }
+    };
+    record(table, std::move(command));
 }
 
 void addUi(CommandTable& table, const UiRequest& request, const char* id, const char* title, const char* keywords,
@@ -354,72 +403,66 @@ void addDeviceCommands(CommandTable& table, DeviceCommandHost& host, const UiReq
          .enabled = [](const DeviceFacts& facts) { return facts.connected && facts.hasProfile && !facts.mini; },
          .checked = [](const DeviceFacts& facts) { return facts.editing; },
          .run = [&host](const DeviceFacts& facts) { host.setEditing(facts.serial, !facts.editing); }});
-    const Predicate editing = [](const DeviceFacts& facts) { return facts.editing; };
-    const Predicate arranging = [](const DeviceFacts& facts) { return facts.editing && !facts.trying && !facts.logic; };
-    const Predicate undoable = [](const DeviceFacts& facts) { return facts.editing && !facts.trying; };
-    add(table, host,
+    const EditorPredicate editorTrying = [](const EditorFacts& facts) { return facts.trying; };
+    const EditorPredicate editorArranging = [](const EditorFacts& facts) { return !facts.trying && !facts.logic; };
+    const EditorPredicate editorSelected = [](const EditorFacts& facts) {
+        return !facts.trying && !facts.logic && facts.selectable;
+    };
+    const EditorPredicate editorUndoable = [](const EditorFacts& facts) { return !facts.trying; };
+    addEditor(table, host,
         {.id = "editor.undo",
          .title = GS_TRANSLATE_NOOP("Commands", "Undo the last edit"),
          .keywords = GS_TRANSLATE_NOOP("Commands", "undo back edit keymap editor"),
          .icon = "undo-2",
-         .scope = CommandScope::Mirror,
          .shortcut = QKeyCombination(Qt::ControlModifier, Qt::Key_Z),
-         .enabled = undoable,
-         .run = [&host](const DeviceFacts& facts) { host.editorAction(facts.serial, QStringLiteral("undo")); }});
-    add(table, host,
+         .enabled = editorUndoable,
+         .run = [&host](const EditorFacts& facts) { host.editorAction(facts.key, QStringLiteral("undo")); }});
+    addEditor(table, host,
         {.id = "editor.redo",
          .title = GS_TRANSLATE_NOOP("Commands", "Redo the edit"),
          .keywords = GS_TRANSLATE_NOOP("Commands", "redo again edit keymap editor"),
          .icon = "redo-2",
-         .scope = CommandScope::Mirror,
          .shortcut = QKeyCombination(Qt::ControlModifier, Qt::Key_Y),
-         .enabled = undoable,
-         .run = [&host](const DeviceFacts& facts) { host.editorAction(facts.serial, QStringLiteral("redo")); }});
-    add(table, host,
+         .enabled = editorUndoable,
+         .run = [&host](const EditorFacts& facts) { host.editorAction(facts.key, QStringLiteral("redo")); }});
+    addEditor(table, host,
         {.id = "editor.delete",
          .title = GS_TRANSLATE_NOOP("Commands", "Delete the selected keys"),
          .keywords = GS_TRANSLATE_NOOP("Commands", "delete remove keys controls keymap editor"),
          .icon = "trash-2",
-         .scope = CommandScope::Mirror,
          .shortcut = QKeyCombination(Qt::Key_Delete),
-         .enabled = arranging,
-         .run = [&host](const DeviceFacts& facts) { host.editorAction(facts.serial, QStringLiteral("delete")); }});
-    add(table, host,
+         .enabled = editorSelected,
+         .run = [&host](const EditorFacts& facts) { host.editorAction(facts.key, QStringLiteral("delete")); }});
+    addEditor(table, host,
         {.id = "editor.duplicate",
          .title = GS_TRANSLATE_NOOP("Commands", "Duplicate the selected keys"),
          .keywords = GS_TRANSLATE_NOOP("Commands", "duplicate copy clone keys controls keymap editor"),
          .icon = "copy",
-         .scope = CommandScope::Mirror,
          .shortcut = QKeyCombination(Qt::ControlModifier, Qt::Key_D),
-         .enabled = arranging,
-         .run = [&host](const DeviceFacts& facts) { host.editorAction(facts.serial, QStringLiteral("duplicate")); }});
-    add(table, host,
+         .enabled = editorSelected,
+         .run = [&host](const EditorFacts& facts) { host.editorAction(facts.key, QStringLiteral("duplicate")); }});
+    addEditor(table, host,
         {.id = "editor.selectAll",
          .title = GS_TRANSLATE_NOOP("Commands", "Select every key"),
          .keywords = GS_TRANSLATE_NOOP("Commands", "select all keys controls keymap editor"),
-         .scope = CommandScope::Mirror,
          .shortcut = QKeyCombination(Qt::ControlModifier, Qt::Key_A),
-         .enabled = arranging,
-         .run = [&host](const DeviceFacts& facts) { host.editorAction(facts.serial, QStringLiteral("selectAll")); }});
-    add(table, host,
+         .enabled = editorArranging,
+         .run = [&host](const EditorFacts& facts) { host.editorAction(facts.key, QStringLiteral("selectAll")); }});
+    addEditor(table, host,
         {.id = "editor.save",
          .title = GS_TRANSLATE_NOOP("Commands", "Save the profile being edited"),
          .keywords = GS_TRANSLATE_NOOP("Commands", "save store keymap profile editor"),
-         .scope = CommandScope::Mirror,
          .shortcut = QKeyCombination(Qt::ControlModifier, Qt::Key_S),
-         .enabled = editing,
-         .run = [&host](const DeviceFacts& facts) { host.editorAction(facts.serial, QStringLiteral("save")); }});
-    add(table, host,
+         .run = [&host](const EditorFacts& facts) { host.editorAction(facts.key, QStringLiteral("save")); }});
+    addEditor(table, host,
         {.id = "editor.playtest",
          .title = GS_TRANSLATE_NOOP("Commands", "Try the key mapping"),
          .checkedTitle = GS_TRANSLATE_NOOP("Commands", "Back to editing the key mapping"),
          .keywords = GS_TRANSLATE_NOOP("Commands", "try test play preview keymap editor"),
          .icon = "gamepad-2",
-         .scope = CommandScope::Mirror,
-         .enabled = editing,
-         .checked = [](const DeviceFacts& facts) { return facts.trying; },
-         .run = [&host](const DeviceFacts& facts) {
-             host.editorAction(facts.serial, facts.trying ? QStringLiteral("edit") : QStringLiteral("try"));
+         .checked = editorTrying,
+         .run = [&host](const EditorFacts& facts) {
+             host.editorAction(facts.key, facts.trying ? QStringLiteral("edit") : QStringLiteral("try"));
          }});
     add(table, host,
         {.id = "device.measureLatency",

@@ -308,7 +308,7 @@ std::vector<GlobalSearch::Entry> GlobalSearch::commandEntries() const
     };
     std::map<QString, std::size_t> groups;
     for (const Command& command : commands->table().all()) {
-        const QString serial = commands->resolve(command, device);
+        const QString serial = commands->resolve(command, Commands::listedTarget(command, device));
         const bool enabled = commands->isEnabled(command.id, serial);
         const bool checked = commands->isChecked(command.id, serial);
         const QString title = commands->title(command.id, serial);
@@ -471,12 +471,14 @@ std::vector<GlobalSearch::Entry> GlobalSearch::recentEntries() const
         return entries;
     }
     std::map<QString, std::size_t> groups;
-    const QString serial = commands->currentDevice();
+    const QString device = commands->currentDevice();
     for (const QString& id : commands->recentCommands()) {
         const Command* command = commands->table().find(id);
         if (command == nullptr) {
             continue;
         }
+        const QString listed = Commands::listedTarget(*command, device);
+        const QString serial = commands->resolve(*command, listed);
         if (command->group.isEmpty()) {
             entries.push_back({.row = {.kind = u"command"_s,
                                        .title = commands->title(id, serial),

@@ -80,8 +80,8 @@ constexpr quint32 kButtonCode = 0x8000'0000U;
 
 }
 
-ShortcutDispatcher::ShortcutDispatcher(Commands& commands, MirrorOf mirrorOf, QObject* parent)
-    : QObject(parent), m_commands(commands), m_mirrorOf(std::move(mirrorOf))
+ShortcutDispatcher::ShortcutDispatcher(Commands& commands, WindowOf windowOf, QObject* parent)
+    : QObject(parent), m_commands(commands), m_windowOf(std::move(windowOf))
 {
 }
 
@@ -103,16 +103,17 @@ bool ShortcutDispatcher::mouseButton(QQuickWindow& window, const QMouseEvent& mo
     if (capture != nullptr && capture->recordsMouse()) {
         return false;
     }
-    const std::optional<QString> mirror = m_mirrorOf ? m_mirrorOf(window) : std::nullopt;
-    const QString id = m_commands.match(keys, mirror ? CommandScope::Mirror : CommandScope::Hub);
+    const WindowTarget windowTarget = m_windowOf ? m_windowOf(window) : WindowTarget{};
+    const QString id = m_commands.match(keys, windowTarget.scope);
     if (id.isEmpty()) {
         return false;
     }
-    const QString serial = mirror.value_or(QString());
-    if (mirror && m_blockedButton && m_blockedButton(serial, mouse.button())) {
+    if (windowTarget.mirror && m_blockedButton && m_blockedButton(windowTarget.device, mouse.button())) {
         return false;
     }
-    const QString target = id == u"app.help" ? (m_topicOf ? m_topicOf(window) : QString()) : serial;
+    const QString target = id == u"app.help" ? (m_topicOf ? m_topicOf(window) : QString())
+                           : m_commands.targetOf(id) == CommandTarget::Editor ? windowTarget.editor
+                                                                              : windowTarget.device;
     if (!m_commands.isEnabled(id, target) || modalOpen(window) || !m_commands.trigger(id, target)) {
         return false;
     }
@@ -153,10 +154,11 @@ bool ShortcutDispatcher::eventFilter(QObject* watched, QEvent* event)
     if (escape && m_escapeHeld && m_escapeHeld(*window)) {
         return false;
     }
-    const std::optional<QString> mirror = m_mirrorOf ? m_mirrorOf(*window) : std::nullopt;
-    const QString id = m_commands.match(Commands::keysOf(*key), mirror ? CommandScope::Mirror : CommandScope::Hub);
+    const WindowTarget windowTarget = m_windowOf ? m_windowOf(*window) : WindowTarget{};
+    const QString id = m_commands.match(Commands::keysOf(*key), windowTarget.scope);
     if (id.isEmpty()) {
-        if (!escape || !mirror || !m_escapeAction || (m_blocked && m_blocked(*mirror, *key))) {
+        if (!escape || !windowTarget.mirror || !m_escapeAction ||
+            (m_blocked && m_blocked(windowTarget.device, *key))) {
             return false;
         }
         const QQuickItem* focus = window->activeFocusItem();
@@ -166,13 +168,14 @@ bool ShortcutDispatcher::eventFilter(QObject* watched, QEvent* event)
         }
         return m_escapeAction(*window);
     }
-    const QString serial = mirror.value_or(QString());
-    if (mirror && m_blocked && m_blocked(serial, *key)) {
+    if (windowTarget.mirror && m_blocked && m_blocked(windowTarget.device, *key)) {
         return false;
     }
-    const QString target = id == u"app.help" ? (m_topicOf ? m_topicOf(*window) : QString()) : serial;
+    const QString target = id == u"app.help" ? (m_topicOf ? m_topicOf(*window) : QString())
+                           : m_commands.targetOf(id) == CommandTarget::Editor ? windowTarget.editor
+                                                                              : windowTarget.device;
     const QQuickItem* focus = window->activeFocusItem();
-    const bool reserved = mirror && passesTyping(id);
+    const bool reserved = windowTarget.mirror && passesTyping(id);
     if (!m_commands.isEnabled(id, target) || insidePopup(focus) || listOpen(focus) || modalOpen(*window) ||
         (!reserved && (typesText(focus, *key) || focusWants(*window, *key))) || !m_commands.trigger(id, target)) {
         return false;

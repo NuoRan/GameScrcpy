@@ -282,12 +282,16 @@ public:
     void setQmlEngine(QQmlEngine* engine);
     void setCompanionPackage(const std::filesystem::path& apk, const std::filesystem::path& metadata);
     void closeWindows();
+    [[nodiscard]] static EditorFacts editorFactsOf(const ProfileEditor& editor, const QString& key);
+    static void applyEditorAction(ProfileEditor& editor, const QString& action, const std::function<void()>& save);
     bool addDemoDevice(const QString& recording, const QString& game = {});
     void setFullScreen(const QString& serial, bool on);
     void setMini(const QString& serial, bool on);
     void showAtActualSize(const QString& serial);
     void setEditing(const QString& serial, bool on);
-    void editorAction(const QString& serial, const QString& action);
+    void editorAction(const QString& key, const QString& action);
+    [[nodiscard]] std::vector<EditorFacts> editors() const;
+    [[nodiscard]] std::optional<EditorFacts> editorFacts(const QString& key) const;
     void setMeasuringLatency(const QString& serial, bool on);
     void setRecording(const QString& serial, bool on);
     void showSystemPanel(const QString& serial, protocol::SystemPanelAction action);

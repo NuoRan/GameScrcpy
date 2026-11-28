@@ -1,12 +1,13 @@
 #pragma once
 
+#include "CommandTable.h"
+
 #include <QKeyEvent>
 #include <QObject>
 #include <QSet>
 #include <QString>
 
 #include <functional>
-#include <optional>
 #include <utility>
 
 class QMouseEvent;
@@ -21,14 +22,20 @@ class ShortcutDispatcher final : public QObject
     Q_OBJECT
 
 public:
-    using MirrorOf = std::function<std::optional<QString>(const QQuickWindow&)>;
+    struct WindowTarget {
+        CommandScope scope = CommandScope::Hub;
+        QString device;
+        QString editor;
+        bool mirror = false;
+    };
+    using WindowOf = std::function<WindowTarget(const QQuickWindow&)>;
     using Blocked = std::function<bool(const QString& serial, const QKeyEvent& key)>;
     using BlockedButton = std::function<bool(const QString& serial, Qt::MouseButton button)>;
     using TopicOf = std::function<QString(const QQuickWindow&)>;
     using EscapeHeld = std::function<bool(const QQuickWindow&)>;
     using EscapeAction = std::function<bool(QQuickWindow&)>;
 
-    ShortcutDispatcher(Commands& commands, MirrorOf mirrorOf, QObject* parent = nullptr);
+    ShortcutDispatcher(Commands& commands, WindowOf windowOf, QObject* parent = nullptr);
 
     void setBlocked(Blocked blocked) { m_blocked = std::move(blocked); }
     void setBlockedButton(BlockedButton blocked) { m_blockedButton = std::move(blocked); }
@@ -43,7 +50,7 @@ private:
     bool mouseButton(QQuickWindow& window, const QMouseEvent& mouse);
 
     Commands& m_commands;
-    MirrorOf m_mirrorOf;
+    WindowOf m_windowOf;
     Blocked m_blocked;
     BlockedButton m_blockedButton;
     TopicOf m_topicOf;
