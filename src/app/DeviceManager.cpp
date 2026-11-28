@@ -1507,38 +1507,92 @@ void DeviceManager::setEditing(const QString& serial, bool on)
     emit mirrorsChanged();
 }
 
-void DeviceManager::editorAction(const QString& serial, const QString& action)
+EditorFacts DeviceManager::editorFactsOf(const ProfileEditor& editor, const QString& key)
 {
-    const int index = indexOf(serial);
-    if (index < 0 || m_rows[static_cast<std::size_t>(index)].mirror == nullptr) {
+    EditorFacts facts;
+    facts.key = key;
+    facts.trying = editor.trying();
+    facts.logic = editor.logicShown();
+    facts.selectable = !editor.selection().isEmpty();
+    return facts;
+}
+
+void DeviceManager::editorAction(const QString& key, const QString& action)
+{
+    for (const Row& row : m_rows) {
+        if (row.mirror == nullptr || row.mirror->editor() == nullptr || mirrorEditorKey(row.serial) != key) {
+            continue;
+        }
+        const QString serial = row.serial;
+        applyEditorAction(*row.mirror->editor(), action, [this, serial] { saveEditing(serial); });
         return;
     }
-    ProfileEditor* editor = m_rows[static_cast<std::size_t>(index)].mirror->editor();
-    if (editor == nullptr) {
+    for (ProfileEditSession* session : m_editWindows.sessions()) {
+        if (session == nullptr || session->editor() == nullptr || windowEditorKey(session->profileId()) != key) {
+            continue;
+        }
+        applyEditorAction(*session->editor(), action, [session] { session->save(); });
         return;
     }
-    if ((action == u"undo" || action == u"redo") && editor->logicShown()) {
-        emit editor->logicActionWanted(action);
+}
+
+std::vector<EditorFacts> DeviceManager::editors() const
+{
+    std::vector<EditorFacts> open;
+    for (const Row& row : m_rows) {
+        if (row.mirror != nullptr && row.mirror->editor() != nullptr) {
+            open.push_back(editorFactsOf(*row.mirror->editor(), mirrorEditorKey(row.serial)));
+        }
+    }
+    for (const ProfileEditSession* session : m_editWindows.sessions()) {
+        const ProfileEditor* editor = session != nullptr ? session->editor() : nullptr;
+        if (editor != nullptr) {
+            open.push_back(editorFactsOf(*editor, windowEditorKey(session->profileId())));
+        }
+    }
+    return open;
+}
+
+std::optional<EditorFacts> DeviceManager::editorFacts(const QString& key) const
+{
+    for (const Row& row : m_rows) {
+        if (row.mirror != nullptr && row.mirror->editor() != nullptr && mirrorEditorKey(row.serial) == key) {
+            return editorFactsOf(*row.mirror->editor(), key);
+        }
+    }
+    for (const ProfileEditSession* session : m_editWindows.sessions()) {
+        if (session == nullptr || session->editor() == nullptr || windowEditorKey(session->profileId()) != key) {
+            continue;
+        }
+        return editorFactsOf(*session->editor(), key);
+    }
+    return std::nullopt;
+}
+
+void DeviceManager::applyEditorAction(ProfileEditor& editor, const QString& action, const std::function<void()>& save)
+{
+    if ((action == u"undo" || action == u"redo") && editor.logicShown()) {
+        emit editor.logicActionWanted(action);
         return;
     }
-    if ((action == u"undo" || action == u"redo") && editor->visionShown()) {
-        emit editor->visionActionWanted(action);
+    if ((action == u"undo" || action == u"redo") && editor.visionShown()) {
+        emit editor.visionActionWanted(action);
         return;
     }
     if (action == u"undo") {
-        editor->undo();
+        editor.undo();
     } else if (action == u"redo") {
-        editor->redo();
+        editor.redo();
     } else if (action == u"delete") {
-        editor->removeSelection();
+        editor.removeSelection();
     } else if (action == u"duplicate") {
-        editor->duplicateSelection();
+        editor.duplicateSelection();
     } else if (action == u"selectAll") {
-        editor->selectAll();
+        editor.selectAll();
     } else if (action == u"save") {
-        saveEditing(serial);
+        save();
     } else if (action == u"try" || action == u"edit") {
-        editor->setTrying(action == u"try");
+        editor.setTrying(action == u"try");
     }
 }
 

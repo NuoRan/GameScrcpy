@@ -187,13 +187,13 @@ std::vector<CommandModel::Row> CommandModel::build() const
         CommandMatch match;
     };
     const QString device = m_target.isEmpty() ? commands->currentDevice() : m_target;
-    const auto nameOf = [commands](const QString& serial) {
-        return serial.isEmpty() ? QString() : commands->device(serial).value(u"name"_s).toString();
+    const auto nameOf = [commands](const QString& target) {
+        return target.isEmpty() ? QString() : commands->device(target).value(u"name"_s).toString();
     };
 
     std::vector<Entry> entries;
     for (const Command& command : commands->table().all()) {
-        const QString serial = commands->resolve(command, device);
+        const QString serial = commands->resolve(command, Commands::listedTarget(command, device));
         const bool enabled = commands->isEnabled(command.id, serial);
         const bool checked = commands->isChecked(command.id, serial);
         const QString title = commands->title(command.id, serial);

@@ -183,15 +183,21 @@ QString commandText(const char* source)
 
 QString scopeText(CommandScope scope)
 {
-    switch (scope) {
-    case CommandScope::Hub:
-        return u"in the main window"_s;
-    case CommandScope::Mirror:
-        return u"in a mirror window"_s;
-    case CommandScope::Global:
-        break;
+    const std::uint8_t bits = scopeBits(scope);
+    const auto has = [bits](CommandScope one) { return (bits & scopeBits(one)) != 0; };
+    if (has(CommandScope::Global)) {
+        return u"in every window"_s;
     }
-    return u"in every window"_s;
+    if (has(CommandScope::Editor) && has(CommandScope::Mirror)) {
+        return u"in a key mapping editor"_s;
+    }
+    if (has(CommandScope::Editor)) {
+        return u"in the profile editor"_s;
+    }
+    if (has(CommandScope::Mirror)) {
+        return u"in a mirror window"_s;
+    }
+    return u"in the main window"_s;
 }
 
 }

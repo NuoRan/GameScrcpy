@@ -77,7 +77,17 @@ bool modifierKey(int key)
 
 bool overlaps(CommandScope a, CommandScope b)
 {
-    return a == CommandScope::Global || b == CommandScope::Global || a == b;
+    return scopesOverlap(a, b);
+}
+
+bool needsTarget(CommandTarget target)
+{
+    return target == CommandTarget::Device || target == CommandTarget::Editor;
+}
+
+bool inDeviceGroup(CommandTarget target)
+{
+    return target == CommandTarget::Device || target == CommandTarget::Editor;
 }
 
 QString keyName(Qt::Key key)
@@ -167,10 +177,16 @@ QString Commands::currentDevice() const
 
 QString Commands::resolve(const Command& command, const QString& target) const
 {
-    if (command.target != CommandTarget::Device) {
-        return {};
+    switch (command.target) {
+    case CommandTarget::Device:
+        return target.isEmpty() ? currentDevice() : target;
+    case CommandTarget::Editor:
+        return target;
+    case CommandTarget::None:
+    case CommandTarget::Topic:
+        break;
     }
-    return target.isEmpty() ? currentDevice() : target;
+    return {};
 }
 
 QStringList Commands::keyCaps(QKeyCombination combination)
@@ -309,12 +325,25 @@ QString Commands::match(QKeyCombination keys, CommandScope window) const
     const auto& commands = m_table.all();
     for (std::size_t i = 0; i < commands.size(); ++i) {
         const Binding& candidate = m_bindings[i];
-        const CommandScope scope = commands[i].scope;
-        if (candidate.active && candidate.keys == keys && (scope == CommandScope::Global || scope == window)) {
+        if (candidate.active && candidate.keys == keys && worksIn(commands[i].scope, window)) {
             return commands[i].id;
         }
     }
     return {};
+}
+
+CommandTarget Commands::targetOf(const QString& id) const
+{
+    const Command* command = m_table.find(id);
+    return command == nullptr ? CommandTarget::None : command->target;
+}
+
+QString Commands::listedTarget(const Command& command, const QString& device)
+{
+    if (device.isEmpty()) {
+        return device;
+    }
+    return command.target == CommandTarget::Editor ? mirrorEditorKey(device) : device;
 }
 
 bool Commands::trigger(const QString& id, const QString& target)
@@ -324,7 +353,7 @@ bool Commands::trigger(const QString& id, const QString& target)
         return false;
     }
     const QString resolved = command->target == CommandTarget::Topic ? target : resolve(*command, target);
-    if (command->target == CommandTarget::Device && resolved.isEmpty()) {
+    if (needsTarget(command->target) && resolved.isEmpty()) {
         return false;
     }
     if (!command->enabled(resolved)) {
@@ -345,7 +374,7 @@ bool Commands::isEnabled(const QString& id, const QString& target) const
         return false;
     }
     const QString resolved = resolve(*command, target);
-    return (command->target != CommandTarget::Device || !resolved.isEmpty()) && command->enabled(resolved);
+    return (!needsTarget(command->target) || !resolved.isEmpty()) && command->enabled(resolved);
 }
 
 bool Commands::isChecked(const QString& id, const QString& target) const
@@ -355,7 +384,7 @@ bool Commands::isChecked(const QString& id, const QString& target) const
         return false;
     }
     const QString resolved = resolve(*command, target);
-    return (command->target != CommandTarget::Device || !resolved.isEmpty()) && command->checked(resolved);
+    return (!needsTarget(command->target) || !resolved.isEmpty()) && command->checked(resolved);
 }
 
 QString Commands::title(const QString& id, const QString& target) const
@@ -403,7 +432,7 @@ std::vector<ShortcutInfo> Commands::shortcutList() const
         const Binding& assigned = m_bindings[i];
         list.push_back({.id = command.id,
                         .title = QCoreApplication::translate("Commands", command.title),
-                        .device = command.target == CommandTarget::Device,
+                        .device = inDeviceGroup(command.target),
                         .keys = assigned.keys,
                         .defaults = command.shortcut,
                         .custom = assigned.user,
@@ -543,7 +572,7 @@ bool Commands::groupCustomized(bool device) const
 {
     const auto& commands = m_table.all();
     for (const Command& command : commands) {
-        if ((command.target == CommandTarget::Device) != device) {
+        if (inDeviceGroup(command.target) != device) {
             continue;
         }
         const std::string id = command.id.toStdString();
@@ -559,7 +588,7 @@ QVariantMap Commands::resetShortcutGroup(bool device, const QString& title)
     ShortcutMap before;
     ShortcutMap keptBefore;
     for (const Command& command : m_table.all()) {
-        if ((command.target == CommandTarget::Device) != device) {
+        if (inDeviceGroup(command.target) != device) {
             continue;
         }
         const std::string id = command.id.toStdString();

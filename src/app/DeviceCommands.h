@@ -59,6 +59,23 @@ struct DeviceFacts {
     bool canForget = false;
 };
 
+struct EditorFacts {
+    QString key;
+    bool trying = false;
+    bool logic = false;
+    bool selectable = false;
+};
+
+[[nodiscard]] inline QString mirrorEditorKey(const QString& serial)
+{
+    return serial.isEmpty() ? QString() : QStringLiteral("mirror/") + serial;
+}
+
+[[nodiscard]] inline QString windowEditorKey(const QString& profileId)
+{
+    return profileId.isEmpty() ? QString() : QStringLiteral("profile/") + profileId;
+}
+
 class DeviceCommandHost
 {
 public:
@@ -66,6 +83,8 @@ public:
 
     [[nodiscard]] virtual std::vector<DeviceFacts> devices() const = 0;
     [[nodiscard]] virtual std::optional<DeviceFacts> device(const QString& serial) const = 0;
+    [[nodiscard]] virtual std::vector<EditorFacts> editors() const { return {}; }
+    [[nodiscard]] virtual std::optional<EditorFacts> editor(const QString&) const { return std::nullopt; }
     [[nodiscard]] virtual bool canRetryAdb() const = 0;
 
     virtual void retryAdb() = 0;
@@ -86,7 +105,7 @@ public:
     virtual void setMini(const QString& serial, bool on) = 0;
     virtual void showAtActualSize(const QString&) {}
     virtual void setEditing(const QString& serial, bool on) = 0;
-    virtual void editorAction(const QString& serial, const QString& action) = 0;
+    virtual void editorAction(const QString& key, const QString& action) = 0;
     virtual void setMeasuringLatency(const QString& serial, bool on) = 0;
     virtual void toggleToolbar(const QString& serial) = 0;
     virtual void setKeymap(const QString& serial, bool on) = 0;

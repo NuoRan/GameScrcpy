@@ -33,6 +33,7 @@ class FakeHost final : public gs::app::DeviceCommandHost
 {
 public:
     std::vector<DeviceFacts> list;
+    std::vector<gs::app::EditorFacts> sessions;
     bool retry = false;
     QStringList calls;
 
@@ -45,7 +46,21 @@ public:
         return list.back();
     }
 
+    gs::app::EditorFacts& open(const QString& key)
+    {
+        gs::app::EditorFacts facts;
+        facts.key = key;
+        sessions.push_back(facts);
+        return sessions.back();
+    }
+
     [[nodiscard]] std::vector<DeviceFacts> devices() const override { return list; }
+    [[nodiscard]] std::vector<gs::app::EditorFacts> editors() const override { return sessions; }
+    [[nodiscard]] std::optional<gs::app::EditorFacts> editor(const QString& key) const override
+    {
+        const auto found = std::ranges::find(sessions, key, &gs::app::EditorFacts::key);
+        return found == sessions.end() ? std::nullopt : std::optional(*found);
+    }
     [[nodiscard]] std::optional<DeviceFacts> device(const QString& serial) const override
     {
         const auto found = std::ranges::find(list, serial, &DeviceFacts::serial);
@@ -552,36 +567,73 @@ TEST_CASE("the Edit/Try switch belongs to the editor, has no default key, and wh
 {
     FakeHost host;
     host.add(QStringLiteral("B")).connected = true;
+    host.open(gs::app::mirrorEditorKey(QStringLiteral("B")));
     Commands commands(host);
     const QString id = QStringLiteral("editor.playtest");
+    const QString key = gs::app::mirrorEditorKey(QStringLiteral("B"));
     const Command* playtest = commands.table().find(id);
     REQUIRE(playtest != nullptr);
-    CHECK(playtest->scope == CommandScope::Mirror);
-    CHECK(playtest->target == gs::app::CommandTarget::Device);
+    CHECK(playtest->scope == gs::app::bothScopes(CommandScope::Mirror, CommandScope::Editor));
+    CHECK(playtest->target == gs::app::CommandTarget::Editor);
     CHECK(playtest->shortcut == QKeyCombination());
-    CHECK_FALSE(commands.isEnabled(id, QStringLiteral("B")));
+    CHECK(commands.isEnabled(id, key));
 
-    host.list.back().editing = true;
-    CHECK(commands.title(id, QStringLiteral("B")) == QStringLiteral("Try the key mapping"));
-    CHECK(commands.trigger(id, QStringLiteral("B")));
-    host.list.back().trying = true;
-    CHECK(commands.isChecked(id, QStringLiteral("B")));
-    CHECK(commands.title(id, QStringLiteral("B")) == QStringLiteral("Back to editing the key mapping"));
+    host.sessions.back().trying = true;
+    CHECK(commands.isChecked(id, key));
+    CHECK(commands.title(id, key) == QStringLiteral("Back to editing the key mapping"));
     for (const char* inert : {"editor.undo", "editor.redo", "editor.delete", "editor.duplicate", "editor.selectAll"}) {
-        CHECK_FALSE_MESSAGE(commands.isEnabled(QString::fromLatin1(inert), QStringLiteral("B")), inert);
+        CHECK_FALSE_MESSAGE(commands.isEnabled(QString::fromLatin1(inert), key), inert);
     }
-    CHECK(commands.isEnabled(QStringLiteral("editor.save"), QStringLiteral("B")));
-    CHECK(commands.trigger(id, QStringLiteral("B")));
-    CHECK(commands.trigger(QStringLiteral("editor.save"), QStringLiteral("B")));
-    host.list.back().trying = false;
-    CHECK(commands.isEnabled(QStringLiteral("editor.undo"), QStringLiteral("B")));
-    host.list.back().logic = true;
-    CHECK(commands.isEnabled(QStringLiteral("editor.undo"), QStringLiteral("B")));
-    CHECK(commands.isEnabled(QStringLiteral("editor.redo"), QStringLiteral("B")));
-    CHECK_FALSE(commands.isEnabled(QStringLiteral("editor.delete"), QStringLiteral("B")));
-    host.list.back().logic = false;
-    CHECK(host.calls == QStringList{QStringLiteral("editor B try"), QStringLiteral("editor B edit"),
-                                    QStringLiteral("editor B save")});
+    CHECK(commands.isEnabled(QStringLiteral("editor.save"), key));
+    CHECK(commands.trigger(id, key));
+    CHECK(commands.trigger(QStringLiteral("editor.save"), key));
+    host.sessions.back().trying = false;
+    CHECK_FALSE(commands.isChecked(id, key));
+    CHECK(commands.title(id, key) == QStringLiteral("Try the key mapping"));
+    CHECK(commands.isEnabled(QStringLiteral("editor.undo"), key));
+    host.sessions.back().logic = true;
+    CHECK(commands.isEnabled(QStringLiteral("editor.undo"), key));
+    CHECK(commands.isEnabled(QStringLiteral("editor.redo"), key));
+    CHECK_FALSE(commands.isEnabled(QStringLiteral("editor.delete"), key));
+    host.sessions.back().logic = false;
+    CHECK_FALSE(commands.isEnabled(QStringLiteral("editor.delete"), key));
+    host.sessions.back().selectable = true;
+    CHECK(commands.isEnabled(QStringLiteral("editor.delete"), key));
+    CHECK(host.calls == QStringList{QStringLiteral("editor mirror/B edit"), QStringLiteral("editor mirror/B save")});
+}
+
+TEST_CASE("R12: an editor session opens and closes on its own, without a device, and its keys name that session alone")
+{
+    FakeHost host;
+    host.add(QStringLiteral("B")).connected = true;
+    Commands commands(host);
+    CHECK_FALSE(commands.trigger(QStringLiteral("editor.delete"), QStringLiteral("profile/aa")));
+
+    host.open(gs::app::windowEditorKey(QStringLiteral("aa")));
+    host.sessions.back().selectable = true;
+    CHECK(commands.isEnabled(QStringLiteral("editor.delete"), QStringLiteral("profile/aa")));
+    CHECK(commands.isEnabled(QStringLiteral("editor.delete"), gs::app::windowEditorKey(QStringLiteral("aa"))));
+    CHECK_FALSE(commands.isEnabled(QStringLiteral("editor.delete"), QStringLiteral("aa")));
+    CHECK(commands.trigger(QStringLiteral("editor.delete"), QStringLiteral("profile/aa")));
+    CHECK(commands.trigger(QStringLiteral("editor.duplicate"), QStringLiteral("profile/aa")));
+    CHECK(commands.trigger(QStringLiteral("editor.selectAll"), QStringLiteral("profile/aa")));
+    CHECK(host.calls == QStringList{QStringLiteral("editor profile/aa delete"),
+                                    QStringLiteral("editor profile/aa duplicate"),
+                                    QStringLiteral("editor profile/aa selectAll")});
+}
+
+TEST_CASE("R12: the command list names an editor of an open mirror window by its session, and leaves it unnamed without one")
+{
+    FakeHost host;
+    host.add(QStringLiteral("B")).connected = true;
+    Commands commands(host);
+    const Command* play = commands.table().find(QStringLiteral("editor.playtest"));
+    REQUIRE(play != nullptr);
+    CHECK(Commands::listedTarget(*play, QStringLiteral("B")) == QStringLiteral("mirror/B"));
+    CHECK(Commands::listedTarget(*play, QString()) == QString());
+    CHECK(commands.targetOf(QStringLiteral("editor.playtest")) == gs::app::CommandTarget::Editor);
+    CHECK(commands.targetOf(QStringLiteral("device.back")) == gs::app::CommandTarget::Device);
+    CHECK(commands.targetOf(QStringLiteral("nowhere")) == gs::app::CommandTarget::None);
 }
 
 TEST_CASE("the next and previous profile belong to the mirror window, have no default keys and need a profile (ADR-0070)")

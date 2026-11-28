@@ -70,6 +70,8 @@ public:
     void setShortcutStore(std::function<void(const ShortcutMap&)> store);
     [[nodiscard]] QKeyCombination shortcut(QStringView id) const;
     [[nodiscard]] QString match(QKeyCombination keys, CommandScope window) const;
+    [[nodiscard]] CommandTarget targetOf(const QString& id) const;
+    [[nodiscard]] static QString listedTarget(const Command& command, const QString& device);
     [[nodiscard]] std::vector<ShortcutInfo> shortcutList() const;
     [[nodiscard]] bool customized() const { return !m_user.empty(); }
 

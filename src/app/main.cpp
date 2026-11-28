@@ -49,6 +49,7 @@
 #include "Notifications.h"
 #include "Recordings.h"
 #include "OfflineNetwork.h"
+#include "ProfileEditSession.h"
 #include "ProfileLibrary.h"
 #include "ProfileExport.h"
 #include "TaskLibrary.h"
@@ -923,16 +924,28 @@ int main(int argc, char* argv[])
     commands.setShortcutStore([&settings](const gs::app::ShortcutMap& shortcuts) { settings.setShortcuts(shortcuts); });
     commands.applyRecentCommands(settings.recentCommands());
     commands.setRecentStore([&settings](const std::vector<std::string>& ids) { settings.setRecentCommands(ids); });
-    gs::app::ShortcutDispatcher shortcutDispatcher(commands, [](const QQuickWindow& window) -> std::optional<QString> {
-        if (const auto* mirror = qobject_cast<const gs::app::MirrorWindow*>(&window); mirror != nullptr) {
-            return mirror->serial();
-        }
-        if (const auto* grid = qobject_cast<const gs::app::GridWindow*>(&window);
-            grid != nullptr && !grid->target().isEmpty()) {
-            return grid->target();
-        }
-        return std::nullopt;
-    });
+    gs::app::ShortcutDispatcher shortcutDispatcher(
+        commands, [](const QQuickWindow& window) -> gs::app::ShortcutDispatcher::WindowTarget {
+            if (const auto* mirror = qobject_cast<const gs::app::MirrorWindow*>(&window); mirror != nullptr) {
+                return {.scope = gs::app::CommandScope::Mirror,
+                        .device = mirror->serial(),
+                        .editor = gs::app::mirrorEditorKey(mirror->serial()),
+                        .mirror = true};
+            }
+            if (const auto* grid = qobject_cast<const gs::app::GridWindow*>(&window);
+                grid != nullptr && !grid->target().isEmpty()) {
+                return {.scope = gs::app::CommandScope::Mirror,
+                        .device = grid->target(),
+                        .editor = gs::app::mirrorEditorKey(grid->target()),
+                        .mirror = true};
+            }
+            if (const auto* session = window.property("session").value<gs::app::ProfileEditSession*>();
+                session != nullptr) {
+                return {.scope = gs::app::CommandScope::Editor,
+                        .editor = gs::app::windowEditorKey(session->profileId())};
+            }
+            return {};
+        });
     shortcutDispatcher.setBlocked(
         [&devices](const QString& serial, const QKeyEvent& key) { return devices.keymapBinds(serial, key); });
     shortcutDispatcher.setBlockedButton([&devices](const QString& serial, Qt::MouseButton button) {

@@ -14,6 +14,8 @@ public:
 
     [[nodiscard]] std::vector<DeviceFacts> devices() const override;
     [[nodiscard]] std::optional<DeviceFacts> device(const QString& serial) const override;
+    [[nodiscard]] std::vector<EditorFacts> editors() const override;
+    [[nodiscard]] std::optional<EditorFacts> editor(const QString& key) const override;
     [[nodiscard]] bool canRetryAdb() const override;
 
     void retryAdb() override;
@@ -34,7 +36,7 @@ public:
     void setMini(const QString& serial, bool on) override;
     void showAtActualSize(const QString& serial) override;
     void setEditing(const QString& serial, bool on) override;
-    void editorAction(const QString& serial, const QString& action) override;
+    void editorAction(const QString& key, const QString& action) override;
     void setMeasuringLatency(const QString& serial, bool on) override;
     void toggleToolbar(const QString& serial) override;
     void setKeymap(const QString& serial, bool on) override;

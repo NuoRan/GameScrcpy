@@ -11,8 +11,29 @@
 
 namespace gs::app {
 
-enum class CommandScope : std::uint8_t { Global, Hub, Mirror };
-enum class CommandTarget : std::uint8_t { None, Device, Topic };
+enum class CommandScope : std::uint8_t { Global = 1, Hub = 2, Mirror = 4, Editor = 8 };
+enum class CommandTarget : std::uint8_t { None, Device, Topic, Editor };
+
+constexpr std::uint8_t scopeBits(CommandScope scope) noexcept
+{
+    return static_cast<std::uint8_t>(scope);
+}
+
+constexpr CommandScope bothScopes(CommandScope a, CommandScope b) noexcept
+{
+    return static_cast<CommandScope>(scopeBits(a) | scopeBits(b));
+}
+
+constexpr bool worksIn(CommandScope set, CommandScope window) noexcept
+{
+    return (scopeBits(set) & (scopeBits(CommandScope::Global) | scopeBits(window))) != 0;
+}
+
+constexpr bool scopesOverlap(CommandScope a, CommandScope b) noexcept
+{
+    return (scopeBits(a) & scopeBits(b)) != 0 || (scopeBits(a) & scopeBits(CommandScope::Global)) != 0 ||
+           (scopeBits(b) & scopeBits(CommandScope::Global)) != 0;
+}
 
 struct Command {
     QString id;

@@ -36,9 +36,16 @@ class FakeHost final : public gs::app::DeviceCommandHost
 {
 public:
     std::vector<DeviceFacts> list;
+    std::vector<gs::app::EditorFacts> sessions;
     QStringList calls;
 
     [[nodiscard]] std::vector<DeviceFacts> devices() const override { return list; }
+    [[nodiscard]] std::vector<gs::app::EditorFacts> editors() const override { return sessions; }
+    [[nodiscard]] std::optional<gs::app::EditorFacts> editor(const QString& key) const override
+    {
+        const auto found = std::ranges::find(sessions, key, &gs::app::EditorFacts::key);
+        return found == sessions.end() ? std::nullopt : std::optional(*found);
+    }
     [[nodiscard]] std::optional<DeviceFacts> device(const QString& serial) const override
     {
         const auto found = std::ranges::find(list, serial, &DeviceFacts::serial);
@@ -169,7 +176,20 @@ struct Fixture {
     FakeHost host;
     Commands commands{host};
     std::optional<QString> mirror;
-    ShortcutDispatcher dispatcher{commands, [this](const QQuickWindow&) { return mirror; }};
+    std::optional<QString> editor;
+    ShortcutDispatcher dispatcher{commands, [this](const QQuickWindow&) {
+                                      ShortcutDispatcher::WindowTarget target;
+                                      if (mirror.has_value()) {
+                                          target.scope = gs::app::CommandScope::Mirror;
+                                          target.device = *mirror;
+                                          target.editor = gs::app::mirrorEditorKey(*mirror);
+                                          target.mirror = true;
+                                      } else if (editor.has_value()) {
+                                          target.scope = gs::app::CommandScope::Editor;
+                                          target.editor = gs::app::windowEditorKey(*editor);
+                                      }
+                                      return target;
+                                  }};
     QQmlEngine engine;
     std::unique_ptr<QQuickWindow> window;
     QStringList requests;
@@ -455,14 +475,17 @@ TEST_CASE("while trying the keys, editor shortcuts reach the window; saving and 
     phone.serial = QStringLiteral("B");
     phone.editing = true;
     fixture.host.list.push_back(phone);
+    gs::app::EditorFacts open;
+    open.key = gs::app::mirrorEditorKey(QStringLiteral("B"));
+    fixture.host.sessions.push_back(open);
     fixture.mirror = QStringLiteral("B");
     fixture.commands.applyUserShortcuts({{"editor.playtest", "F6"}});
 
     fixture.press(Qt::Key_Z, Qt::ControlModifier);
-    CHECK(fixture.host.calls == QStringList{QStringLiteral("editor B undo")});
+    CHECK(fixture.host.calls == QStringList{QStringLiteral("editor mirror/B undo")});
     CHECK(fixture.log().isEmpty());
 
-    fixture.host.list.back().trying = true;
+    fixture.host.sessions.back().trying = true;
     fixture.host.calls.clear();
     fixture.press(Qt::Key_Z, Qt::ControlModifier);
     fixture.press(Qt::Key_Y, Qt::ControlModifier);
@@ -474,8 +497,76 @@ TEST_CASE("while trying the keys, editor shortcuts reach the window; saving and 
 
     fixture.press(Qt::Key_S, Qt::ControlModifier);
     fixture.press(Qt::Key_F6);
-    CHECK(fixture.host.calls == QStringList{QStringLiteral("editor B save"), QStringLiteral("editor B edit")});
+    CHECK(fixture.host.calls == QStringList{QStringLiteral("editor mirror/B save"),
+                                            QStringLiteral("editor mirror/B edit")});
     CHECK(fixture.log().size() == 5);
+}
+
+TEST_CASE("R12: an editor window of its own runs the editing keys on its session, and the hub window leaves them alone")
+{
+    Fixture fixture;
+    gs::app::EditorFacts open;
+    open.key = gs::app::windowEditorKey(QStringLiteral("aa"));
+    open.selectable = true;
+    fixture.host.sessions.push_back(open);
+
+    fixture.editor = QStringLiteral("aa");
+    fixture.press(Qt::Key_Delete);
+    fixture.press(Qt::Key_D, Qt::ControlModifier);
+    CHECK(fixture.host.calls == QStringList{QStringLiteral("editor profile/aa delete"),
+                                            QStringLiteral("editor profile/aa duplicate")});
+    CHECK(fixture.log().isEmpty());
+
+    fixture.host.sessions.back().selectable = false;
+    fixture.host.calls.clear();
+    fixture.press(Qt::Key_Delete);
+    fixture.press(Qt::Key_D, Qt::ControlModifier);
+    CHECK(fixture.host.calls.isEmpty());
+    CHECK(fixture.log().size() == 2);
+
+    fixture.host.sessions.back().logic = true;
+    fixture.press(Qt::Key_A, Qt::ControlModifier);
+    CHECK(fixture.host.calls.isEmpty());
+    fixture.host.sessions.back().logic = false;
+    fixture.press(Qt::Key_A, Qt::ControlModifier);
+    CHECK(fixture.host.calls == QStringList{QStringLiteral("editor profile/aa selectAll")});
+
+    fixture.host.sessions.back().trying = true;
+    fixture.host.calls.clear();
+    fixture.press(Qt::Key_S, Qt::ControlModifier);
+    fixture.press(Qt::Key_Z, Qt::ControlModifier);
+    CHECK(fixture.host.calls == QStringList{QStringLiteral("editor profile/aa save")});
+
+    fixture.host.sessions.back().trying = false;
+    fixture.press(Qt::Key_Z, Qt::ControlModifier);
+    fixture.press(Qt::Key_Y, Qt::ControlModifier);
+    CHECK(fixture.host.calls == QStringList{QStringLiteral("editor profile/aa save"),
+                                            QStringLiteral("editor profile/aa undo"),
+                                            QStringLiteral("editor profile/aa redo")});
+    CHECK(fixture.log().size() == 4);
+}
+
+TEST_CASE("R12: the editing keys stay out of a window that is neither a mirror nor an editor, and out of a session that is not open")
+{
+    Fixture fixture;
+    gs::app::EditorFacts open;
+    open.key = gs::app::mirrorEditorKey(QStringLiteral("B"));
+    open.selectable = true;
+    fixture.host.sessions.push_back(open);
+
+    fixture.press(Qt::Key_Delete);
+    CHECK(fixture.host.calls.isEmpty());
+    CHECK(fixture.log().size() == 1);
+
+    fixture.editor = QStringLiteral("missing");
+    fixture.press(Qt::Key_Delete);
+    CHECK(fixture.host.calls.isEmpty());
+    CHECK(fixture.log().size() == 2);
+
+    fixture.editor = QStringLiteral("B");
+    fixture.press(Qt::Key_Delete);
+    CHECK(fixture.host.calls.isEmpty());
+    CHECK(fixture.log().size() == 3);
 }
 
 TEST_CASE("F1 asks for the help article of the window it is pressed in and stays with the game when the profile binds it (ADR-0090)")
