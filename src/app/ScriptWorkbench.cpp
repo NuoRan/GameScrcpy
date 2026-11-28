@@ -1727,8 +1727,8 @@ int ScriptWorkbench::adopt(ScriptDocument* document, const QString& clean)
     connect(document, &ScriptDocument::dirtyChanged, this, &ScriptWorkbench::dirtyChanged);
     m_documents.append(document);
     emit documentsChanged();
-    m_readDone = true;
     if (!m_openingPrepared) {
+        m_readDone = true;
         noteOpening();
     }
     watch();
@@ -2126,10 +2126,10 @@ void ScriptWorkbench::debug(bool on)
         return;
     }
     if (on && !debugReadyOf(m_openingComplete, m_canRun, !m_task.isEmpty(), m_debugging)) {
-        if (m_openingComplete) {
-            emit notify(m_task.isEmpty() ? m_runNote : tr("Tasks are debugged from their logic once they are running"),
-                        QStringLiteral("warn"));
-        }
+        const QString why = !m_task.isEmpty()   ? tr("Tasks are debugged from their logic once they are running")
+                            : !m_openingComplete ? tr("The logic is still opening")
+                                                 : m_runNote;
+        emit notify(why, QStringLiteral("warn"));
         return;
     }
     if (on) {
@@ -3071,7 +3071,6 @@ void ScriptWorkbench::refreshPhones()
     }
     refreshRun();
     followRecording();
-    noteOpening();
 }
 
 void ScriptWorkbench::refreshRun()
