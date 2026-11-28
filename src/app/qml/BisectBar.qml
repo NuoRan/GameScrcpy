@@ -65,9 +65,12 @@ T.Pane {
     Accessible.name: bar.heading
     Accessible.description: bar.message
 
-    background: Rectangle {
-        radius: Theme.radius.lg
-        color: bar.outcome === "found" || bar.answering ? Theme.glass.bannerWarn : Theme.glass.bannerInfo
+    background: PopupSurface {
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radius.lg
+            color: bar.outcome === "found" || bar.answering ? Theme.glass.bannerWarn : Theme.glass.bannerInfo
+        }
     }
 
     contentItem: RowLayout {
