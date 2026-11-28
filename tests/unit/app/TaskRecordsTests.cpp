@@ -945,14 +945,22 @@ TEST_CASE("R12: records that were never cleared cannot be restored, and a clear 
 
     TaskRecords fresh(pathOf(root));
     fresh.setTrash(&trash);
-    CHECK(fresh.summariesOf(QStringLiteral("farm")).size() == 1);
+    CHECK(fresh.runs()->count() == 0);
     CHECK(undo.count() == 0);
     CHECK(undo.undo(QString{}) == QStringLiteral("undo.unknown"));
 
-    CHECK(fresh.clearAll());
+    const QString done = fresh.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
+                                     QStringLiteral("A"), now - 500);
+    REQUIRE_FALSE(done.isEmpty());
+    fresh.end(done, QStringLiteral("done"), {}, {}, {}, {});
+    TaskRecords later(pathOf(root));
+    later.setTrash(&trash);
+    REQUIRE(later.summariesOf(QStringLiteral("farm")).size() == 1);
+    CHECK(undo.count() == 0);
+    CHECK(later.clearAll());
     REQUIRE(undo.count() == 1);
     CHECK(undo.undo(undo.latest().value(QStringLiteral("id")).toString()).isEmpty());
-    CHECK(fresh.summariesOf(QStringLiteral("farm")).size() == 1);
+    CHECK(later.summariesOf(QStringLiteral("farm")).size() == 1);
 }
 
 TEST_CASE("R12: runs kept by the task page's clear come back through its own undo, and the records offer no second "
