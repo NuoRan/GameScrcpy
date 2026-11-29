@@ -205,7 +205,7 @@ Item {
         codeMenu.position = position
         codeMenu.target = editor.document.referenceAt(position)
         const spot = edit.mapToItem(editor, at.x, at.y)
-        codeMenu.popup(spot.x, spot.y)
+        codeMenu.openAt(editor, spot.x, spot.y)
     }
 
     FontMetrics {
