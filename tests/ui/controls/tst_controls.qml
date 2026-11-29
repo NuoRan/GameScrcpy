@@ -2726,15 +2726,23 @@ Item {
         name: "LazyEffects"
         when: windowShown
 
+        function hasSoftShadow(item) {
+            for (let index = 0; index < item.children.length; ++index) {
+                if (item.children[index].objectName === "softShadow")
+                    return true
+            }
+            return false
+        }
+
         function test_R12_shadowsWaitUntilTheyAreVisible() {
             const holder = createTemporaryQmlObject(
                 'import QtQuick\nimport GameScrcpy.Controls\nItem { width: 80; height: 80\n'
                 + '  Shadows { objectName: "lazyShadows"; visible: false; anchors.fill: parent\n'
                 + '    specs: [{ color: "#000000", blur: 4, spread: 0, y: 1 }] } }', root)
             const shadows = findChild(holder, "lazyShadows")
-            compare(findChild(shadows, "softShadow"), null)
+            verify(!hasSoftShadow(shadows))
             shadows.visible = true
-            tryVerify(() => findChild(shadows, "softShadow") !== null, 5000)
+            tryVerify(() => hasSoftShadow(shadows), 5000)
             holder.destroy()
         }
 
