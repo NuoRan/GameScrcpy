@@ -128,10 +128,37 @@ Item {
             tryVerify(() => heading("first") !== null)
             const count = view().count
             verify(count > 1)
-            HelpLibrary.articles = ({})
-            compare(view().count, count)
             page.open("")
+            compare(page.current, "")
             compare(view().count, count)
+        }
+
+        function test_R12_theArticleLeavesThePageWhenTheLibraryDropsIt() {
+            page.open("guide#late")
+            tryVerify(() => nearTop(heading("late")))
+            compare(page.section, "late")
+            const count = view().count
+            HelpLibrary.articles = ({ a: tabbed("en") })
+            HelpLibrary.contents = [{ kind: "group", label: "Guides" }, { kind: "article", slug: "a", title: "Article A" }]
+            HelpLibrary.directory = [{ kind: "group", label: "Guides" }, { kind: "article", slug: "a", title: "Article A" }]
+            compare(page.current, "")
+            compare(page.section, "")
+            compare(page.pendingAnchor, "")
+            verify(page.pendingTarget === null)
+            verify(!view().visible)
+            verify(findChild(page, "helpHomeView").visible)
+            compare(view().count, count)
+        }
+
+        function test_R12_switchingLanguageKeepsTheSameArticle() {
+            page.open("a")
+            tryVerify(() => heading("k") !== null)
+            HelpLibrary.language = "xx"
+            HelpLibrary.contents = [{ kind: "group", label: "Guides" }, { kind: "article", slug: "a", title: "Article A" }]
+            HelpLibrary.directory = [{ kind: "group", label: "Guides" }, { kind: "article", slug: "a", title: "Article A" }]
+            compare(page.current, "a")
+            verify(view().visible)
+            tryVerify(() => heading("j") !== null)
         }
 
         function test_R12_aTopicOpenedWhileHiddenIsShownAtItsSection() {

@@ -141,6 +141,12 @@ Item {
         articleView.showItem(target)
     }
 
+    function leaveMissingArticle() {
+        if (!page.reading || HelpLibrary.contains(page.current))
+            return
+        page.open("")
+    }
+
     function shownIn(item: Item): bool {
         let node = item
         while (node !== null && node !== undefined) {
@@ -527,5 +533,13 @@ Item {
             page.settleAnchor()
         }
         onHeightChanged: page.settleAnchor()
+    }
+
+    Connections {
+        target: HelpLibrary
+
+        function onContentsChanged() {
+            page.leaveMissingArticle()
+        }
     }
 }
