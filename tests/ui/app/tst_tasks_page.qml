@@ -38,6 +38,13 @@ Item {
             return item
         }
 
+        function demoTask(): var {
+            return { id: "demo", name: "Demo task", folder: "demo", phones: [], schedule: "manual", time: "",
+                     days: [], onError: "stop", wake: false, sleepAfter: false, blueprint: false,
+                     entry: "task.gsbp", entries: ["task.gsbp"], entryClash: false, params: [], readOnly: false,
+                     extension: "", profile: "", exampleNote: "" }
+        }
+
         function init() {
             failOnWarning(/.?/)
             test.reset()
@@ -79,7 +86,7 @@ Item {
         }
 
         function test_R12_aTaskCardIsChosenFromTheKeyboard() {
-            TaskLibrary.tasks = [{ id: "demo", name: "Demo task", schedule: "manual", phones: [] }]
+            TaskLibrary.tasks = [test.demoTask()]
             const card = findChild(test.page, "taskCard")
             verify(card !== null)
             verify(card.activeFocusOnTab)
@@ -90,7 +97,7 @@ Item {
         }
 
         function test_R12_aTaskCardsMenuOpensFromTheKeyboard() {
-            TaskLibrary.tasks = [{ id: "demo", name: "Demo task", schedule: "manual", phones: [] }]
+            TaskLibrary.tasks = [test.demoTask()]
             const card = findChild(test.page, "taskCard")
             verify(card !== null)
             card.forceActiveFocus()
@@ -99,12 +106,13 @@ Item {
             keyClick(Qt.Key_Menu)
             tryVerify(() => menu.opened)
             menu.close()
+            tryVerify(() => !menu.visible)
             keyClick(Qt.Key_F10, Qt.ShiftModifier)
             tryVerify(() => menu.opened)
         }
 
         function test_R12_aTaskCardsKeyboardMenuOpensOnTheCardNotAtTheMouse() {
-            TaskLibrary.tasks = [{ id: "demo", name: "Demo task", schedule: "manual", phones: [] }]
+            TaskLibrary.tasks = [test.demoTask()]
             const card = findChild(test.page, "taskCard")
             verify(card !== null)
             const menu = findChild(test.page, "taskMenu")
@@ -122,7 +130,7 @@ Item {
         }
 
         function test_R12_aRecentRunRowOpensItsRunsFromTheKeyboard() {
-            TaskLibrary.tasks = [{ id: "demo", name: "Demo task", schedule: "manual", phones: [] }]
+            TaskLibrary.tasks = [test.demoTask()]
             DeviceManager.taskHistory = [{ task: "demo", name: "Demo task", phone: "Pixel 8",
                                            whenMs: new Date(2026, 4, 20, 9, 5, 0, 0).getTime(),
                                            result: "done", durationMs: 65000 }]
@@ -134,12 +142,12 @@ Item {
             verify(!dialog.opened)
             row.forceActiveFocus()
             keyClick(Qt.Key_Return)
-            verify(dialog.opened)
+            tryVerify(() => dialog.opened)
             compare(dialog.taskId, "demo")
         }
 
         function test_R12_aHistoryRowOffersTheRunRecordItKept() {
-            TaskLibrary.tasks = [{ id: "demo", name: "Demo task", schedule: "manual", phones: [] }]
+            TaskLibrary.tasks = [test.demoTask()]
             TaskRecords.stepsOf = {
                 "run-1": {
                     steps: [{ name: "Open the game", durationMs: 4000, result: "done", message: "", frame: "" },
@@ -165,7 +173,7 @@ Item {
             compare(opens.length, 1)
             compare(opens[0].runId, "run-1")
             compare(TaskRecords.steps.count, 2)
-            verify(findChild(card, "taskRunStep") !== null)
+            verify(findChild(card.contentItem, "taskRunStep") !== null)
             compare(findChild(card, "taskRunCardResult").text, "Failed")
             verify(findChild(card, "taskRunCardWhere").text.endsWith("The tap missed"))
             verify(findChild(card, "taskRunCardTitle").text.startsWith("Demo task · "))
@@ -175,6 +183,7 @@ Item {
         }
 
         function test_R12_aHistoryRowWithoutAStoredRunOffersNoRunEntry() {
+            TaskLibrary.tasks = [test.demoTask()]
             DeviceManager.taskHistory = [{ task: "demo", name: "Demo task", phone: "Pixel 8", whenMs: Date.now(),
                                            result: "done", durationMs: 65000 }]
             let entry = findChild(test.page, "historyRunEntry")
