@@ -110,6 +110,12 @@ qreal PlainTextDocumentLayout::blockWidth(int blockNumber) const
     return m_blocks.value(blockNumber).width;
 }
 
+qreal PlainTextDocumentLayout::blockBaseline(int blockNumber) const
+{
+    ensureLayout();
+    return m_blocks.value(blockNumber).baseline;
+}
+
 qreal PlainTextDocumentLayout::contentWidth() const
 {
     ensureLayout();
@@ -240,12 +246,19 @@ void PlainTextDocumentLayout::relayout() const
         layout->endLayout();
         y = std::max(y, blockBottom);
 
+        qreal baseline = 0;
+        if (layout->lineCount() > 0) {
+            const QTextLine firstLine = layout->lineAt(0);
+            baseline = layout->position().y() + firstLine.y() + firstLine.ascent();
+        }
+
         BlockRecord record;
         record.block = block;
         record.text = layout->boundingRect().translated(layout->position());
         record.top = blockTop;
         record.height = y - blockTop;
         record.width = std::max(record.text.width(), blockWidest);
+        record.baseline = baseline;
         m_blocks.insert(block.blockNumber(), record);
     }
 

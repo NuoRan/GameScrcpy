@@ -160,6 +160,37 @@ TEST_CASE("R12: a fixed line height block keeps its height with the plain layout
     CHECK(layout->blockHeight(1) == doctest::Approx(plainSecond.height()));
 }
 
+TEST_CASE("R12: block baselines follow the first line after gaps")
+{
+    QTextDocument document;
+    fill(document);
+    auto* layout = new PlainTextDocumentLayout(&document);
+    document.setDocumentLayout(layout);
+
+    QTextBlockFormat fixed;
+    fixed.setLineHeight(30, QTextBlockFormat::FixedHeight);
+    for (int number = 0; number < document.blockCount(); ++number) {
+        QTextCursor cursor(document.findBlockByNumber(number));
+        cursor.setBlockFormat(fixed);
+    }
+    layout->setTopGaps({{1, 12}});
+
+    qreal expectedOffset = 0;
+    for (int number = 0; number < document.blockCount(); ++number) {
+        const QTextBlock block = document.findBlockByNumber(number);
+        const qreal baseline = layout->blockBaseline(number);
+        REQUIRE(block.layout() != nullptr);
+        REQUIRE(block.layout()->lineCount() > 0);
+        const QTextLine line = block.layout()->lineAt(0);
+        const qreal actual = block.layout()->position().y() + line.y() + line.ascent();
+        CHECK(baseline == doctest::Approx(actual));
+        if (number == 0)
+            expectedOffset = baseline - layout->blockTop(number);
+        CHECK(baseline - layout->blockTop(number) == doctest::Approx(expectedOffset));
+    }
+    CHECK(layout->blockBaseline(99) == doctest::Approx(0));
+}
+
 TEST_CASE("R12: a click in the gap lands at the start of the next block")
 {
     QTextDocument document;

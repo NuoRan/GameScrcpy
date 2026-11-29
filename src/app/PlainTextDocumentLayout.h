@@ -32,6 +32,7 @@ public:
     [[nodiscard]] qreal blockTop(int blockNumber) const;
     [[nodiscard]] qreal blockHeight(int blockNumber) const;
     [[nodiscard]] qreal blockWidth(int blockNumber) const;
+    [[nodiscard]] qreal blockBaseline(int blockNumber) const;
     [[nodiscard]] qreal contentWidth() const;
 
     void draw(QPainter* painter, const PaintContext& context) override;
@@ -50,6 +51,7 @@ private:
         qreal top = 0;
         qreal height = 0;
         qreal width = 0;
+        qreal baseline = 0;
     };
 
     void ensureLayout() const;

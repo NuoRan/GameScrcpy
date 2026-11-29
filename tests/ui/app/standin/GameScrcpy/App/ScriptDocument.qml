@@ -33,6 +33,7 @@ QtObject {
             if (index > 0)
                 top += Number(document.lineGaps[String(index)] ?? 0)
             geometry.push({ line: index + 1, top: top, height: document.codeLineHeight,
+                            baseline: top + document.codeLineHeight * 0.8,
                             width: Math.max(0, rows[index].length * 7) })
             top += document.codeLineHeight
         }
