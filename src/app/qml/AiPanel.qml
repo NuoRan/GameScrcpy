@@ -663,13 +663,20 @@ Item {
 
         T.ScrollBar.vertical: ScrollBar {}
 
+        Timer {
+            id: followEnd
+
+            interval: 0
+            onTriggered: messages.positionViewAtEnd()
+        }
+
         onCountChanged: {
             if (messages.follow)
-                Qt.callLater(() => messages.positionViewAtEnd())
+                followEnd.restart()
         }
         onContentHeightChanged: {
             if (messages.follow)
-                Qt.callLater(() => messages.positionViewAtEnd())
+                followEnd.restart()
         }
         onMovingChanged: {
             if (!messages.moving)
