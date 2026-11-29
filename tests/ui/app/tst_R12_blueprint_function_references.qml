@@ -127,6 +127,19 @@ Item {
             compare(hint.y + hint.height, findChild(root.editor, "code").y + root.editor.lineTop(3))
         }
 
+        function childrenNamed(item, name) {
+            const found = []
+            const stack = [item]
+            while (stack.length > 0) {
+                const next = stack.pop()
+                if (next.objectName === name)
+                    found.push(next)
+                for (const child of next.children)
+                    stack.push(child)
+            }
+            return found
+        }
+
         function test_R12_lineNumbersSitOnTheCodeBaseline() {
             doc.blueprintData = { count: 0, functionCount: 0, name: "", functions: [], places: [], more: 0 }
             root.editor.refreshBlueprintReferences()
@@ -139,8 +152,8 @@ Item {
             tryVerify(() => root.editor.lineGroups().length === 2)
 
             const groups = root.editor.lineGroups()
-            tryVerify(() => findChildren(root.editor, "lineNumberGroup").length === groups.length)
-            const numbers = findChildren(root.editor, "lineNumberGroup")
+            tryVerify(() => childrenNamed(root.editor, "lineNumberGroup").length === groups.length)
+            const numbers = childrenNamed(root.editor, "lineNumberGroup")
             compare(numbers.length, groups.length)
             numbers.sort((left, right) => left.y - right.y)
             let line = 1
@@ -158,6 +171,7 @@ Item {
                 line += group.lines
             }
 
+            code.text = doc.body
             code.forceActiveFocus()
             code.cursorPosition = doc.positionOf(3, 1)
             tryVerify(() => code.activeFocus)
