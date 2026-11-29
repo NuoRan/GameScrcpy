@@ -173,7 +173,7 @@ Item {
             compare(opens.length, 1)
             compare(opens[0].runId, "run-1")
             compare(TaskRecords.steps.count, 2)
-            verify(findChild(card, "taskRunStep") !== null)
+            verify(findChild(card.contentItem, "taskRunStep") !== null)
             compare(findChild(card, "taskRunCardResult").text, "Failed")
             verify(findChild(card, "taskRunCardWhere").text.endsWith("The tap missed"))
             verify(findChild(card, "taskRunCardTitle").text.startsWith("Demo task · "))
