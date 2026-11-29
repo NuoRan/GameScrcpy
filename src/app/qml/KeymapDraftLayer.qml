@@ -14,6 +14,14 @@ Item {
     property rect surface: Qt.rect(0, 0, width, height)
     property bool active: true
 
+    readonly property rect drop: {
+        const left = Math.max(stage.x, surface.x)
+        const top = Math.max(stage.y, surface.y)
+        const right = Math.min(stage.x + stage.width, surface.x + surface.width)
+        const bottom = Math.min(stage.y + stage.height, surface.y + surface.height)
+        return Qt.rect(left, top, Math.max(0, right - left), Math.max(0, bottom - top))
+    }
+
     readonly property var draftData: {
         if (editor === null || stage.width <= 0)
             return ({ revision: -1, guesses: -1, drafts: [] })
@@ -39,12 +47,17 @@ Item {
 
             readonly property real ring: Math.max(keycap.width + 2 * (Theme.space.xs + Theme.size.focusRing),
                                                   2 * Math.max(modelData.rx, modelData.ry))
-            readonly property point center: Qt.point(draftLayer.stage.x + modelData.x + moved.x,
-                                                     draftLayer.stage.y + modelData.y + moved.y)
-            readonly property bool onSurface: center.x >= draftLayer.surface.x
-                                              && center.x <= draftLayer.surface.x + draftLayer.surface.width
-                                              && center.y >= draftLayer.surface.y
-                                              && center.y <= draftLayer.surface.y + draftLayer.surface.height
+            readonly property point home: Qt.point(draftLayer.stage.x + modelData.x,
+                                                   draftLayer.stage.y + modelData.y)
+            readonly property point center: Qt.point(home.x + moved.x, home.y + moved.y)
+            readonly property bool onSurface: center.x >= draftLayer.drop.x
+                                              && center.x <= draftLayer.drop.x + draftLayer.drop.width
+                                              && center.y >= draftLayer.drop.y
+                                              && center.y <= draftLayer.drop.y + draftLayer.drop.height
+            readonly property bool reachable: home.x >= draftLayer.drop.x
+                                              && home.x <= draftLayer.drop.x + draftLayer.drop.width
+                                              && home.y >= draftLayer.drop.y
+                                              && home.y <= draftLayer.drop.y + draftLayer.drop.height
 
             objectName: "keymapDraft"
             x: draftLayer.stage.x + modelData.x + moved.x - ring / 2
@@ -84,7 +97,7 @@ Item {
             MouseArea {
                 objectName: "keymapDraftHandle"
                 anchors.fill: parent
-                enabled: draftLayer.active && draft.onSurface
+                enabled: draftLayer.active && draft.reachable
                 preventStealing: true
                 cursorShape: draft.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                 onPressed: mouse => {
@@ -96,16 +109,7 @@ Item {
                         return
                     const at = mapToItem(draftLayer, mouse.x, mouse.y)
                     draft.dragging = true
-                    const moved = Qt.point(at.x - draft.pressAt.x, at.y - draft.pressAt.y)
-                    const center = Qt.point(draftLayer.stage.x + draft.modelData.x + moved.x,
-                                            draftLayer.stage.y + draft.modelData.y + moved.y)
-                    const inside = Qt.point(Math.max(draftLayer.surface.x,
-                                                    Math.min(center.x, draftLayer.surface.x
-                                                             + draftLayer.surface.width)),
-                                            Math.max(draftLayer.surface.y,
-                                                     Math.min(center.y, draftLayer.surface.y
-                                                              + draftLayer.surface.height)))
-                    draft.moved = Qt.point(moved.x + inside.x - center.x, moved.y + inside.y - center.y)
+                    draft.moved = Qt.point(at.x - draft.pressAt.x, at.y - draft.pressAt.y)
                 }
                 onReleased: {
                     if (draft.dragging && draft.onSurface)
