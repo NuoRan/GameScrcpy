@@ -286,7 +286,7 @@ device.launch(packageName: string, options?: LaunchOptions): boolean
 
 | Parameter | Type | Description |
 |---|---|---|
-| `packageName` | `string` | The app's package name, such as "com.tencent.tmgp.pubgmhd". |
+| `packageName` | `string` | The app's package name, such as "com.example.game". |
 | `options` (optional) | `LaunchOptions` | Whether to stop the app first. |
 
 Returns `boolean`. stable since API 1.

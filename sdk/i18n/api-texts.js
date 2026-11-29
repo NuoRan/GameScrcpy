@@ -649,7 +649,7 @@ QT_TRANSLATE_NOOP("ScriptApi", "The text to type into the focused box on the pho
 QT_TRANSLATE_NOOP("ScriptApi", "Pass shorter text.");
 QT_TRANSLATE_NOOP("ScriptApi", "the text is not a string or is longer than 65536 bytes");
 QT_TRANSLATE_NOOP("ScriptApi", "Starts an app on the phone; false when the phone cannot be asked now.");
-QT_TRANSLATE_NOOP("ScriptApi", "The app's package name, such as \"com.tencent.tmgp.pubgmhd\".");
+QT_TRANSLATE_NOOP("ScriptApi", "The app's package name, such as \"com.example.game\".");
 QT_TRANSLATE_NOOP("ScriptApi", "Whether to stop the app first.");
 QT_TRANSLATE_NOOP("ScriptApi", "Turns the phone's screen off while mirroring goes on.");
 QT_TRANSLATE_NOOP("ScriptApi", "Turns the phone's screen back on.");

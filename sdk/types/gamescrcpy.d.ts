@@ -3123,7 +3123,7 @@ declare namespace device {
 
     /**
      * Starts an app on the phone; false when the phone cannot be asked now.
-     * @param packageName The app's package name, such as "com.tencent.tmgp.pubgmhd".
+     * @param packageName The app's package name, such as "com.example.game".
      * @param options Whether to stop the app first.
      * @throws GS-API-011 when the name is not a string or is empty. Pass a name.
      * @since 1 (stable)
