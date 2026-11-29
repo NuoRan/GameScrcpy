@@ -6,7 +6,19 @@
 #include <QSizeF>
 #include <QTextBlock>
 
+class QTextDocument;
+
 namespace gs::app {
+
+class PlainTextDocumentLayout;
+
+struct PlainTextLayoutInstall {
+    PlainTextDocumentLayout* layout = nullptr;
+    bool blockConnected = false;
+    bool sizeUpdated = false;
+};
+
+[[nodiscard]] PlainTextLayoutInstall installPlainTextLayout(QTextDocument& text);
 
 class PlainTextDocumentLayout final : public QAbstractTextDocumentLayout
 {

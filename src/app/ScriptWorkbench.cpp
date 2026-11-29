@@ -42,7 +42,6 @@
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickTextDocument>
-#include <QQuickTextEdit>
 #include <QQuickWindow>
 #include <QRegularExpression>
 #include <QSizeF>
@@ -516,7 +515,7 @@ void ScriptDocument::replaceText(const QString& text)
     emit dirtyChanged();
     emit marksChanged();
     emit textChanged();
-    emit lineGeometryChanged();
+    publishLineGeometry();
 }
 
 void ScriptDocument::setCodeLineHeight(int height)
@@ -530,7 +529,7 @@ void ScriptDocument::setCodeLineHeight(int height)
         applyEditorLineHeight(*m_edit, m_codeLineHeight);
     }
     emit codeLineHeightChanged();
-    emit lineGeometryChanged();
+    publishLineGeometry();
 }
 
 bool ScriptDocument::edit(std::span<const TextChange> changes)
@@ -607,37 +606,19 @@ void ScriptDocument::attach(QQuickTextDocument* document)
     if (m_edit != nullptr) {
         disconnect(m_edit.data(), nullptr, this, nullptr);
     }
-    delete m_highlighter.data();
-    m_highlighter = nullptr;
-    QObject* host = text->parent();
-    auto* own = new QTextDocument(host != nullptr ? host : static_cast<QObject*>(document));
-    own->setDefaultFont(text->defaultFont());
-    own->setDocumentMargin(text->documentMargin());
-    own->setPageSize(text->pageSize());
-    own->setTextWidth(text->textWidth());
-    own->setDefaultTextOption(text->defaultTextOption());
-    own->setUndoRedoEnabled(text->isUndoRedoEnabled());
-    own->setBaseUrl(text->baseUrl());
-    auto* layout = new PlainTextDocumentLayout(own);
-    own->setDocumentLayout(layout);
-    own->setPlainText(m_text);
-    applyEditorLineHeight(*own, m_codeLineHeight);
-    own->setModified(false);
-    own->clearUndoRedoStacks();
-    document->setTextDocument(own);
-    if (auto* edit = qobject_cast<QQuickTextEdit*>(host)) {
-        connect(own, &QTextDocument::undoAvailable, edit, &QQuickTextEdit::canUndoChanged);
-        connect(own, &QTextDocument::redoAvailable, edit, &QQuickTextEdit::canRedoChanged);
-        QMetaObject::invokeMethod(edit, "updateSize", Qt::QueuedConnection);
-    }
-    m_edit = own;
-    m_layout = layout;
+    m_edit = text;
+    text->setPlainText(m_text);
+    applyEditorLineHeight(*text, m_codeLineHeight);
+    text->setModified(false);
+    text->clearUndoRedoStacks();
+    m_layout = installPlainTextLayout(*text).layout;
     if (script()) {
-        m_highlighter = new ScriptHighlighter(own);
+        m_highlighter = new ScriptHighlighter(text);
         m_highlighter->setColors(m_bench.colors());
     }
-    connect(own, &QTextDocument::contentsChanged, this, &ScriptDocument::follow);
-    layout->setTopGaps(m_lineGaps);
+    connect(text, &QTextDocument::contentsChanged, this, &ScriptDocument::follow);
+    m_layout->setTopGaps(m_lineGaps);
+    m_lineGeometry = lineGeometry();
     emit lineGeometryChanged();
 }
 
@@ -651,6 +632,9 @@ void ScriptDocument::follow()
     text.replace(QChar(QChar::ParagraphSeparator), QChar(u'\n'));
     text.replace(QChar(QChar::LineSeparator), QChar(u'\n'));
     m_text = std::move(text);
+    if (blueprint()) {
+        m_bench.noteBlueprintChanged();
+    }
     if (wasDirty != dirty()) {
         emit dirtyChanged();
     }
@@ -658,6 +642,16 @@ void ScriptDocument::follow()
         emit marksChanged();
     }
     emit textChanged();
+    publishLineGeometry();
+}
+
+void ScriptDocument::publishLineGeometry()
+{
+    QVariantList next = lineGeometry();
+    if (next == m_lineGeometry) {
+        return;
+    }
+    m_lineGeometry = std::move(next);
     emit lineGeometryChanged();
 }
 
@@ -705,10 +699,7 @@ void ScriptDocument::setLineGaps(const QVariantMap& gaps)
     if (m_layout != nullptr) {
         m_layout->setTopGaps(m_lineGaps);
     }
-    emit lineGeometryChanged();
-    if (m_edit != nullptr && m_edit->parent() != nullptr) {
-        QMetaObject::invokeMethod(m_edit->parent(), "updateSize", Qt::QueuedConnection);
-    }
+    publishLineGeometry();
 }
 
 int ScriptDocument::lineOf(int position) const
@@ -977,6 +968,8 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
     m_settle.setInterval(kSettleMs);
     m_settle.setSingleShot(true); // source-rule-allow R9: a debounce; editors write a file in several steps
     connect(&m_settle, &QTimer::timeout, this, &ScriptWorkbench::settled);
+    connect(this, &ScriptWorkbench::filesChanged, this, [this] { ++m_blueprintRevision; });
+    connect(this, &ScriptWorkbench::sourcesChanged, this, [this] { ++m_blueprintRevision; });
     m_usage.setTexts([this] { return openScriptTexts(); });
     connect(this, &ScriptWorkbench::currentChanged, this, [this] { m_usage.setCurrentFile(currentPath()); });
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this] { m_settle.start(); });
@@ -3099,8 +3092,19 @@ QVariantMap ScriptDocument::blueprintReferences() const
     if (!script() || m_recorded) {
         return {};
     }
+    const quint64 revision = m_bench.blueprintRevision();
+    if (!m_blueprintUsesValid || m_blueprintUsesRevision != revision) {
+        OpenTexts open;
+        const QVariantMap texts = m_bench.openScriptTexts();
+        for (auto it = texts.cbegin(); it != texts.cend(); ++it) {
+            open.emplace(it.key(), it.value().toString().toUtf8());
+        }
+        m_blueprintUses = scanBlueprintUses(toPath(m_folder), open);
+        m_blueprintUsesRevision = revision;
+        m_blueprintUsesValid = true;
+    }
     const BlueprintFunctionSearch search =
-        findBlueprintFunctionReferences(toPath(m_folder), m_text.toStdString(), m_path);
+        groupBlueprintFunctionReferences(m_blueprintUses, m_text.toStdString(), m_path);
     QStringList files;
     QVariantList uses;
     for (const BlueprintUse& use : search.found) {

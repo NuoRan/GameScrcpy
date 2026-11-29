@@ -768,16 +768,9 @@ std::vector<ExportedFunction> exportedFunctionsIn(std::string_view source)
     return found;
 }
 
-BlueprintFunctionSearch findBlueprintFunctionReferences(const std::filesystem::path& folder, std::string_view source,
-                                                         const QString& file, const OpenTexts& open)
+BlueprintUseScan scanBlueprintUses(const std::filesystem::path& folder, const OpenTexts& open)
 {
-    BlueprintFunctionSearch search;
-    const std::vector<ExportedFunction> functions = exportedFunctionsIn(source);
-    std::map<QString, std::size_t> byName;
-    for (const ExportedFunction& function : functions) {
-        byName.emplace(function.name, search.functions.size());
-        search.functions.push_back({.name = function.name, .line = function.line, .uses = {}});
-    }
+    BlueprintUseScan scan;
     std::size_t searched = 0;
     const QStringList files = blueprintFilesIn(folder);
     for (const QString& blueprint : files) {
@@ -789,29 +782,51 @@ BlueprintFunctionSearch findBlueprintFunctionReferences(const std::filesystem::p
         } else if (searched >= kMostSearchedBytes ||
                    platform::readFile(folder / blueprint.toStdWString(), kMostLogicFileBytes, contents,
                                       platform::WhenBusy::GiveUp)) {
-            search.unread.append(blueprint);
+            scan.unread.append(blueprint);
             continue;
         }
         searched += contents.size();
         std::optional<std::vector<BlueprintUse>> found = allBlueprintUsesIn(contents, blueprint);
         if (!found) {
-            search.unread.append(blueprint);
+            scan.unread.append(blueprint);
             continue;
         }
-        for (BlueprintUse& use : *found) {
-            if (use.target != file) {
-                continue;
-            }
-            const auto function = byName.find(use.name);
-            if (function != byName.end()) {
-                search.functions[function->second].uses.push_back(use);
-            }
-            search.found.push_back(std::move(use));
-        }
+        scan.found.insert(scan.found.end(), std::make_move_iterator(found->begin()),
+                          std::make_move_iterator(found->end()));
     }
+    return scan;
+}
+
+BlueprintFunctionSearch groupBlueprintFunctionReferences(const BlueprintUseScan& scan, std::string_view source,
+                                                         const QString& file)
+{
+    BlueprintFunctionSearch search;
+    const std::vector<ExportedFunction> functions = exportedFunctionsIn(source);
+    std::map<QString, std::size_t> byName;
+    for (const ExportedFunction& function : functions) {
+        byName.emplace(function.name, search.functions.size());
+        search.functions.push_back({.name = function.name, .line = function.line, .uses = {}});
+    }
+    for (const BlueprintUse& use : scan.found) {
+        if (use.target != file) {
+            continue;
+        }
+        const auto function = byName.find(use.name);
+        if (function != byName.end()) {
+            search.functions[function->second].uses.push_back(use);
+        }
+        search.found.push_back(use);
+    }
+    search.unread = scan.unread;
     std::erase_if(search.functions,
                   [](const BlueprintFunctionReferences& function) { return function.uses.empty(); });
     return search;
+}
+
+BlueprintFunctionSearch findBlueprintFunctionReferences(const std::filesystem::path& folder, std::string_view source,
+                                                         const QString& file, const OpenTexts& open)
+{
+    return groupBlueprintFunctionReferences(scanBlueprintUses(folder, open), source, file);
 }
 
 BlueprintUseSearch findBlueprintUses(const std::filesystem::path& folder, std::string_view target,

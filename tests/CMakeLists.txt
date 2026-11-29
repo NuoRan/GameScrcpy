@@ -1316,6 +1316,19 @@ if(GS_BUILD_APP)
     add_test(NAME gs_shortcut_tests COMMAND gs_shortcut_tests)
     set_tests_properties(gs_shortcut_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
+    add_executable(gs_plain_text_layout_tests
+        unit/app/PlainTextLayoutTests.cpp
+        "${PROJECT_SOURCE_DIR}/src/app/PlainTextDocumentLayout.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/PlainTextDocumentLayout.h"
+    )
+    target_include_directories(gs_plain_text_layout_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/app")
+    target_link_libraries(gs_plain_text_layout_tests PRIVATE gs::doctest Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
+    target_compile_definitions(gs_plain_text_layout_tests PRIVATE
+        GS_QML_IMPORT_DIR="${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}")
+    gs_apply_compiler_policy(gs_plain_text_layout_tests)
+    add_test(NAME gs_plain_text_layout_tests COMMAND gs_plain_text_layout_tests)
+    set_tests_properties(gs_plain_text_layout_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+
     add_executable(gs_mirror_input_tests
         unit/app/FrameSlotRouteTests.cpp
         unit/app/GridWindowTests.cpp

@@ -110,6 +110,8 @@ struct BlueprintFunctionSearch {
     QStringList unread;
 };
 
+using BlueprintUseScan = BlueprintUseSearch;
+
 using OpenTexts = std::map<QString, QByteArray>;
 
 [[nodiscard]] std::optional<std::string> literalValue(std::string_view literal);
@@ -132,6 +134,9 @@ using OpenTexts = std::map<QString, QByteArray>;
 [[nodiscard]] std::optional<std::vector<BlueprintUse>> blueprintUsesIn(std::string_view json, const QString& file,
                                                                         std::string_view target);
 [[nodiscard]] std::vector<ExportedFunction> exportedFunctionsIn(std::string_view source);
+[[nodiscard]] BlueprintUseScan scanBlueprintUses(const std::filesystem::path& folder, const OpenTexts& open = {});
+[[nodiscard]] BlueprintFunctionSearch groupBlueprintFunctionReferences(const BlueprintUseScan& scan,
+                                                                      std::string_view source, const QString& file);
 [[nodiscard]] BlueprintFunctionSearch findBlueprintFunctionReferences(const std::filesystem::path& folder,
                                                                       std::string_view source, const QString& file,
                                                                       const OpenTexts& open = {});

@@ -1,7 +1,10 @@
 #include "PlainTextDocumentLayout.h"
 
+#include <QDebug>
+#include <QMetaObject>
 #include <QPainter>
 #include <QTextBlockFormat>
+#include <QTextDocument>
 #include <QTextFrame>
 #include <QTextLayout>
 #include <QTextLine>
@@ -33,18 +36,60 @@ PlainTextDocumentLayout::PlainTextDocumentLayout(QTextDocument* document)
 {
 }
 
+PlainTextLayoutInstall installPlainTextLayout(QTextDocument& text)
+{
+    PlainTextLayoutInstall installed;
+    installed.layout = new PlainTextDocumentLayout(&text);
+    text.setDocumentLayout(installed.layout);
+    QObject* editor = text.parent();
+    if (editor == nullptr) {
+        qWarning().noquote() << "plain text layout: the document has no editor to invalidate blocks";
+        return installed;
+    }
+    installed.blockConnected = static_cast<bool>(
+        QObject::connect(installed.layout, SIGNAL(updateBlock(QTextBlock)), editor, SLOT(invalidateBlock(QTextBlock))));
+    if (!installed.blockConnected) {
+        qWarning().noquote() << "plain text layout: updateBlock cannot reach invalidateBlock";
+    }
+    installed.sizeUpdated = QMetaObject::invokeMethod(editor, "updateSize", Qt::DirectConnection);
+    if (!installed.sizeUpdated) {
+        qWarning().noquote() << "plain text layout: updateSize was not called";
+    }
+    return installed;
+}
+
 void PlainTextDocumentLayout::setTopGaps(const QHash<int, qreal>& gaps)
 {
     if (gaps == m_gaps)
         return;
+    int firstChanged = -1;
+    const auto note = [&firstChanged](int block, qreal before, qreal after) {
+        if (before != after && (firstChanged < 0 || block < firstChanged))
+            firstChanged = block;
+    };
+    for (auto it = m_gaps.cbegin(); it != m_gaps.cend(); ++it)
+        note(it.key(), it.value(), gaps.value(it.key(), 0));
+    for (auto it = gaps.cbegin(); it != gaps.cend(); ++it) {
+        if (!m_gaps.contains(it.key()))
+            note(it.key(), 0, it.value());
+    }
     const QSizeF before = m_size;
     m_gaps = gaps;
     m_dirty = true;
     m_blocks.clear();
     ensureLayout();
     emit update();
+    QTextDocument* doc = document();
+    if (doc != nullptr && firstChanged >= 0) {
+        const int count = doc->blockCount();
+        for (int number = firstChanged; number < count; ++number)
+            emit updateBlock(doc->findBlockByNumber(number));
+    }
     if (before != m_size)
         emit documentSizeChanged(m_size);
+    QObject* editor = doc != nullptr ? doc->parent() : nullptr;
+    if (editor != nullptr && !QMetaObject::invokeMethod(editor, "updateSize", Qt::DirectConnection))
+        qWarning().noquote() << "plain text layout: updateSize was not called after a gap change";
 }
 
 qreal PlainTextDocumentLayout::blockTop(int blockNumber) const
