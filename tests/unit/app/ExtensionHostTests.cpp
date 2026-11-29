@@ -1012,6 +1012,7 @@ TEST_CASE("R12: a contributed task's extension name follows the interface langua
     writeFile(extension / "tasks/daily/task.json",
               R"({"format": "gamescrcpy.task", "version": 1, "name": "Daily"})");
     AppSettings settings(fixture.data);
+    REQUIRE(settings.setValue(QStringLiteral("general.language"), QVariant(QStringLiteral("en"))));
     ExtensionHost host(settings, {fixture.user, {}});
     host.start(false, fixture.marker);
     REQUIRE(host.enable(QStringLiteral("alice.tasks"), true));
