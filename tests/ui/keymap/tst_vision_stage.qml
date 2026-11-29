@@ -37,13 +37,13 @@ Item {
         function initTestCase() {
             failOnWarning(/.?/)
             visionBench.pictureSize = Qt.size(400, 300)
-            visionBench.templates = [{ name: "Cover", x: 0.4, y: 0.1, width: 0.2, height: 0.2, picture: "" }]
-            visionBench.regions = [{ name: "Region A", x: 0.05, y: 0.05, width: 0.25, height: 0.15 },
-                                   { name: "Region B", x: 0.3, y: 0.3, width: 0.6, height: 0.5 }]
-            visionBench.points = [{ name: "Point A", x: 0.15, y: 0.5 },
-                                  { name: "Point B", x: 0.85, y: 0.15 }]
-            visionBench.paths = [{ name: "Trail", points: [{ x: 0.05, y: 0.75 }, { x: 0.25, y: 0.85 }] }]
-            visionBench.colors = [{ name: "Sky", color: "#4099ff" }]
+            visionBench.templates = [{ kind: "template", name: "Cover", x: 0.4, y: 0.1, width: 0.2, height: 0.2, picture: "" }]
+            visionBench.regions = [{ kind: "region", name: "Region A", x: 0.05, y: 0.05, width: 0.25, height: 0.15 },
+                                   { kind: "region", name: "Region B", x: 0.3, y: 0.3, width: 0.6, height: 0.5 }]
+            visionBench.points = [{ kind: "point", name: "Point A", x: 0.15, y: 0.5 },
+                                  { kind: "point", name: "Point B", x: 0.85, y: 0.15 }]
+            visionBench.paths = [{ kind: "path", name: "Trail", points: [{ x: 0.05, y: 0.75 }, { x: 0.25, y: 0.85 }] }]
+            visionBench.colors = [{ kind: "color", name: "Sky", color: "#4099ff" }]
             const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/VisionStage.qml"))
             compare(component.status, Component.Ready, component.errorString())
             test.stage = component.createObject(root, { bench: visionBench, width: root.width, height: root.height })

@@ -40,13 +40,7 @@ QtObject {
     property var pathMoves: []
     property var undoStack: []
     property var redoStack: []
-    readonly property alias usage: usageData
-
-    signal notice(string text, string tone)
-    signal selectionChanged()
-    signal resourcesChanged()
-
-    QtObject {
+    property QtObject usageData: QtObject {
         id: usageData
 
         property string key: ""
@@ -60,6 +54,12 @@ QtObject {
         function find(key) {
         }
     }
+
+    readonly property alias usage: usageData
+
+    signal notice(string text, string tone)
+    signal selectionChanged()
+    signal resourcesChanged()
 
     function listOf(kind) {
         switch (kind) {
@@ -146,8 +146,8 @@ QtObject {
 
     function addTemplate(x, y, width, height) {
         const name = bench.nextName("Template")
-        bench.templates = bench.templates.concat([{ name: name, x: x, y: y, width: width, height: height,
-                                                    picture: "" }])
+        bench.templates = bench.templates.concat([{ kind: "template", name: name, x: x, y: y, width: width,
+                                                    height: height, picture: "" }])
         bench.revision += 1
         bench.resourcesChanged()
         return name
@@ -155,7 +155,7 @@ QtObject {
 
     function addRegion(x, y, width, height) {
         const name = bench.nextName("Region")
-        bench.regions = bench.regions.concat([{ name: name, x: x, y: y, width: width, height: height }])
+        bench.regions = bench.regions.concat([{ kind: "region", name: name, x: x, y: y, width: width, height: height }])
         bench.revision += 1
         bench.resourcesChanged()
         return name
@@ -163,7 +163,7 @@ QtObject {
 
     function addPoint(x, y) {
         const name = bench.nextName("Point")
-        bench.points = bench.points.concat([{ name: name, x: x, y: y }])
+        bench.points = bench.points.concat([{ kind: "point", name: name, x: x, y: y }])
         bench.revision += 1
         bench.resourcesChanged()
         return name
@@ -171,7 +171,7 @@ QtObject {
 
     function addPath(locations) {
         const name = bench.nextName("Path")
-        bench.paths = bench.paths.concat([{ name: name, points: locations }])
+        bench.paths = bench.paths.concat([{ kind: "path", name: name, points: locations }])
         bench.revision += 1
         bench.resourcesChanged()
         return name
@@ -179,7 +179,7 @@ QtObject {
 
     function pickColor(x, y) {
         const name = bench.nextName("Color")
-        bench.colors = bench.colors.concat([{ name: name, color: "#4099ff" }])
+        bench.colors = bench.colors.concat([{ kind: "color", name: name, color: "#4099ff" }])
         bench.revision += 1
         bench.resourcesChanged()
         return name
