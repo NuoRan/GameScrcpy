@@ -23,6 +23,13 @@ T.Pane {
         baseRadius: control.radius
         ink: Theme.glass.select
     }
+    readonly property Item focusRing: FocusRing {
+        parent: control
+        objectName: "cardFocusRing"
+        visible: control.visualFocus
+        baseRadius: control.radius
+        z: 1
+    }
 
     background: GlassPanel {
         level: GlassPanel.Card
