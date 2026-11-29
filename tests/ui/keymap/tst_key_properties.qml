@@ -79,6 +79,7 @@ Item {
             verify(nameField !== null)
             nameField.forceActiveFocus()
             nameField.text = "Hop"
+            nameField.typed = true
             test.keyClick(Qt.Key_Escape)
             compare(nameField.text, "Jump")
             compare(fakeEditor.selectCalls.length, 0)
@@ -96,6 +97,7 @@ Item {
             verify(codeField !== null)
             codeField.forceActiveFocus()
             codeField.text = "controls.hop"
+            codeField.typed = true
             test.keyClick(Qt.Key_Escape)
             compare(codeField.text, "k1")
             compare(fakeEditor.selectCalls.length, 0)

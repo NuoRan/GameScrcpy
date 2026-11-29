@@ -87,6 +87,7 @@ Item {
             verify(field !== null)
             field.forceActiveFocus()
             field.text = "Sprint"
+            field.typed = true
             test.keyClick(Qt.Key_Escape)
             compare(field.text, "Walk")
             compare(ProfileLibrary.calls.length, 0)
@@ -102,6 +103,7 @@ Item {
             verify(field !== null)
             field.forceActiveFocus()
             field.text = "com.example.other"
+            field.typed = true
             test.keyClick(Qt.Key_Escape)
             compare(field.text, "")
             compare(ProfileLibrary.calls.length, 0)
