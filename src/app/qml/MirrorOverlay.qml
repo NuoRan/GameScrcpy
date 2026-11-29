@@ -1906,6 +1906,7 @@ Item {
                 visible: overlay.shownAt("panels", floatingToolbar.compact, floatingToolbar.tight)
                 entry: overlay.toolbarButtons[extensionButton.index] ?? null
                 windowWidth: overlay.width
+                windowHeight: overlay.height
             }
         }
 
@@ -2007,6 +2008,8 @@ Item {
                 y: moreButton.height + Theme.space.xs
                 windowWidth: overlay.width
                 wantedLeft: toolbarPanel.anchorSpot.rect.x + moreButton.width - toolbarPanel.width
+                windowHeight: overlay.height
+                wantedTop: toolbarPanel.anchorSpot.rect.y + moreButton.height + Theme.space.xs
             }
 
             Menu {

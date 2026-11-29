@@ -10,6 +10,7 @@ ToolbarButton {
 
     property var entry: null
     property real windowWidth: 0
+    property real windowHeight: 0
     readonly property var look: button.entry !== null ? button.entry.toolbar ?? ({}) : ({})
     readonly property bool ownIcon: (button.look.icon ?? "") !== "" || (button.look.iconPath ?? "") !== ""
     readonly property MappedRect anchorSpot: MappedRect {
@@ -42,6 +43,8 @@ ToolbarButton {
         y: button.height + Theme.space.xs
         windowWidth: button.windowWidth
         wantedLeft: button.anchorSpot.rect.x + (button.width - popup.width) / 2
+        windowHeight: button.windowHeight
+        wantedTop: button.anchorSpot.rect.y + button.height + Theme.space.xs
         entry: button.entry
     }
 }

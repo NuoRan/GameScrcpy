@@ -1,12 +1,18 @@
 import QtQuick
 import QtTest
 import GameScrcpy.Theme
+import GameScrcpy.App
 
 Item {
     id: root
 
     width: 288
     height: 640
+
+    readonly property var tallTree: ({
+        type: "text",
+        text: "A line of panel text that wraps inside the panel. ".repeat(120)
+    })
 
     property var component: null
     property string creationError: ""
@@ -18,10 +24,12 @@ Item {
             root.creationError = root.component.errorString()
     }
 
-    function openPanel(wantedLeft, windowWidth) {
+    function openPanel(wantedLeft, windowWidth, wantedTop, windowHeight) {
         root.panel = root.component.createObject(root, {
             windowWidth: windowWidth,
             wantedLeft: wantedLeft,
+            windowHeight: windowHeight,
+            wantedTop: wantedTop,
             entry: { key: "k1", logic: 1, name: "test", title: "Panel", extensionName: "Test extension" }
         })
         root.place()
@@ -30,8 +38,10 @@ Item {
     }
 
     function place() {
-        if (root.panel !== null)
-            root.panel.x = root.panel.placedLeft
+        if (root.panel === null)
+            return
+        root.panel.x = root.panel.placedLeft
+        root.panel.y = root.panel.wantedTop
     }
 
     TestCase {
@@ -42,9 +52,12 @@ Item {
             failOnWarning(/.?/)
             compare(root.creationError, "")
             root.width = 288
+            root.height = 640
+            ExtensionPanels.trees = { k1: root.tallTree }
         }
 
         function cleanup() {
+            ExtensionPanels.trees = ({})
             if (root.panel === null)
                 return
             root.panel.close()
@@ -100,6 +113,32 @@ Item {
             tryVerify(() => panel.visible)
             compare(panel.width, Theme.size.extensionPanel)
             compare(panel.x, 40)
+        }
+
+        function test_R12_aShortWindowLeavesThePanelOnlyTheHeightThatIsLeft() {
+            root.width = 800
+            root.height = 240
+            const panel = root.openPanel(400, root.width, 120, root.height)
+            tryVerify(() => panel.visible)
+            tryVerify(() => panel.implicitHeight > Theme.size.extensionPanelMax)
+            compare(panel.height, root.height - 120 - Theme.space.sm)
+            compare(panel.y, 120)
+            verify(panel.y + panel.height + Theme.space.sm <= root.height + 0.5)
+            verify(panel.height < Theme.size.extensionPanelMax)
+        }
+
+        function test_R12_aTallWindowGivesThePanelTheDesignHeightBack() {
+            root.width = 800
+            root.height = 240
+            const panel = root.openPanel(400, root.width, 120, root.height)
+            tryVerify(() => panel.visible)
+            tryVerify(() => Math.abs(panel.height - (root.height - 120 - Theme.space.sm)) < 0.5)
+            root.height = 640
+            panel.windowHeight = root.height
+            root.place()
+            tryVerify(() => Math.abs(panel.height - Theme.size.extensionPanelMax) < 0.5)
+            compare(panel.y, 120)
+            verify(panel.y + panel.height + Theme.space.sm <= root.height + 0.5)
         }
     }
 }
