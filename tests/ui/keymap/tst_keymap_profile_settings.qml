@@ -48,6 +48,7 @@ Item {
 
         function init() {
             failOnWarning(/.?/)
+            root.forceActiveFocus()
             ProfileLibrary.calls = []
             ProfileLibrary.renameProblem = ""
             profileEditor.portrait = false
@@ -71,13 +72,21 @@ Item {
             const field = findChild(test.editor, "profileNameField")
             verify(field !== null)
             ProfileLibrary.renameProblem = "Another profile is called Run"
-            field.text = "Run"
+            field.forceActiveFocus()
+            field.selectAll()
+            for (const character of "Run")
+                test.keyClick(character)
+            compare(field.text, "Run")
             field.submit()
             compare(ProfileLibrary.calls.length, 1)
             compare(ProfileLibrary.calls[0].name, "Run")
             compare(field.errorText, "Another profile is called Run")
             ProfileLibrary.renameProblem = ""
-            field.text = "Sprint"
+            field.forceActiveFocus()
+            field.selectAll()
+            for (const character of "Sprint")
+                test.keyClick(character)
+            compare(field.text, "Sprint")
             field.submit()
             compare(field.errorText, "")
         }
@@ -86,13 +95,18 @@ Item {
             const field = findChild(test.editor, "profileNameField")
             verify(field !== null)
             field.forceActiveFocus()
-            field.text = "Sprint"
-            field.typed = true
+            field.selectAll()
+            for (const character of "Sprint")
+                test.keyClick(character)
+            compare(field.text, "Sprint")
             test.keyClick(Qt.Key_Escape)
             compare(field.text, "Walk")
             compare(ProfileLibrary.calls.length, 0)
             verify(field.activeFocus)
-            field.text = "Run"
+            field.selectAll()
+            for (const character of "Run")
+                test.keyClick(character)
+            compare(field.text, "Run")
             field.submit()
             compare(ProfileLibrary.calls.length, 1)
             compare(ProfileLibrary.calls[0].name, "Run")
@@ -102,8 +116,10 @@ Item {
             const field = findChild(test.editor, "profileGameField")
             verify(field !== null)
             field.forceActiveFocus()
-            field.text = "com.example.other"
-            field.typed = true
+            field.selectAll()
+            for (const character of "com.example.other")
+                test.keyClick(character)
+            compare(field.text, "com.example.other")
             test.keyClick(Qt.Key_Escape)
             compare(field.text, "")
             compare(ProfileLibrary.calls.length, 0)
