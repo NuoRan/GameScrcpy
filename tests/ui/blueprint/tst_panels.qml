@@ -727,6 +727,7 @@ Item {
             compare(notice.text, "Deleted the page “Events”")
             const undo = findChild(notice, "action")
             verify(undo !== null)
+            waitForPolish(notice.contentItem)
             mouseClick(undo, undo.width / 2, undo.height / 2)
             compare(undos, 1)
             tryVerify(() => !notice.visible)
