@@ -684,13 +684,13 @@ Item {
         }
 
         function test_toolTipShowsWhileHovered() {
-            const tip = findChild(tipButton, "toolTip")
-            verify(!tip.visible)
             tryVerify(() => {
                 if (!tipButton.hovered)
                     mouseMove(tipButton)
-                return tip.opened
+                const made = findChild(tipButton, "toolTip")
+                return made !== null && made.opened
             })
+            const tip = findChild(tipButton, "toolTip")
             mouseMove(root, root.width - 1, root.height - 1)
             tryVerify(() => !tip.visible)
         }
@@ -2719,6 +2719,81 @@ Item {
             Theme.accentName = "lime"
             Theme.dark = true
             Theme.accentName = "ember"
+        }
+    }
+
+    TestCase {
+        name: "LazyButtonParts"
+        when: windowShown
+
+        function test_R12_aButtonBuildsItsSpinnerOnlyWhenItIsBusy() {
+            const button = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nButton { x: 10; y: 10; text: "Run" }', root)
+            compare(findChild(button, "spinner"), null)
+            button.busy = true
+            tryVerify(() => findChild(button, "spinner") !== null, 5000)
+            const spinner = findChild(button, "spinner")
+            verify(spinner.visible)
+            button.busy = false
+            verify(!spinner.visible)
+            compare(findChild(button, "spinner"), spinner)
+            button.destroy()
+        }
+
+        function test_R12_aButtonBuildsItsToolTipOnlyWhenItIsWanted() {
+            const plain = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nButton { x: 10; y: 10; text: "Plain" }', root)
+            compare(findChild(plain, "toolTip"), null)
+            plain.destroy()
+            const button = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nButton { x: 10; y: 120; text: "Tip"; toolTip: "Hint"; shortcut: "Ctrl+K" }',
+                root)
+            compare(findChild(button, "toolTip"), null)
+            mouseMove(button, button.width / 2, button.height / 2)
+            tryVerify(() => findChild(button, "toolTip") !== null, 5000)
+            const tip = findChild(button, "toolTip")
+            tryVerify(() => tip.shown, 5000)
+            compare(tip.text, "Hint")
+            compare(tip.shortcut, "Ctrl+K")
+            mouseMove(root, root.width - 1, root.height - 1)
+            tryVerify(() => !tip.shown, 5000)
+            compare(findChild(button, "toolTip"), tip)
+            button.destroy()
+        }
+
+        function test_R12_aButtonBuildsItsFocusRingOnlyWhenItHasFocus() {
+            const button = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nButton { x: 10; y: 240; text: "Focus" }', root)
+            compare(findChild(button, "focusRing"), null)
+            button.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => findChild(button, "focusRing") !== null, 5000)
+            verify(findChild(button, "focusRing").visible)
+            button.destroy()
+        }
+
+        function test_R12_aButtonBuildsItsKeycapsOnlyWhenItHasKeys() {
+            const button = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nButton { x: 10; y: 300; text: "Keys" }', root)
+            compare(findChild(button, "keycapRow"), null)
+            button.keys = ["Ctrl", "K"]
+            tryVerify(() => findChild(button, "keycapRow") !== null, 5000)
+            const row = findChild(button, "keycapRow")
+            verify(row.visible)
+            button.keys = []
+            verify(!row.visible)
+            button.destroy()
+        }
+
+        function test_R12_aButtonBuildsItsChevronOnlyWhenItHasOne() {
+            const button = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nButton { x: 10; y: 360; text: "Chevron" }', root)
+            compare(findChild(button, "chevron"), null)
+            button.chevron = true
+            tryVerify(() => findChild(button, "chevron") !== null, 5000)
+            verify(findChild(button, "chevron").visible)
+            button.chevron = false
+            verify(!findChild(button, "chevron").visible)
+            button.destroy()
         }
     }
 

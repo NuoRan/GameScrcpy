@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Templates as T
 import GameScrcpy.Theme
@@ -12,7 +14,11 @@ T.AbstractButton {
     property color tint: Theme.colors.textTertiary
     property bool pinned: false
     property int delay: Theme.motion.infoDelay
+    property bool focusRingReached: false
     readonly property bool shown: bubble.visible
+
+    onVisualFocusChanged: if (visualFocus) control.focusRingReached = true
+    Component.onCompleted: if (visualFocus) control.focusRingReached = true
 
     function toggle() {
         pinned = !pinned
@@ -82,9 +88,14 @@ T.AbstractButton {
     }
 
     background: Item {
-        FocusRing {
-            visible: control.visualFocus
-            baseRadius: Theme.size.infoDot / 2
+        Loader {
+            anchors.fill: parent
+            active: control.focusRingReached
+            sourceComponent: FocusRing {
+                objectName: "focusRing"
+                visible: control.visualFocus
+                baseRadius: Theme.size.infoDot / 2
+            }
         }
     }
 

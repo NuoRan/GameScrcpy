@@ -23,6 +23,13 @@ T.Button {
     property string shortcut
     property bool showHover: false
     property bool showFocus: false
+    property bool spinnerReached: false
+    property bool tooltipReached: false
+    property bool focusRingReached: false
+    property bool keysReached: false
+    property bool chevronReached: false
+    readonly property bool tooltipWanted: control.toolTip !== "" && control.hovered && !control.down
+    readonly property bool focusWanted: control.visualFocus || control.showFocus
     readonly property bool lit: (control.hovered || control.showHover) && control.enabled
     readonly property bool raised: tone !== "ghost"
     readonly property bool edged: (control.raised || !Theme.dark) && control.tone !== "accent" && !control.selected
@@ -61,6 +68,24 @@ T.Button {
         return control.lit ? Theme.glass.controlHover : Theme.glass.control
     }
 
+    onBusyChanged: if (busy) control.spinnerReached = true
+    onTooltipWantedChanged: if (tooltipWanted) control.tooltipReached = true
+    onFocusWantedChanged: if (focusWanted) control.focusRingReached = true
+    onKeysChanged: if (keys.length > 0) control.keysReached = true
+    onChevronChanged: if (chevron) control.chevronReached = true
+    Component.onCompleted: {
+        if (busy)
+            control.spinnerReached = true
+        if (tooltipWanted)
+            control.tooltipReached = true
+        if (focusWanted)
+            control.focusRingReached = true
+        if (keys.length > 0)
+            control.keysReached = true
+        if (chevron)
+            control.chevronReached = true
+    }
+
     implicitHeight: control.size
     implicitWidth: control.iconOnly ? control.size : implicitContentWidth + leftPadding + rightPadding
     leftPadding: control.iconOnly ? 0 : control.tiny ? Theme.size.buttonPaddingTiny
@@ -86,11 +111,17 @@ T.Button {
     Keys.onReturnPressed: control.click()
     Keys.onEnterPressed: control.click()
 
-    Tooltip {
-        objectName: "toolTip"
-        text: control.toolTip
-        shortcut: control.shortcut
-        wanted: control.toolTip !== "" && control.hovered && !control.down
+    Loader {
+        id: tooltipLoader
+
+        active: control.tooltipReached
+        sourceComponent: Tooltip {
+            objectName: "toolTip"
+            parent: control
+            text: control.toolTip
+            shortcut: control.shortcut
+            wanted: control.tooltipWanted
+        }
     }
 
     contentItem: Item {
@@ -103,9 +134,14 @@ T.Button {
             anchors.centerIn: parent
             spacing: control.spacing
 
-            Spinner {
+            Loader {
                 anchors.verticalCenter: parent.verticalCenter
+                active: control.spinnerReached
                 visible: control.busy
+                sourceComponent: Spinner {
+                    objectName: "spinner"
+                    visible: control.busy
+                }
             }
 
             Icon {
@@ -124,28 +160,37 @@ T.Button {
                 color: control.foreground
             }
 
-            Row {
+            Loader {
                 anchors.verticalCenter: parent.verticalCenter
+                active: control.keysReached
                 visible: control.keys.length > 0
-                leftPadding: Theme.space.xs - Theme.space.xxs
-                spacing: Theme.space.xxs
+                sourceComponent: Row {
+                    objectName: "keycapRow"
+                    leftPadding: Theme.space.xs - Theme.space.xxs
+                    spacing: Theme.space.xxs
 
-                Repeater {
-                    model: control.keys
+                    Repeater {
+                        model: control.keys
 
-                    delegate: Keycap {
-                        required property string modelData
+                        delegate: Keycap {
+                            required property string modelData
 
-                        text: modelData
+                            text: modelData
+                        }
                     }
                 }
             }
 
-            Icon {
+            Loader {
                 anchors.verticalCenter: parent.verticalCenter
+                active: control.chevronReached
                 visible: control.chevron
-                name: "cd"
-                color: Theme.colors.textTertiary
+                sourceComponent: Icon {
+                    objectName: "chevron"
+                    visible: control.chevron
+                    name: "cd"
+                    color: Theme.colors.textTertiary
+                }
             }
         }
     }
@@ -204,9 +249,14 @@ T.Button {
             reach: Theme.glass.buttonGlintReach
         }
 
-        FocusRing {
-            visible: control.visualFocus || control.showFocus
-            baseRadius: face.radius
+        Loader {
+            anchors.fill: parent
+            active: control.focusRingReached
+            sourceComponent: FocusRing {
+                objectName: "focusRing"
+                visible: control.focusWanted
+                baseRadius: face.radius
+            }
         }
     }
 }
