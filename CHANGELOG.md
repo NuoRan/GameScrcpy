@@ -2,20 +2,51 @@
 
 本文件记录每个版本的主要变化，格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [未发布]
+## [2.3.0] - 2026-11-30
+
+2.3.0 是 2.x 以来最大的一次更新：整套界面重新设计；编辑方案把画面、逻辑和识图合进同一个编辑器；任务的每一步都能回看；投屏、设备、AI 小助手和伴侣 App 都有一批新功能。手机上的服务端（2.3.0）和伴侣 App（2.2.0）随之更新，下次连接时自动装上。
+
+### 亮点
+
+- **全新的界面**：从外壳到每一个对话框都按新的设计体系重做，页面模板、层次、控件和图标保持一致。窗口背后是程序自己画的动态光，每次打开都不一样；主题分深色、浅色，样式分蓝色、中性。标题栏的全局搜索（Ctrl K）一起搜命令、设置、方案、手机和帮助。
+- **投屏窗口的工具栏自己拼**：工具栏由三十来个小组件组成（截图、录制、音量、旋转、息屏、视角锁定、延迟测试等），在“更多”里拖进拖出、调整顺序；窗口变窄时，次要的自动收进“⋯”。全屏、置顶小窗、音量浮层和延迟测试卡也都重新做了。
+- **一个编辑器：画面 · 逻辑 · 识图**：摆键位、写逻辑、框识图资源，在同一个编辑器里切换。组件拖进画面后就地绑键；键位冲突一眼看到、一键改键；没有手机在投屏时，用这款游戏上次的画面照样能编辑。
+- **逻辑写起来更顺**：每个按键一个蓝图文件，点键位图上的键就打开它的逻辑。在连线上点“+”插入方块，前后自动接好；底部实时显示日志；状态机运行时亮出当前状态。可以在编辑器里直接录一段，再在录像上试跑；代码函数上方写着被几个蓝图用到。
+- **任务的每一步都有记录**：点开一次运行，就能看到每一步做了什么、在哪一步出错、当时的画面；点一步直接在逻辑里打开。任务可以指定运行期间用哪套方案，结束后自动换回原来的。
+- **AI 小助手与 MCP**：在对话里直接切换模型、深度思考和上下文长度。要改东西时先给预览，键位图前后对比，改完可以一键撤销。外部 AI 通过 MCP 写的草稿也能先看再采用；连接批准分“本次启动内允许”“仅此一次”“拒绝”三档。
+
+### 更多改进
+
+- **设备**：“附近的手机”常驻列出同一 Wi-Fi 下开着无线调试的手机，点一下就能配对。投屏中直接切换连接方式（adb 隧道、WiFi 直连、自动）并自动重连。连接时显示每一步的进度，可以取消；出错时直接给出修复办法，例如“改用 1080p 再连”。每台手机有自己的设置窗口，每一项标明跟随全局还是单独设置，可以一键全部恢复全局。不投屏也能连接手机，使用应用、文件、剪贴板、安装和截图；应用按游戏与系统分类，文件页显示存储用量和常用位置。批量操作可以一次给几台手机套上同一个方案。
+- **投屏与声音**：静止画面不再重发整帧，更省带宽；画面卡住时自动重建手机上的编码器，编码失败时降一次分辨率，也可以手动选择编码器。声音延迟补偿；声音来源可选系统声音或麦克风，编码按手机的能力自动选择，手机可以和电脑同时出声。手机不允许模拟输入时只投屏，并标出“只能看”和原因。录像可选 MP4 或 MKV，可以只录声音、设时长上限，接近上限时提前提醒。录像开关、键位开关、切换方案、显示或隐藏主窗口这四条命令可以设成全局快捷键。宫格窗口可以一键按格子比例调整大小。
+- **方案与编辑**：方案页顶部的“使用中”条，每台正在投屏的手机一段，可以换方案、上一个或下一个、开关键位、编辑。删除的方案进入“最近删除”，可以恢复；删除、恢复默认、清空记录都改成直接执行、可以撤销。新建方案合成一个对话框，从模板、AI 起草或空白开始，创建后应用到哪台手机看得见，也能撤销。导出合成一个对话框：方案、键位清单或扩展包，可选是否带上逻辑与识图资源。离开编辑器时，未保存的提示写清改了几个键位、几个逻辑文件。
+- **逻辑与识图**：识图资源显示被几个方块用到，可以在蓝图里查找引用；方向键微调位置。测试找图没找到时，显示最接近的一处有多像。打开任务的逻辑时显示读取进度；“在录像上运行”直接列出这台手机的录像。
+- **扩展**：扩展详情列出它加了哪些面板、菜单项和方块，以及在哪里能找到。更新页显示版本对比和更新说明，需要新权限的单独标出。原生扩展重新加载时，先等旧实例退出再加载。
+- **设置、通知与帮助**：设置按要做的事重新分成 13 类，可以搜索；行下直接显示实时信息，例如手机现在的刷新率和支持的编码。通知可以分项开关（MCP、录像、逻辑通知、新版本）；投屏时有新版本只发通知，不弹窗打断。托盘菜单重做：每台手机一个子菜单（显示窗口、静音、断开），还有“全部静音”。F1 直接打开当前页对应的帮助文章；导览按章节列出，可以只看其中一段。
+- **伴侣 App**：界面重做；首页的快捷开关和电脑上这台手机的设置双向同步。可以调整光标的大小和样式、键位提示淡化后的不透明度、电脑键盘输入条的位置；列出连过的电脑，扫码配对。
+- **命令行**：新增 `gs device`，不投屏地列出设备、截图、安装、推拉文件、shell、logcat、查看电量、录像和运行无窗口会话，都支持 `--json`。
+
+### 修复
+
+- 网络拥堵时按键不再丢失“抬起”，控制消息也不会无限积压。
+- 画面卡住时不再一直显示“正在投屏”：先自动恢复，恢复不了会写明原因。
+- 等待硬件让出的操作最多等 3 秒，超时会说明是谁没有让出。
+- Windows 自己清掉鼠标限制后，视角锁定会自动恢复。
+- 长时间录像不再越录越卡；会话文件录制中只追加，停止时写一次完整文件。
 
 ### 不兼容的变更
 
 - **脚本与扩展接口里的 `DeviceInfo`**：手机还没把 Android 版本和屏幕尺寸报上来之前，`android`、`width`、`height` 是 `null`，不再用 0 表示“还不知道”。读这三个字段之前先判断是否为空；`sdk/` 里的类型声明和接口说明已经同步。
 
-### 界面
-
-- **赞助对话框**：每启动 10 次问一次（第 10、20、30……次），不再只在第 10、50、100、200 次问。
-
 ### English summary
 
+- **A new interface**: every page and dialog follows a new design system with consistent page templates, layers, controls and icons. A moving light the program draws itself sits behind the windows; dark and light themes, blue and neutral styles. Global search in the title bar (Ctrl K) covers commands, settings, profiles, phones and help.
+- **Highlights**: the mirror window's toolbar is built from about thirty widgets that can be dragged in, out and around, and folds the less important ones into "⋯" on a narrow window. One editor holds the picture, the logic and vision. Every key has its own blueprint file, "+" on a wire inserts a connected block, the log runs live and a code function shows how many blueprints use it. A task run shows each step, where it failed and the picture at that moment, and a task can use its own profile while it runs. The AI assistant switches model, thinking and context inside a conversation and previews and undoes its changes; MCP drafts are previewed before they are adopted, and MCP approval lasts until GameScrcpy closes, just this once, or is refused.
+- **More**: nearby phones with wireless debugging pair with one click; the connection method changes while mirroring; connecting shows its steps and offers fixes; per-phone settings show what follows the global value. Phones can be used without mirroring for apps, files, clipboard, installs and screenshots. A still picture is not resent, a stalled encoder is rebuilt, the encoder can be chosen, audio latency is compensated and the source can be the system or the microphone; recordings can be MP4 or MKV, audio only, with a length limit. Profiles have an in-use bar, Recently deleted and undo; new profile and export are single dialogs. Settings have 13 categories and search, notifications can be switched per kind, the tray menu has a submenu per phone, F1 opens the help for the current page and the tour lists its chapters. The companion app is redesigned and syncs its switches with the computer. `gs device` works with phones without mirroring, with `--json`.
+- **Fixes**: key releases are not lost and control messages do not pile up on a congested network; a stalled picture recovers or says why; waiting for hardware gives up after 3 seconds and names who held it; camera lock comes back after Windows clears the cursor clip; long recordings no longer slow down.
 - **Breaking**: in the script and extension API, `DeviceInfo.android`, `width` and `height` are `null` until the phone has reported them; 0 no longer stands for "not known yet". Check for `null` before using them; the types and the reference in `sdk/` say so.
-- The sponsor question now comes at every 10th launch instead of only at the 10th, 50th, 100th and 200th.
+
+The server on the phone (2.3.0) and the companion app (2.2.0) are updated and installed at the next connection.
 
 ## [2.2.1] - 2026-11-17
 
@@ -226,6 +257,8 @@ GameScrcpy 2.0 is a complete rewrite of the PC app, the phone server, the protoc
 
 1.x 的更新记录见 [v1.3.4 标签里的 CHANGELOG](https://github.com/NuoRan/GameScrcpy/blob/v1.3.4/CHANGELOG.md)。
 
+[2.3.0]: https://github.com/NuoRan/GameScrcpy/releases/tag/v2.3.0
+[2.2.1]: https://github.com/NuoRan/GameScrcpy/releases/tag/v2.2.1
 [2.2.0]: https://github.com/NuoRan/GameScrcpy/releases/tag/v2.2.0
 [2.1.1]: https://github.com/NuoRan/GameScrcpy/releases/tag/v2.1.1
 [2.1.0]: https://github.com/NuoRan/GameScrcpy/releases/tag/v2.1.0

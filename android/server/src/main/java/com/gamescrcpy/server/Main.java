@@ -39,7 +39,7 @@ import java.util.List;
 
 public final class Main {
 
-    public static final String SERVER_VERSION = "2.2.1";
+    public static final String SERVER_VERSION = "2.3.0";
 
     private Main() {
     }
