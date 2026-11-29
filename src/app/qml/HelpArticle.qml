@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQml.Models
 import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
@@ -35,7 +36,7 @@ ListView {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     cacheBuffer: Theme.space.x4 * 2
-    model: body.blockModel
+    model: article.entries.length > 0 ? body.blockModel : spacerModel
 
     T.ScrollBar.vertical: ScrollBar {}
 
@@ -261,6 +262,15 @@ ListView {
         content: ({ key: article.shown.slug ?? "", blocks: article.entries })
         baseUrl: article.shown.baseUrl ?? ""
         onLinkActivated: link => article.linkActivated(link)
+    }
+
+    DelegateModel {
+        id: spacerModel
+
+        model: 1
+        delegate: Item {
+            height: 0
+        }
     }
 
     component Neighbour: T.AbstractButton {
