@@ -1,5 +1,6 @@
 module GameScrcpy.App
 singleton AppSettings 1.0 AppSettings.qml
+singleton Commands 1.0 Commands.qml
 singleton ComponentLibrary 1.0 ComponentLibrary.qml
 singleton DeviceManager 1.0 DeviceManager.qml
 singleton ExtensionHost 1.0 ExtensionHost.qml

@@ -78,7 +78,10 @@ Item {
             const nameField = findChild(test.panel, "propertyName")
             verify(nameField !== null)
             nameField.forceActiveFocus()
-            nameField.text = "Hop"
+            nameField.selectAll()
+            for (const character of "Hop")
+                test.keyClick(character)
+            compare(nameField.text, "Hop")
             test.keyClick(Qt.Key_Escape)
             compare(nameField.text, "Jump")
             compare(fakeEditor.selectCalls.length, 0)
@@ -95,7 +98,10 @@ Item {
             const codeField = findChild(test.panel, "propertyCodeName")
             verify(codeField !== null)
             codeField.forceActiveFocus()
-            codeField.text = "controls.hop"
+            codeField.selectAll()
+            for (const character of "controls.hop")
+                test.keyClick(character)
+            compare(codeField.text, "controls.hop")
             test.keyClick(Qt.Key_Escape)
             compare(codeField.text, "k1")
             compare(fakeEditor.selectCalls.length, 0)
