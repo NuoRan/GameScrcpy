@@ -107,15 +107,27 @@ class MainActivity : Activity(), Shell {
     }
 
     private fun edgeToEdge() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.setDecorFitsSystemWindows(false)
-        } else {
-            legacyEdgeToEdge()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                decorEdgeToEdge()
+            } else {
+                legacyEdgeToEdge()
+            }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
-            window.isStatusBarContrastEnforced = false
+            clearStatusBarContrast()
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun decorEdgeToEdge() {
+        window.setDecorFitsSystemWindows(false)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun clearStatusBarContrast() {
+        window.isStatusBarContrastEnforced = false
     }
 
     @Suppress("DEPRECATION")

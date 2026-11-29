@@ -94,7 +94,7 @@ class CompanionService : Service(), ProjectionHost {
             }
             ACTION_PAIR -> {
                 goForeground()
-                val link = QrLinks.parse(intent?.getStringExtra(EXTRA_LINK).orEmpty())
+                val link = QrLinks.parse(intent.getStringExtra(EXTRA_LINK).orEmpty())
                 if (link == null) {
                     stopIfIdle()
                 } else {
@@ -109,7 +109,7 @@ class CompanionService : Service(), ProjectionHost {
             }
             ACTION_CONNECT_TO -> {
                 goForeground()
-                startLan(null, intent?.getStringExtra(EXTRA_PC))
+                startLan(null, intent.getStringExtra(EXTRA_PC))
                 return START_NOT_STICKY
             }
         }
