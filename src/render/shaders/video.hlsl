@@ -48,7 +48,7 @@ float cardAlpha(float2 across)
     if (rounding.y < 0.5) {
         return 1.0;
     }
-    const float2 at = card.xy + across * rounding.zw;
+    const float2 at = across * rounding.zw;
     const float2 halfSize = card.zw * 0.5;
     const float radius = min(rounding.x, min(halfSize.x, halfSize.y));
     const float2 offset = abs(at - (card.xy + halfSize)) - (halfSize - radius);

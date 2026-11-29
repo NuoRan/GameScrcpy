@@ -41,4 +41,18 @@ inline QRectF normalCrop(const QRectF& crop)
     return {left, top, right - left, bottom - top};
 }
 
+struct CardMask {
+    QRectF card;
+    QSizeF drawn;
+    qreal radius = 0.0;
+};
+
+inline CardMask cardMaskOf(const QRectF& card, const QRectF& drawn, qreal radius)
+{
+    if (card.isEmpty() || drawn.isEmpty() || !(radius > 0.0)) {
+        return {};
+    }
+    return {card.translated(-drawn.topLeft()), drawn.size(), radius};
+}
+
 }
