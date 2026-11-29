@@ -789,7 +789,14 @@ TEST_CASE("R12: the example shelf and the task labels follow the interface langu
         REQUIRE_FALSE(copied.isEmpty());
         coded = library.addWithCode(
             QStringLiteral("Gap"),
-            QStringLiteral("static params = { times: params.number(3, { label: \"Times to go round\" }) };\n"), {});
+            QStringLiteral("export default class GapTask extends Task {\n"
+                           "    static params = {\n"
+                           "        times: param.number(3, { label: \"Times to go round\", min: 1 }),\n"
+                           "    };\n"
+                           "\n"
+                           "    async run() {}\n"
+                           "}\n"),
+            {});
         REQUIRE_FALSE(coded.isEmpty());
     }
     const QVariantList firstShelf = library.examples();
