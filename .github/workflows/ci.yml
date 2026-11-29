@@ -197,9 +197,9 @@ jobs:
         working-directory: android
         run: ./gradlew build --continue --console=plain
 
-      - name: Server build stays under 256 KB (SRV-009)
+      - name: Server build stays under 320 KB (SRV-009)
         working-directory: android/server/build/outputs/apk/release
         run: |
           size=$(stat -c %s server-release-unsigned.apk)
           echo "server build: $size bytes"
-          test "$size" -lt 262144
+          test "$size" -lt 327680

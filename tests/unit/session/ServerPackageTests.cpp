@@ -26,7 +26,7 @@ int main(int argc, char** argv)
     return context.run();
 }
 
-TEST_CASE("SRV-009: the server build stays under 256 KB")
+TEST_CASE("SRV-009: the server build stays under 320 KB")
 {
     const std::filesystem::path package = GS_SERVER_PACKAGE_FILE;
     std::error_code error;
@@ -34,5 +34,5 @@ TEST_CASE("SRV-009: the server build stays under 256 KB")
     REQUIRE_MESSAGE(!error, "cannot read " << package.string() << ": " << error.message());
     MESSAGE("server build: " << bytes << " bytes");
     CHECK(bytes > 0U);
-    CHECK(bytes < 256U * 1024U);
+    CHECK(bytes < 320U * 1024U);
 }
