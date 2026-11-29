@@ -362,7 +362,6 @@ public:
     Q_INVOKABLE int newCode(const QString& kind);
     Q_INVOKABLE int openControlBlueprint(const QString& id);
     Q_INVOKABLE int openKeyFile(const QString& control);
-    Q_INVOKABLE QString openKeyFileProblem() const;
     Q_INVOKABLE int newLibraryFile();
     Q_INVOKABLE QVariantList folderFiles() const;
     Q_INVOKABLE QVariantMap migrationState() const;
@@ -507,7 +506,6 @@ private:
     QStringList m_controlIds;
     QByteArray m_profileBytes;
     QString m_profileProblem;
-    QString m_openKeyFileProblem;
     QByteArray m_libraryBytes;
     QByteArray m_componentBytes;
     std::vector<ScriptFile> m_files;

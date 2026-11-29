@@ -13,6 +13,7 @@ QtObject {
     property string keyFileProblem: ""
 
     signal currentChanged()
+    signal notify(string message, string tone)
 
     function restoreKeyDefault(path) {
         return true
@@ -23,11 +24,9 @@ QtObject {
 
     function openKeyFile(control) {
         openKeyCalls = openKeyCalls.concat([control])
+        if (keyFileProblem !== "")
+            notify(keyFileProblem, "warn")
         return -1
-    }
-
-    function openKeyFileProblem() {
-        return keyFileProblem
     }
 
     function openFolder() {}
