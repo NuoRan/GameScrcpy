@@ -48,7 +48,8 @@ Item {
             mousePress(grip, 2, 30)
             mouseMove(root, press.x - 60, press.y)
             compare(side.panelWidth, side.clampWidth(before + 60))
-            grip.enabled = false
+            side.allowed = false
+            tryVerify(() => !side.visible)
             compare(side.panelWidth, before)
             mouseRelease(root, press.x - 60, press.y)
             compare(ExtensionPanels.sideStates["S1"].width, Theme.size.extensionPanel)
