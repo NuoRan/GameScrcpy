@@ -248,8 +248,8 @@ void PlainTextDocumentLayout::relayout() const
 
         qreal baseline = 0;
         if (layout->lineCount() > 0) {
-            const QTextLine firstLine = layout->lineAt(0);
-            baseline = layout->position().y() + firstLine.y() + firstLine.ascent();
+            const QTextLine leading = layout->lineAt(0);
+            baseline = layout->position().y() + leading.y() + leading.ascent();
         }
 
         BlockRecord record;
