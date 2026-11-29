@@ -58,6 +58,18 @@ Item {
             return list
         }
 
+        function verifyFits(menu, spot): void {
+            const win = test.page.Window.window
+            const at = test.page.mapToItem(win.contentItem, spot.x, spot.y)
+            verify(menu.width > 0 && menu.height > 0)
+            verify(at.x >= menu.margins)
+            verify(at.y >= menu.margins)
+            verify(at.x + menu.width + menu.margins <= win.width,
+                   "right edge " + (at.x + menu.width + menu.margins) + " of " + win.width)
+            verify(at.y + menu.height + menu.margins <= win.height,
+                   "bottom edge " + (at.y + menu.height + menu.margins) + " of " + win.height)
+        }
+
         function test_R12_theFileRowMenuAskedToOpenWhileItClosesOpensAtTheNewSpot() {
             test.addRows()
             const list = test.rows()
@@ -65,17 +77,19 @@ Item {
             verify(menu !== null)
             const first = list.itemAtIndex(0)
             const second = list.itemAtIndex(1)
-            const firstSpot = first.mapToItem(test.page, 700, 10)
-            mouseClick(first, 700, 10, Qt.RightButton)
+            const firstSpot = first.mapToItem(test.page, 500, 10)
+            mouseClick(first, 500, 10, Qt.RightButton)
             tryCompare(menu, "opened", true)
+            test.verifyFits(menu, firstSpot)
             fuzzyCompare(menu.x, firstSpot.x, 0.5)
             fuzzyCompare(menu.y, firstSpot.y, 0.5)
             menu.close()
             verify(menu.visible)
             verify(!menu.opened)
-            const secondSpot = second.mapToItem(test.page, 300, 10)
-            mouseClick(second, 300, 10, Qt.RightButton)
+            const secondSpot = second.mapToItem(test.page, 200, 10)
+            mouseClick(second, 200, 10, Qt.RightButton)
             tryCompare(menu, "opened", true)
+            test.verifyFits(menu, secondSpot)
             fuzzyCompare(menu.x, secondSpot.x, 0.5)
             fuzzyCompare(menu.y, secondSpot.y, 0.5)
             menu.close()
@@ -90,6 +104,7 @@ Item {
             const spot = list.mapToItem(test.page, 500, 120)
             mouseClick(list, 500, 120, Qt.RightButton)
             tryCompare(menu, "opened", true)
+            test.verifyFits(menu, spot)
             fuzzyCompare(menu.x, spot.x, 0.5)
             fuzzyCompare(menu.y, spot.y, 0.5)
             menu.close()
