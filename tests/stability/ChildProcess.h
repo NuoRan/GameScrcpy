@@ -14,7 +14,16 @@ class ChildProcess
 {
 public:
     ChildProcess(const std::filesystem::path& program, const std::vector<std::wstring>& arguments)
+        : m_job(::CreateJobObjectW(nullptr, nullptr))
     {
+        if (m_job == nullptr) {
+            return;
+        }
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        if (::SetInformationJobObject(m_job, JobObjectExtendedLimitInformation, &limits, sizeof limits) == FALSE) {
+            return;
+        }
         std::wstring commandLine = quoted(program.wstring());
         for (const std::wstring& argument : arguments) {
             commandLine += L' ';
@@ -23,11 +32,20 @@ public:
         STARTUPINFOW startup{};
         startup.cb = sizeof startup;
         PROCESS_INFORMATION child{};
-        if (::CreateProcessW(nullptr, commandLine.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr,
-                             &startup, &child) != FALSE) {
-            ::CloseHandle(child.hThread);
-            m_process = child.hProcess;
+        if (::CreateProcessW(nullptr, commandLine.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | CREATE_SUSPENDED,
+                             nullptr, nullptr, &startup, &child) == FALSE) {
+            return;
         }
+        if (::AssignProcessToJobObject(m_job, child.hProcess) == FALSE) {
+            ::TerminateProcess(child.hProcess, 1);
+            ::WaitForSingleObject(child.hProcess, INFINITE);
+            ::CloseHandle(child.hThread);
+            ::CloseHandle(child.hProcess);
+            return;
+        }
+        ::ResumeThread(child.hThread);
+        ::CloseHandle(child.hThread);
+        m_process = child.hProcess;
     }
 
     ~ChildProcess()
@@ -35,6 +53,9 @@ public:
         kill();
         if (m_process != nullptr) {
             ::CloseHandle(m_process);
+        }
+        if (m_job != nullptr) {
+            ::CloseHandle(m_job);
         }
     }
 
@@ -75,6 +96,7 @@ public:
 private:
     static std::wstring quoted(const std::wstring& text) { return L"\"" + text + L"\""; }
 
+    HANDLE m_job = nullptr;
     HANDLE m_process = nullptr;
 };
 
