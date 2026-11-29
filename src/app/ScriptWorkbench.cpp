@@ -515,6 +515,7 @@ void ScriptDocument::replaceText(const QString& text)
     emit dirtyChanged();
     emit marksChanged();
     emit textChanged();
+    publishLineGeometry();
 }
 
 void ScriptDocument::setCodeLineHeight(int height)
@@ -528,6 +529,7 @@ void ScriptDocument::setCodeLineHeight(int height)
         applyEditorLineHeight(*m_edit, m_codeLineHeight);
     }
     emit codeLineHeightChanged();
+    publishLineGeometry();
 }
 
 bool ScriptDocument::edit(std::span<const TextChange> changes)
@@ -609,11 +611,15 @@ void ScriptDocument::attach(QQuickTextDocument* document)
     applyEditorLineHeight(*text, m_codeLineHeight);
     text->setModified(false);
     text->clearUndoRedoStacks();
+    m_layout = installPlainTextLayout(*text).layout;
     if (script()) {
         m_highlighter = new ScriptHighlighter(text);
         m_highlighter->setColors(m_bench.colors());
     }
     connect(text, &QTextDocument::contentsChanged, this, &ScriptDocument::follow);
+    m_layout->setTopGaps(m_lineGaps);
+    m_lineGeometry = lineGeometry();
+    emit lineGeometryChanged();
 }
 
 void ScriptDocument::follow()
@@ -626,6 +632,9 @@ void ScriptDocument::follow()
     text.replace(QChar(QChar::ParagraphSeparator), QChar(u'\n'));
     text.replace(QChar(QChar::LineSeparator), QChar(u'\n'));
     m_text = std::move(text);
+    if (blueprint()) {
+        m_bench.noteBlueprintChanged();
+    }
     if (wasDirty != dirty()) {
         emit dirtyChanged();
     }
@@ -633,6 +642,73 @@ void ScriptDocument::follow()
         emit marksChanged();
     }
     emit textChanged();
+    publishLineGeometry();
+}
+
+void ScriptDocument::publishLineGeometry()
+{
+    QVariantList next = lineGeometry();
+    if (next == m_lineGeometry) {
+        return;
+    }
+    m_lineGeometry = std::move(next);
+    emit lineGeometryChanged();
+}
+
+QVariantList ScriptDocument::lineGeometry() const
+{
+    QVariantList rows;
+    if (m_edit == nullptr || m_layout == nullptr) {
+        return rows;
+    }
+    for (QTextBlock block = m_edit->begin(); block.isValid(); block = block.next()) {
+        const int number = block.blockNumber();
+        QVariantMap row;
+        row.insert(QStringLiteral("line"), number + 1);
+        row.insert(QStringLiteral("top"), m_layout->blockTop(number));
+        row.insert(QStringLiteral("height"), m_layout->blockHeight(number));
+        row.insert(QStringLiteral("width"), m_layout->blockWidth(number));
+        rows.append(row);
+    }
+    return rows;
+}
+
+qreal ScriptDocument::contentWidth() const
+{
+    return m_layout != nullptr ? m_layout->contentWidth() : 0;
+}
+
+void ScriptDocument::setLineGaps(const QVariantMap& gaps)
+{
+    QHash<int, qreal> next;
+    for (auto it = gaps.cbegin(); it != gaps.cend(); ++it) {
+        bool ok = false;
+        const int line = it.key().toInt(&ok);
+        if (!ok || line < 0) {
+            continue;
+        }
+        const qreal gap = it.value().toDouble();
+        if (gap > 0) {
+            next.insert(line, gap);
+        }
+    }
+    if (next == m_lineGaps) {
+        return;
+    }
+    m_lineGaps = std::move(next);
+    if (m_layout != nullptr) {
+        m_layout->setTopGaps(m_lineGaps);
+    }
+    publishLineGeometry();
+}
+
+int ScriptDocument::lineOf(int position) const
+{
+    if (m_edit == nullptr) {
+        return 0;
+    }
+    const QTextBlock block = m_edit->findBlock(position);
+    return block.isValid() ? block.blockNumber() + 1 : 0;
 }
 
 QVariantList ScriptDocument::marks() const
@@ -892,6 +968,8 @@ ScriptWorkbench::ScriptWorkbench(DeviceManager& devices, QString folder, QString
     m_settle.setInterval(kSettleMs);
     m_settle.setSingleShot(true); // source-rule-allow R9: a debounce; editors write a file in several steps
     connect(&m_settle, &QTimer::timeout, this, &ScriptWorkbench::settled);
+    connect(this, &ScriptWorkbench::filesChanged, this, [this] { ++m_blueprintRevision; });
+    connect(this, &ScriptWorkbench::sourcesChanged, this, [this] { ++m_blueprintRevision; });
     m_usage.setTexts([this] { return openScriptTexts(); });
     connect(this, &ScriptWorkbench::currentChanged, this, [this] { m_usage.setCurrentFile(currentPath()); });
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this] { m_settle.start(); });
@@ -3014,7 +3092,19 @@ QVariantMap ScriptDocument::blueprintReferences() const
     if (!script() || m_recorded) {
         return {};
     }
-    const BlueprintUseSearch search = findBlueprintUses(toPath(m_folder), m_path.toStdString());
+    const quint64 revision = m_bench.blueprintRevision();
+    if (!m_blueprintUsesValid || m_blueprintUsesRevision != revision) {
+        OpenTexts open;
+        const QVariantMap texts = m_bench.openScriptTexts();
+        for (auto it = texts.cbegin(); it != texts.cend(); ++it) {
+            open.emplace(it.key(), it.value().toString().toUtf8());
+        }
+        m_blueprintUses = scanBlueprintUses(toPath(m_folder), open);
+        m_blueprintUsesRevision = revision;
+        m_blueprintUsesValid = true;
+    }
+    const BlueprintFunctionSearch search =
+        groupBlueprintFunctionReferences(m_blueprintUses, m_text.toStdString(), m_path);
     QStringList files;
     QVariantList uses;
     for (const BlueprintUse& use : search.found) {
@@ -3023,16 +3113,47 @@ QVariantMap ScriptDocument::blueprintReferences() const
         }
         if (uses.size() < kMostShownReferences) {
             uses.append(QVariantMap{{QStringLiteral("file"), use.file},
+                                    {QStringLiteral("target"), use.target},
+                                    {QStringLiteral("page"), use.graph},
+                                    {QStringLiteral("pageTitle"), use.graphTitle},
+                                    {QStringLiteral("node"), use.node},
                                     {QStringLiteral("line"), use.line},
                                     {QStringLiteral("type"), use.type},
                                     {QStringLiteral("name"), use.name}});
         }
     }
+    QVariantList functions;
+    int functionCount = 0;
+    for (const BlueprintFunctionReferences& function : search.functions) {
+        if (function.uses.empty()) {
+            continue;
+        }
+        QVariantList rows;
+        for (const BlueprintUse& use : function.uses) {
+            if (rows.size() >= kMostShownReferences) {
+                break;
+            }
+            rows.append(QVariantMap{{QStringLiteral("file"), use.file},
+                                    {QStringLiteral("page"), use.graph},
+                                    {QStringLiteral("pageTitle"), use.graphTitle},
+                                    {QStringLiteral("node"), use.node},
+                                    {QStringLiteral("line"), use.line},
+                                    {QStringLiteral("type"), use.type},
+                                    {QStringLiteral("name"), use.name}});
+        }
+        functionCount += static_cast<int>(function.uses.size());
+        functions.append(QVariantMap{{QStringLiteral("name"), function.name},
+                                     {QStringLiteral("line"), function.line},
+                                     {QStringLiteral("count"), static_cast<int>(function.uses.size())},
+                                     {QStringLiteral("rows"), rows}});
+    }
     const auto count = static_cast<int>(search.found.size());
     return {{QStringLiteral("count"), count},
+            {QStringLiteral("functionCount"), functionCount},
             {QStringLiteral("files"), files},
             {QStringLiteral("unread"), search.unread},
             {QStringLiteral("uses"), uses},
+            {QStringLiteral("functions"), functions},
             {QStringLiteral("more"), count - static_cast<int>(uses.size())}};
 }
 

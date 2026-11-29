@@ -333,6 +333,20 @@ Item {
             blueprintModel.showReferences()
     }
 
+    function showFunctionReferences(entry) {
+        if (entry === null || entry === undefined)
+            return
+        const rows = entry.rows ?? []
+        if (rows.length === 0)
+            return
+        consolePanel.functionReferences = {
+            name: String(entry.name ?? ""),
+            count: Number(entry.count ?? rows.length),
+            rows: rows
+        }
+        consolePanel.show(2)
+    }
+
     function openProfileFind() {
         if (!view.blueprint)
             return
@@ -1207,7 +1221,16 @@ Item {
                         blueprintModel.page = page
                     }
                 }
-                onReferencesTabOpened: view.openReferencesTab()
+                onBlueprintReferenceChosen: (file, page, node) => view.openReference(file, page, node)
+                onReferencesTabOpened: {
+                    if (consolePanel.functionReferences !== null) {
+                        consolePanel.functionReferences = null
+                        if (view.blueprint)
+                            view.openReferencesTab()
+                        return
+                    }
+                    view.openReferencesTab()
+                }
             },
             BlueprintReferences {
                 id: blueprintReferences
@@ -1250,6 +1273,10 @@ Item {
 
         function onFilesChanged() {
             view.keymapHints = view.bench.keymapHints()
+        }
+
+        function onCurrentChanged() {
+            consolePanel.functionReferences = null
         }
     }
 
@@ -1509,6 +1536,7 @@ Item {
                         view.focusWantedOn(view.editorAt(index))
                     }
                     onWidthChanged: view.focusWantedOn(view.editorAt(index))
+                    onFunctionReferencesRequested: entry => view.showFunctionReferences(entry)
                 }
 
                 onCountChanged: view.settleJump()

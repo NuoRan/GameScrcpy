@@ -3,7 +3,9 @@
 #include "BlueprintModel.h"
 #include "DebugRecord.h"
 #include "FolderWatcher.h"
+#include "LogicReferences.h"
 #include "LogicUsage.h"
+#include "PlainTextDocumentLayout.h"
 #include "RecordingConvert.h"
 #include "ScriptHighlighter.h"
 #include "ScriptWorkbenchApi.h"
@@ -70,6 +72,8 @@ class ScriptDocument final : public QObject, public BlueprintText
     Q_PROPERTY(QObject* bench READ bench CONSTANT FINAL)
     Q_PROPERTY(QString keyControl READ keyControl NOTIFY keyControlChanged FINAL)
     Q_PROPERTY(int codeLineHeight READ codeLineHeight WRITE setCodeLineHeight NOTIFY codeLineHeightChanged FINAL)
+    Q_PROPERTY(QVariantList lineGeometry READ lineGeometry NOTIFY lineGeometryChanged FINAL)
+    Q_PROPERTY(qreal contentWidth READ contentWidth NOTIFY lineGeometryChanged FINAL)
 
 public:
     ScriptDocument(ScriptWorkbench& bench, QString folder, QString path, ScriptFileKind kind, QObject* parent = nullptr);
@@ -134,6 +138,10 @@ public:
     Q_INVOKABLE QVariantMap referenceAt(int position) const;
     Q_INVOKABLE void findReferences(int position);
     Q_INVOKABLE QVariantMap blueprintReferences() const;
+    Q_INVOKABLE void setLineGaps(const QVariantMap& gaps);
+    Q_INVOKABLE int lineOf(int position) const;
+    [[nodiscard]] QVariantList lineGeometry() const;
+    [[nodiscard]] qreal contentWidth() const;
 
 signals:
     void dirtyChanged();
@@ -146,12 +154,14 @@ signals:
     void sourceChanged();
     void keyControlChanged();
     void codeLineHeightChanged();
+    void lineGeometryChanged();
 
 private:
     [[nodiscard]] bool readDisk(QByteArray& bytes) const;
     [[nodiscard]] bool decode(const QByteArray& bytes, QString& text);
     void follow();
     void replaceText(const QString& text);
+    void publishLineGeometry();
     void setChangedOnDisk(bool changed);
 
     ScriptWorkbench& m_bench;
@@ -176,6 +186,12 @@ private:
     std::vector<ScriptProblem> m_problems;
     QPointer<QTextDocument> m_edit;
     QPointer<ScriptHighlighter> m_highlighter;
+    QPointer<PlainTextDocumentLayout> m_layout;
+    QHash<int, qreal> m_lineGaps;
+    QVariantList m_lineGeometry;
+    mutable BlueprintUseSearch m_blueprintUses;
+    mutable bool m_blueprintUsesValid = false;
+    mutable quint64 m_blueprintUsesRevision = 0;
 };
 
 class ScriptDocumentList final : public QAbstractListModel
@@ -315,6 +331,8 @@ public:
     [[nodiscard]] Q_INVOKABLE QStringList unsavedFiles() const;
     [[nodiscard]] Q_INVOKABLE QVariantMap saveUnsavedInto(const QString& folder) const;
     [[nodiscard]] Q_INVOKABLE QVariantMap openScriptTexts() const;
+    [[nodiscard]] quint64 blueprintRevision() const noexcept { return m_blueprintRevision; }
+    void noteBlueprintChanged() noexcept { ++m_blueprintRevision; }
     void showReferences(const QString& name);
     [[nodiscard]] QVariantList phones() const { return m_phoneList; }
     [[nodiscard]] QString phone() const { return m_phone; }
@@ -500,6 +518,7 @@ private:
     void addConsoleLine(const QString& text, log::Level level);
 
     DeviceManager& m_devices;
+    quint64 m_blueprintRevision = 0;
     QString m_folder;
     QString m_name;
     ProfileNames m_names;
