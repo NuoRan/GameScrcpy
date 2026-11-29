@@ -1,0 +1,98 @@
+import QtQuick
+import QtTest
+import GameScrcpy.App
+
+Item {
+    id: root
+
+    width: 1100
+    height: 700
+
+    TestCase {
+        id: test
+
+        name: "FilesPage"
+        when: windowShown
+
+        property var page: null
+
+        function initTestCase() {
+            const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/FilesPage.qml"))
+            compare(component.status, Component.Ready, component.errorString())
+            test.page = component.createObject(root, { width: root.width, height: root.height, serial: "A" })
+            verify(test.page !== null)
+        }
+
+        function cleanupTestCase() {
+            if (test.page !== null)
+                test.page.destroy()
+            test.page = null
+        }
+
+        function init() {
+            failOnWarning(/.?/)
+            PhoneFiles.online = true
+            PhoneFiles.loading = false
+            PhoneFiles.busy = false
+            PhoneFiles.problem = ""
+            PhoneFiles.problemDetail = ""
+            PhoneFiles.crumbs = [{ name: "", path: "/sdcard" }]
+            PhoneFiles.places = [{ name: "Internal storage", path: "/sdcard", icon: "folder" }]
+            PhoneFiles.folder = "/sdcard"
+            PhoneFiles.entries.clear()
+            PhoneFiles.clearSelection()
+        }
+
+        function addRows() {
+            PhoneFiles.entries.append({ name: "capture.mp4", directory: false, sizeText: "1.2 MB",
+                                        modified: new Date(2026, 0, 1), selected: false })
+            PhoneFiles.entries.append({ name: "Movies", directory: true, sizeText: "",
+                                        modified: new Date(2026, 0, 1), selected: false })
+        }
+
+        function rows(): var {
+            const list = findChild(test.page, "filesList")
+            verify(list !== null)
+            tryVerify(() => list.count === 2 && list.itemAtIndex(0) !== null && list.itemAtIndex(1) !== null)
+            return list
+        }
+
+        function test_R12_theFileRowMenuAskedToOpenWhileItClosesOpensAtTheNewSpot() {
+            test.addRows()
+            const list = test.rows()
+            const menu = findChild(test.page, "fileMenu")
+            verify(menu !== null)
+            const first = list.itemAtIndex(0)
+            const second = list.itemAtIndex(1)
+            const firstSpot = first.mapToItem(test.page, 700, 10)
+            mouseClick(first, 700, 10, Qt.RightButton)
+            tryCompare(menu, "opened", true)
+            fuzzyCompare(menu.x, firstSpot.x, 0.5)
+            fuzzyCompare(menu.y, firstSpot.y, 0.5)
+            menu.close()
+            verify(menu.visible)
+            verify(!menu.opened)
+            const secondSpot = second.mapToItem(test.page, 300, 10)
+            mouseClick(second, 300, 10, Qt.RightButton)
+            tryCompare(menu, "opened", true)
+            fuzzyCompare(menu.x, secondSpot.x, 0.5)
+            fuzzyCompare(menu.y, secondSpot.y, 0.5)
+            menu.close()
+            tryCompare(menu, "visible", false)
+        }
+
+        function test_R12_pressingTheEmptyListOpensTheFolderMenuAtThePress() {
+            const list = findChild(test.page, "filesList")
+            verify(list !== null)
+            const menu = findChild(test.page, "folderMenu")
+            verify(menu !== null)
+            const spot = list.mapToItem(test.page, 500, 120)
+            mouseClick(list, 500, 120, Qt.RightButton)
+            tryCompare(menu, "opened", true)
+            fuzzyCompare(menu.x, spot.x, 0.5)
+            fuzzyCompare(menu.y, spot.y, 0.5)
+            menu.close()
+            tryVerify(() => !menu.visible)
+        }
+    }
+}
