@@ -9,10 +9,14 @@ Item {
     width: 288
     height: 640
 
-    readonly property var tallTree: ({
-        type: "text",
-        text: "A line of panel text that wraps inside the panel. ".repeat(120)
-    })
+    readonly property var tallTree: root.makeTallTree()
+
+    function makeTallTree() {
+        const lines = []
+        for (let index = 0; index < 40; ++index)
+            lines.push({ type: "text", text: "Panel line " + (index + 1) })
+        return ({ type: "column", children: lines })
+    }
 
     property var component: null
     property string creationError: ""
