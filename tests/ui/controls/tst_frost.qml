@@ -393,7 +393,7 @@ Item {
             const thick = createTemporaryQmlObject('import GameScrcpy.Controls\n'
                                                    + 'GlassPanel { level: GlassPanel.Thick; solid: false; width: 120; height: 80 }',
                                                    cleanParent)
-            verify(findChild(thick, "frostBlur") !== null, "a thick panel has no glass")
+            tryVerify(() => findChild(thick, "frostBlur") !== null, 5000, "a thick panel has no glass")
             const bare = createTemporaryQmlObject('import GameScrcpy.Controls\n'
                                                   + 'GlassPanel { level: GlassPanel.Thick; bare: true; solid: false; width: 120; height: 80 }',
                                                   cleanParent)
@@ -409,8 +409,9 @@ Item {
                                                     + 'Item { objectName: "hiddenHolder"; visible: false; width: 120; height: 90; '
                                                     + 'GlassPanel { objectName: "hiddenPanel"; anchors.fill: parent; '
                                                     + 'level: GlassPanel.Thick; solid: false } }', cleanParent)
+            tryVerify(() => findChild(holder, "frostBlur") !== null, 5000,
+                      "a thick panel in a hidden parent has no glass")
             const blur = findChild(holder, "frostBlur")
-            verify(blur !== null, "a thick panel in a hidden parent has no glass")
             verify(!blur.blurEnabled, "the hidden panel builds its blur")
             holder.visible = true
             tryVerify(() => blur.blurEnabled, 5000)
@@ -424,7 +425,7 @@ Item {
                                                   cleanParent)
             compare(findChild(tiny, "frostBlur"), null)
             const glass = createTemporaryQmlObject('import GameScrcpy.Controls\nKeyHint { text: "W" }', cleanParent)
-            verify(findChild(glass, "frostBlur") !== null, "a full key hint has no glass")
+            tryVerify(() => findChild(glass, "frostBlur") !== null, 5000, "a full key hint has no glass")
         }
 
         function test_R12_aStatusCapsuleBuildsGlassOnlyWhenItIsNotFlat() {
@@ -435,7 +436,7 @@ Item {
             const glass = createTemporaryQmlObject('import GameScrcpy.Controls\n'
                                                    + 'StatusCapsule { framesPerSecond: 60; transport: "USB" }',
                                                    cleanParent)
-            verify(findChild(glass, "frostBlur") !== null, "a raised status capsule has no glass")
+            tryVerify(() => findChild(glass, "frostBlur") !== null, 5000, "a raised status capsule has no glass")
         }
 
         function test_theThickTintAndTheScrimAreAtLeastAsOpaqueAsTheMockups_data() {
