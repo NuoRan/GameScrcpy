@@ -1404,6 +1404,22 @@ Item {
                     query: page.shortcutQuery
                     assignedOnly: page.shortcutAssignedOnly
                 }
+
+                Text {
+                    objectName: "shortcutEmpty"
+                    width: parent.width
+                    visible: !SettingsCatalog.searching
+                             && (page.shortcutQuery.trim() !== "" || page.shortcutAssignedOnly)
+                             && shortcutAnyWindow.shortcutModel.count === 0
+                             && shortcutMirror.shortcutModel.count === 0
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    text: page.shortcutQuery.trim() !== ""
+                          ? qsTr("No shortcut matches “%1”.").arg(page.shortcutQuery.trim())
+                          : qsTr("No shortcut is assigned.")
+                    color: Theme.colors.textSecondary
+                    font: Theme.type.text13.font
+                }
             }
 
             Section {
