@@ -12,6 +12,10 @@ Item {
         id: profileEditor
     }
 
+    ScriptWorkbench {
+        id: logicBench
+    }
+
     TestCase {
         id: test
 
@@ -56,6 +60,10 @@ Item {
             profileEditor.logicOpenFails = false
             profileEditor.logicFolderOpenCalls = 0
             profileEditor.logicExternalOpenCalls = 0
+            profileEditor.logic = null
+            profileEditor.logicShown = false
+            logicBench.openKeyCalls = []
+            logicBench.keyFileProblem = ""
         }
 
         function test_R12_theOrientationFollowsTheProfileThroughAChangeAndItsUndo() {
@@ -155,6 +163,24 @@ Item {
             compare(profileEditor.logicFolderOpenCalls, 2)
             compare(told.length, 2)
             menu.close()
+        }
+
+        function test_R12_aKeyLogicThatCannotBeOpenedSaysSo() {
+            profileEditor.logic = logicBench
+            logicBench.keyFileProblem = "The logic could not be opened"
+            const told = []
+            test.editor.notify.connect((message, icon) => told.push({ message: message, icon: icon }))
+            test.editor.openKeyLogic("k1")
+            compare(logicBench.openKeyCalls, ["k1"])
+            compare(told.length, 1)
+            compare(told[0].message, "The logic could not be opened")
+            compare(told[0].icon, "triangle-alert")
+            compare(profileEditor.logicShown, false)
+
+            logicBench.keyFileProblem = ""
+            test.editor.openKeyLogic("k1")
+            compare(told.length, 1)
+            profileEditor.logic = null
         }
 
         function test_R12_theFolderActionsAppearExactlyWhenTheProfileEditorHasALogicFolder() {

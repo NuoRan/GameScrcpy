@@ -1459,12 +1459,15 @@ int ScriptWorkbench::openControlBlueprint(const QString& id)
 
 int ScriptWorkbench::openKeyFile(const QString& control)
 {
+    m_openKeyFileProblem.clear();
     const input::LoadResult loaded = input::loadProfile(profileBytesNow().toStdString());
     if (!loaded.ok()) {
+        m_openKeyFileProblem = tr("The profile cannot be read, so its logic cannot be opened");
         return -1;
     }
     const std::shared_ptr<const gs::bp::Context> environment = blueprintContext(m_folder, QString());
     if (environment == nullptr) {
+        m_openKeyFileProblem = tr("The logic could not be opened");
         return -1;
     }
     const gs::bp::FolderState folder = gs::bp::readFolder(toPath(m_folder), &loaded.profile);
@@ -1480,12 +1483,15 @@ int ScriptWorkbench::openKeyFile(const QString& control)
             if (ScriptDocument* document = m_documents.at(index); document != nullptr) {
                 document->setKeyControl(control);
             }
+        } else if (m_openKeyFileProblem.isEmpty()) {
+            m_openKeyFileProblem = tr("The logic could not be opened");
         }
         return index;
     }
     const gs::bp::FolderPlan plan =
         gs::bp::planKeyFile(toPath(m_folder), loaded.profile, *environment, control.toStdString());
     if (!plan.problem.empty() || plan.file.empty()) {
+        m_openKeyFileProblem = tr("The logic could not be opened");
         return -1;
     }
     const QString path = toQString(plan.file);
@@ -1494,8 +1500,15 @@ int ScriptWorkbench::openKeyFile(const QString& control)
         if (ScriptDocument* document = m_documents.at(index); document != nullptr) {
             document->setKeyControl(control);
         }
+    } else if (m_openKeyFileProblem.isEmpty()) {
+        m_openKeyFileProblem = tr("The logic could not be opened");
     }
     return index;
+}
+
+QString ScriptWorkbench::openKeyFileProblem() const
+{
+    return m_openKeyFileProblem;
 }
 
 int ScriptWorkbench::newLibraryFile()
@@ -1732,6 +1745,7 @@ int ScriptWorkbench::adopt(ScriptDocument* document, const QString& clean)
     QString problem;
     if (!document->load(problem)) {
         delete document;
+        m_openKeyFileProblem = problem;
         emit notify(problem, QStringLiteral("warn"));
         return -1;
     }
@@ -2065,14 +2079,18 @@ QString ScriptWorkbench::deleteFile(const QString& path)
     return {};
 }
 
-void ScriptWorkbench::revealFile(const QString& path) const
+QString ScriptWorkbench::revealFile(const QString& path) const
 {
     const QString file = QDir(m_folder).filePath(QDir::cleanPath(QDir::fromNativeSeparators(path)));
+    const QString name = QFileInfo(file).fileName();
     if (!QFileInfo::exists(file)) {
-        return;
+        return tr("The file %1 is no longer there").arg(name);
     }
-    QProcess::startDetached(QStringLiteral("explorer.exe"),
-                            {QStringLiteral("/select,"), QDir::toNativeSeparators(file)});
+    if (!QProcess::startDetached(QStringLiteral("explorer.exe"),
+                                 {QStringLiteral("/select,"), QDir::toNativeSeparators(file)})) {
+        return tr("The folder of %1 could not be opened").arg(name);
+    }
+    return {};
 }
 
 bool ScriptWorkbench::addLogic()

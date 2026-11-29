@@ -1269,8 +1269,13 @@ Item {
 
     function openKey(id: string) {
         const index = view.bench.openKeyFile(id)
-        if (index >= 0)
+        if (index >= 0) {
             view.bench.current = index
+            return
+        }
+        const problem = view.bench.openKeyFileProblem()
+        if (problem !== "")
+            view.bench.notify(problem, "bad")
     }
 
     Item {

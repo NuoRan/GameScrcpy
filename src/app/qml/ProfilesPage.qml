@@ -1679,9 +1679,15 @@ Item {
         }
 
         MenuItem {
+            objectName: "openProfilesFolder"
+
             iconName: "folder"
             text: qsTr("Open the profiles folder")
-            onTriggered: ProfileLibrary.openFolder()
+            onTriggered: {
+                const problem = ProfileLibrary.openFolder()
+                if (problem !== "")
+                    page.notify(problem, "warn")
+            }
         }
 
         MenuSeparator {

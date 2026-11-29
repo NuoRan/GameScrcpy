@@ -362,6 +362,7 @@ public:
     Q_INVOKABLE int newCode(const QString& kind);
     Q_INVOKABLE int openControlBlueprint(const QString& id);
     Q_INVOKABLE int openKeyFile(const QString& control);
+    Q_INVOKABLE QString openKeyFileProblem() const;
     Q_INVOKABLE int newLibraryFile();
     Q_INVOKABLE QVariantList folderFiles() const;
     Q_INVOKABLE QVariantMap migrationState() const;
@@ -384,7 +385,7 @@ public:
     Q_INVOKABLE QString newFile(const QString& name, const QString& mode);
     Q_INVOKABLE QString renameFile(const QString& path, const QString& name);
     Q_INVOKABLE QString deleteFile(const QString& path);
-    Q_INVOKABLE void revealFile(const QString& path) const;
+    Q_INVOKABLE QString revealFile(const QString& path) const;
     Q_INVOKABLE bool addLogic();
     Q_INVOKABLE int openLogicEntry();
     Q_INVOKABLE QVariantMap snippetFor(const QString& id) const;
@@ -506,6 +507,7 @@ private:
     QStringList m_controlIds;
     QByteArray m_profileBytes;
     QString m_profileProblem;
+    QString m_openKeyFileProblem;
     QByteArray m_libraryBytes;
     QByteArray m_componentBytes;
     std::vector<ScriptFile> m_files;
