@@ -102,6 +102,7 @@ Item {
             tryVerify(() => menu.opened, 5000)
             menu.close()
             tryVerify(() => !menu.visible, 5000)
+            compare(findChild(card, "deviceMoreMenu"), menu)
             card.destroy()
         }
 
