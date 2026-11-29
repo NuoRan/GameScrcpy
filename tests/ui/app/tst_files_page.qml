@@ -5,8 +5,8 @@ import GameScrcpy.App
 Item {
     id: root
 
-    width: 1100
-    height: 700
+    width: 1200
+    height: 800
 
     TestCase {
         id: test
@@ -19,7 +19,8 @@ Item {
         function initTestCase() {
             const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/FilesPage.qml"))
             compare(component.status, Component.Ready, component.errorString())
-            test.page = component.createObject(root, { width: root.width, height: root.height, serial: "A" })
+            test.page = component.createObject(root, { x: 60, y: 40, width: 1100, height: 700,
+                                                       serial: "A" })
             verify(test.page !== null)
         }
 
