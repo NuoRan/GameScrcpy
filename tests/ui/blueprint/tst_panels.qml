@@ -1403,6 +1403,7 @@ Item {
                   text: "“位置”不一定每次都会算出" }
             ]
             results.results = mock.results
+            mouseMove(root, 1, 1)
             results.open()
             tryVerify(() => results.opened)
             const first = findChild(results.contentItem, "bpResult_0")
