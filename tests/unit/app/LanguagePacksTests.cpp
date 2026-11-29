@@ -406,6 +406,27 @@ TEST_CASE("ADR-0112: when two extensions add the same language the first one is 
     CHECK(data.isEmpty());
 }
 
+TEST_CASE("R12: following the extensions at startup announces the pack that the settings already chose")
+{
+    const Application application;
+    const Fixture fixture;
+    fixture.addPack("alice.japanese", "ja", "日本語", japaneseMessages());
+    AppSettings settings(fixture.data);
+    settings.setLanguagePacks({kJapanese});
+    REQUIRE(settings.setValue(kLanguage, kJapanese));
+    ExtensionHost host(settings, {fixture.user, {}});
+    host.start(false);
+    REQUIRE(host.enable(QStringLiteral("alice.japanese"), true));
+
+    LanguagePacks languages(settings);
+    int translations = 0;
+    QObject::connect(&languages, &LanguagePacks::translationsChanged, &languages,
+                     [&translations] { ++translations; });
+    languages.follow(host);
+    CHECK(languages.loaded() == kJapanese);
+    CHECK(translations == 1);
+}
+
 TEST_CASE("ADR-0112: extension texts, extension help and GameScrcpy's own help use the pack's language, with the base "
           "language and then English as fallbacks")
 {

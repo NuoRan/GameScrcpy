@@ -59,13 +59,14 @@ Item {
     function openNewMenu() {
         tree.refreshNewMenu()
         const at = addButton.mapToItem(tree, 0, 0)
-        newMenu.popup(Math.max(Theme.space.xs, at.x + addButton.width - newMenu.implicitWidth),
-                      at.y + addButton.height + Theme.space.xs)
+        newMenu.openAt(newMenu.parent,
+                       Math.max(Theme.space.xs, at.x + addButton.width - newMenu.implicitWidth),
+                       at.y + addButton.height + Theme.space.xs)
     }
 
     function openNewMenuAt(x: real, y: real) {
         tree.refreshNewMenu()
-        newMenu.popup(x, y)
+        newMenu.openAt(newMenu.parent, x, y)
     }
 
     function startNew(kind: string, path: string) {
@@ -89,7 +90,7 @@ Item {
         fileMenu.label = entry.name
         fileMenu.kindIcon = tree.iconOf(entry)
         fileMenu.onDisk = entry.onDisk !== false
-        fileMenu.popup(x, y)
+        fileMenu.openAt(fileMenu.parent, x, y)
     }
 
     function startRename(path: string, label: string) {
@@ -388,7 +389,11 @@ Item {
             objectName: "openExternalFooter"
             iconName: "external-link"
             text: qsTr("Open in external editor")
-            onTriggered: tree.bench.openExternal()
+            onTriggered: {
+                const problem = tree.bench.openExternal()
+                if (problem !== "")
+                    tree.bench.notify(problem, "bad")
+            }
         }
     }
 
@@ -438,14 +443,22 @@ Item {
             iconName: "folder"
             text: qsTr("Show in folder")
             enabled: fileMenu.onDisk
-            onTriggered: tree.bench.revealFile(fileMenu.path)
+            onTriggered: {
+                const problem = tree.bench.revealFile(fileMenu.path)
+                if (problem !== "")
+                    tree.bench.notify(problem, "bad")
+            }
         }
 
         MenuItem {
             objectName: "fileMenuExternal"
             iconName: "external-link"
             text: qsTr("Open in external editor")
-            onTriggered: tree.bench.openExternal()
+            onTriggered: {
+                const problem = tree.bench.openExternal()
+                if (problem !== "")
+                    tree.bench.notify(problem, "bad")
+            }
         }
     }
 

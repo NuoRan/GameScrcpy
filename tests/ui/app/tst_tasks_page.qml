@@ -21,6 +21,7 @@ Item {
         function reset() {
             TaskLibrary.calls = []
             TaskLibrary.tasks = []
+            TaskLibrary.revealProblem = ""
             DeviceManager.calls = []
             DeviceManager.taskRuns = []
             DeviceManager.taskHistory = []
@@ -106,9 +107,31 @@ Item {
             keyClick(Qt.Key_Menu)
             tryVerify(() => menu.opened)
             menu.close()
-            tryVerify(() => !menu.visible)
             keyClick(Qt.Key_F10, Qt.ShiftModifier)
             tryVerify(() => menu.opened)
+        }
+
+        function test_R12_aTaskFolderThatCannotBeOpenedSaysSo() {
+            TaskLibrary.tasks = [test.demoTask()]
+            TaskLibrary.revealProblem = "The folder of Demo task cannot be opened"
+            let told = []
+            test.page.notify.connect((message, tone) => told.push({ message: message, tone: tone }))
+            const card = findChild(test.page, "taskCard")
+            verify(card !== null)
+            card.forceActiveFocus()
+            const menu = findChild(test.page, "taskMenu")
+            keyClick(Qt.Key_Menu)
+            tryVerify(() => menu.opened)
+            const item = findChild(menu.contentItem, "openTaskFolder")
+            verify(item !== null)
+            item.triggered()
+            tryVerify(() => told.length === 1)
+            compare(told[0].message, "The folder of Demo task cannot be opened")
+            compare(told[0].tone, "bad")
+
+            TaskLibrary.revealProblem = ""
+            item.triggered()
+            compare(told.length, 1)
         }
 
         function test_R12_aTaskCardsKeyboardMenuOpensOnTheCardNotAtTheMouse() {

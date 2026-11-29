@@ -268,10 +268,11 @@ Item {
     function openKeyLogic(id: string) {
         if (keymapEditor.logicBench === null)
             return
-        keymapEditor.showView(true)
         const index = keymapEditor.logicBench.openKeyFile(id)
-        if (index >= 0)
-            keymapEditor.logicBench.current = index
+        if (index < 0)
+            return
+        keymapEditor.logicBench.current = index
+        keymapEditor.showView(true)
     }
 
     function newComponent() {
@@ -398,11 +399,8 @@ Item {
                 return
             }
             keymapEditor.showView(true)
-            if (screen === "L1.2" && keymapEditor.logicBench !== null && bound.length > 0) {
-                const index = keymapEditor.logicBench.openKeyFile(bound[0].id)
-                if (index >= 0)
-                    keymapEditor.logicBench.current = index
-            }
+            if (screen === "L1.2" && bound.length > 0)
+                keymapEditor.openKeyLogic(bound[0].id)
             return
         }
         switch (screen) {
@@ -787,7 +785,7 @@ Item {
                 acceptedButtons: Qt.RightButton
                 onTapped: {
                     if ((tile.modelData.ref ?? "").startsWith("mine/") || tile.copyOnly)
-                        tileMenu.popup(tile, 0, tile.height + Theme.space.xs)
+                        tileMenu.openAt(tile, 0, tile.height + Theme.space.xs)
                 }
             }
         }
@@ -1992,7 +1990,10 @@ Item {
                             visible: keymapEditor.editor !== null && keymapEditor.editor.logicFolderReady
                             iconName: "folder"
                             text: qsTr("Open folder")
-                            onTriggered: keymapEditor.editor.openLogicFolder()
+                            onTriggered: {
+                                if (keymapEditor.editor !== null && !keymapEditor.editor.openLogicFolder())
+                                    keymapEditor.notify(qsTr("The logic folder could not be opened"), "triangle-alert")
+                            }
                         }
 
                         MenuItem {
@@ -2000,7 +2001,11 @@ Item {
                             visible: keymapEditor.editor !== null && keymapEditor.editor.logicFolderReady
                             iconName: "ext"
                             text: qsTr("Open in external editor")
-                            onTriggered: keymapEditor.editor.openLogicExternally()
+                            onTriggered: {
+                                if (keymapEditor.editor !== null && !keymapEditor.editor.openLogicExternally())
+                                    keymapEditor.notify(qsTr("The logic could not be opened in an external editor"),
+                                                        "triangle-alert")
+                            }
                         }
 
                         MenuSeparator {}
@@ -2765,6 +2770,15 @@ Item {
             onNotice: (text, tone) => keymapEditor.notify(text, tone === "info" ? "info"
                                                                 : tone === "ok" ? "circle-check" : "triangle-alert")
             onSaveWanted: keymapEditor.saveAll()
+        }
+    }
+
+    Connections {
+        target: keymapEditor.logicView !== null ? null : keymapEditor.logicBench
+
+        function onNotify(message: string, tone: string) {
+            keymapEditor.notify(message, tone === "info" ? "info"
+                                                         : tone === "ok" ? "circle-check" : "triangle-alert")
         }
     }
 

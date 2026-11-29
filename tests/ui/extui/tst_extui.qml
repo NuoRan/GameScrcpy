@@ -389,5 +389,51 @@ Item {
             compare(canvas.implicitHeight, 40)
             drop(canvas)
         }
+
+        function makeContextMenu(): var {
+            const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/extui/UiContextMenu.qml"))
+            compare(component.status, Component.Ready, component.errorString())
+            const area = component.createObject(root, {
+                x: 40, y: 60, width: 400, height: 640,
+                groups: [{ title: "Ext", extensionName: "Ext", logic: null,
+                           items: [{ id: "one", title: "One" }, { id: "two", title: "Two" }] }]
+            })
+            verify(area !== null)
+            return area
+        }
+
+        function verifyFits(area, menu, x, y): void {
+            const win = root.Window.window
+            const at = area.mapToItem(win.contentItem, x, y)
+            verify(menu.width > 0 && menu.height > 0)
+            verify(at.x >= menu.margins)
+            verify(at.y >= menu.margins)
+            verify(at.x + menu.width + menu.margins <= win.width,
+                   "right edge " + (at.x + menu.width + menu.margins) + " of " + win.width)
+            verify(at.y + menu.height + menu.margins <= win.height,
+                   "bottom edge " + (at.y + menu.height + menu.margins) + " of " + win.height)
+        }
+
+        function test_R12_anExtensionContextMenuAskedToOpenWhileItClosesOpensAtTheNewSpot() {
+            const area = makeContextMenu()
+            const menu = findChild(area, "extensionMenu")
+            verify(menu !== null)
+            area.openAt(120, 140)
+            tryCompare(menu, "opened", true)
+            verifyFits(area, menu, 120, 140)
+            fuzzyCompare(menu.x, 120, 0.5)
+            fuzzyCompare(menu.y, 140, 0.5)
+            area.close()
+            verify(menu.visible)
+            verify(!menu.opened)
+            area.openAt(200, 320)
+            tryCompare(menu, "opened", true)
+            verifyFits(area, menu, 200, 320)
+            fuzzyCompare(menu.x, 200, 0.5)
+            fuzzyCompare(menu.y, 320, 0.5)
+            area.close()
+            tryCompare(menu, "visible", false)
+            area.destroy()
+        }
     }
 }

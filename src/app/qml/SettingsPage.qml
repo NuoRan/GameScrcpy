@@ -436,7 +436,7 @@ Item {
             iconName: (page.navGroups.find(entry => entry.name === page.current) ?? {}).icon ?? ""
             text: SettingsCatalog.searching ? qsTr("Search results") : page.currentText
             Accessible.description: qsTr("Choose a settings group")
-            onClicked: categoryMenu.popup(categoryButton, 0, categoryButton.height + Theme.space.xs)
+            onClicked: categoryMenu.openAt(categoryButton, 0, categoryButton.height + Theme.space.xs)
 
             Menu {
                 id: categoryMenu
@@ -1386,6 +1386,8 @@ Item {
                 }
 
                 ShortcutCard {
+                    id: shortcutAnyWindow
+
                     objectName: "shortcutAnyWindow"
                     title: qsTr("Any window")
                     iconName: "globe"
@@ -1396,6 +1398,8 @@ Item {
                 }
 
                 ShortcutCard {
+                    id: shortcutMirror
+
                     objectName: "shortcutMirror"
                     title: qsTr("Mirror window")
                     iconName: "monplay"
@@ -1403,6 +1407,22 @@ Item {
                     device: true
                     query: page.shortcutQuery
                     assignedOnly: page.shortcutAssignedOnly
+                }
+
+                Text {
+                    objectName: "shortcutEmpty"
+                    width: parent.width
+                    visible: !SettingsCatalog.searching
+                             && (page.shortcutQuery.trim() !== "" || page.shortcutAssignedOnly)
+                             && shortcutAnyWindow.shortcutModel.count === 0
+                             && shortcutMirror.shortcutModel.count === 0
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    text: page.shortcutQuery.trim() !== ""
+                          ? qsTr("No shortcut matches “%1”.").arg(page.shortcutQuery.trim())
+                          : qsTr("No shortcut is assigned.")
+                    color: Theme.colors.textSecondary
+                    font: Theme.type.text13.font
                 }
             }
 

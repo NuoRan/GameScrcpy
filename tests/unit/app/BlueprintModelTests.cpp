@@ -22,6 +22,7 @@
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QThreadPool>
+#include <QTranslator>
 #include <QVariant>
 
 #include <doctest/doctest.h>
@@ -147,6 +148,29 @@ struct Application {
     int argc = 1;
     std::vector<char*> argv{const_cast<char*>("gs_app_tests"), nullptr};
     std::unique_ptr<QCoreApplication> app;
+};
+
+class MarkingTranslator final : public QTranslator
+{
+public:
+    explicit MarkingTranslator(QString prefix) : m_prefix(std::move(prefix))
+    {
+        QCoreApplication::installTranslator(this);
+    }
+    ~MarkingTranslator() override { QCoreApplication::removeTranslator(this); }
+
+    [[nodiscard]] bool isEmpty() const override { return false; }
+
+    [[nodiscard]] QString translate(const char* context, const char* sourceText, const char*, int) const override
+    {
+        if (QString::fromLatin1(context) != QStringLiteral("Blueprint")) {
+            return {};
+        }
+        return m_prefix + QString::fromUtf8(sourceText);
+    }
+
+private:
+    QString m_prefix;
 };
 
 struct DataFolder {
@@ -298,6 +322,33 @@ TEST_CASE("R10 BP-APP-101 a .gsbp document publishes its pages and the graph")
 
     CHECK_FALSE(model.graph().isEmpty());
     CHECK_FALSE(model.sidebar().isEmpty());
+}
+
+TEST_CASE("R12: a blueprint republishes its translated titles when the interface language changes")
+{
+    const Application application;
+    FakeText text(kBlueprint);
+    BlueprintModel model;
+    {
+        const MarkingTranslator first(QStringLiteral("A:"));
+        model.setDocument(&text);
+        REQUIRE(model.ready());
+        CHECK(nodeKeyed(model, QStringLiteral("n1")).value(QStringLiteral("title")).toString().startsWith(
+            QStringLiteral("A:")));
+        CHECK(nodeKeyed(model, QStringLiteral("n2")).value(QStringLiteral("title")).toString().startsWith(
+            QStringLiteral("A:")));
+    }
+    int graphSignals = 0;
+    QObject::connect(&model, &BlueprintModel::graphChanged, &model, [&graphSignals] { ++graphSignals; });
+    {
+        const MarkingTranslator second(QStringLiteral("B:"));
+        model.retranslate();
+        CHECK(graphSignals > 0);
+        CHECK(nodeKeyed(model, QStringLiteral("n1")).value(QStringLiteral("title")).toString().startsWith(
+            QStringLiteral("B:")));
+        CHECK(nodeKeyed(model, QStringLiteral("n2")).value(QStringLiteral("title")).toString().startsWith(
+            QStringLiteral("B:")));
+    }
 }
 
 TEST_CASE("R12: undo and redo republish the graph and the sidebar from the text they restored")

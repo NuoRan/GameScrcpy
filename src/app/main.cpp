@@ -676,7 +676,6 @@ int main(int argc, char* argv[])
         gs::app::reviewExtensionsAfterStart(settings.lastVersion(), versionNow, settings.settingsFileExisted());
     settings.setLastVersion(versionNow);
     gs::app::watchLanguageHelp(help, languagePacks);
-    languagePacks.follow(extensions);
     profiles.setExtensionProfiles(extensions.profiles());
     QObject::connect(&extensions, &gs::app::ExtensionHost::profilesChanged, &profiles,
                      [&profiles, &extensions] { profiles.setExtensionProfiles(extensions.profiles()); });
@@ -1091,6 +1090,21 @@ int main(int argc, char* argv[])
     if (parser.isSet(dumpItems)) {
         app.installEventFilter(new gs::app::ItemDump(parser.value(dumpItems), &app));
     }
+    QObject::connect(&languagePacks, &gs::app::LanguagePacks::translationsChanged, &app, [&] {
+        if (!engine.rootObjects().isEmpty()) {
+            engine.retranslate();
+            if (auto* catalog =
+                    engine.singletonInstance<gs::app::SettingsCatalog*>("GameScrcpy.App", "SettingsCatalog")) {
+                catalog->retranslate();
+            }
+        }
+        commands.retranslate();
+        devices.retranslate();
+        wireless.retranslate();
+        tasks.retranslate();
+        components.retranslate();
+    });
+    languagePacks.follow(extensions);
     const bool startsInTray = parser.isSet(startHidden) && devices.startHiddenInTray();
     engine.loadFromModule(u"GameScrcpy.App"_s, parser.isSet(gallery) ? u"Gallery"_s : u"Main"_s);
     if (auto* catalog = engine.singletonInstance<gs::app::SettingsCatalog*>("GameScrcpy.App", "SettingsCatalog")) {
@@ -1120,15 +1134,6 @@ int main(int argc, char* argv[])
             qWarning("the notice about extensions that do not fit this GameScrcpy could not be shown");
         }
     }
-    QObject::connect(&languagePacks, &gs::app::LanguagePacks::translationsChanged, &app, [&] {
-        engine.retranslate();
-        commands.retranslate();
-        devices.retranslate();
-        wireless.retranslate();
-        if (auto* catalog = engine.singletonInstance<gs::app::SettingsCatalog*>("GameScrcpy.App", "SettingsCatalog")) {
-            catalog->retranslate();
-        }
-    });
     if (link) {
         QMetaObject::invokeMethod(&extensionLinks, [&extensionLinks, opened = *link] { extensionLinks.open(opened); },
                                   Qt::QueuedConnection);

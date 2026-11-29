@@ -1517,9 +1517,12 @@ void ProfileLibrary::reveal(const QString& id) const
     }
 }
 
-void ProfileLibrary::openFolder() const
+QString ProfileLibrary::openFolder() const
 {
-    QDesktopServices::openUrl(QUrl::fromLocalFile(folder()));
+    if (!QDesktopServices::openUrl(QUrl::fromLocalFile(folder()))) {
+        return tr("The profiles folder could not be opened");
+    }
+    return {};
 }
 
 namespace {

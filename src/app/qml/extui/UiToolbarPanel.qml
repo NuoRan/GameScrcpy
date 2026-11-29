@@ -21,6 +21,20 @@ T.Popup {
     closePolicy: T.Popup.CloseOnEscape
 
     property var entry: null
+    property real windowWidth: 0
+    property real wantedLeft: 0
+    property real windowHeight: 0
+    property real wantedTop: 0
+
+    readonly property real room: popup.windowWidth > 0
+                                 ? Math.max(0, popup.windowWidth - 2 * Theme.space.sm) : Theme.size.extensionPanel
+    readonly property real placedLeft: popup.windowWidth > 0
+                                       ? Math.max(Theme.space.sm, Math.min(popup.wantedLeft,
+                                                              popup.windowWidth - popup.width - Theme.space.sm))
+                                       : popup.wantedLeft
+    readonly property real roomHeight: popup.windowHeight > 0
+                                       ? Math.max(0, popup.windowHeight - popup.wantedTop - Theme.space.sm)
+                                       : Theme.size.extensionPanelMax
 
     function drawn(): bool {
         const tree = popup.entry !== null ? ExtensionPanels.tree(popup.entry.key) : null
@@ -34,9 +48,9 @@ T.Popup {
     }
 
     objectName: "extensionToolbarPopup"
-    width: Theme.size.extensionPanel
+    width: Math.min(Theme.size.extensionPanel, popup.room)
     implicitHeight: implicitContentHeight + topPadding + bottomPadding
-    height: Math.min(popup.implicitHeight, Theme.size.extensionPanelMax)
+    height: Math.min(popup.implicitHeight, Theme.size.extensionPanelMax, popup.roomHeight)
     padding: Theme.space.xs
     margins: Theme.space.sm
 

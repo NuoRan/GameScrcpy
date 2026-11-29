@@ -244,7 +244,7 @@ Item {
                     iconName: "layers"
                     text: qsTr("Use a profile…")
                     enabled: bar.batch.canApplyProfile
-                    onClicked: profileMenu.popup(profileButton, 0, -profileMenu.height - Theme.space.xs)
+                    onClicked: profileMenu.openAt(profileButton, 0, -profileMenu.height - Theme.space.xs)
 
                     Menu {
                         id: profileMenu
@@ -294,7 +294,7 @@ Item {
                     tone: "ghost"
                     iconName: "dots"
                     toolTip: qsTr("More")
-                    onClicked: moreMenu.popup(moreButton, 0, -moreMenu.height - Theme.space.xs)
+                    onClicked: moreMenu.openAt(moreButton, 0, -moreMenu.height - Theme.space.xs)
 
                     Menu {
                         id: moreMenu

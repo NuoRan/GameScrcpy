@@ -42,6 +42,11 @@ Item {
             ]
             bench.currentPath = "library.ts"
             bench.renameCalls = []
+            bench.notices = []
+            bench.openFolderProblem = ""
+            bench.openExternalProblem = ""
+            bench.revealedFiles = []
+            bench.revealFileProblem = ""
             root.tree.renaming = ""
             root.tree.renameProblem = ""
             const list = findChild(root.tree, "fileTree")
@@ -72,6 +77,58 @@ Item {
             compare(pending.note, "Default")
             verify(pending.iconName !== "triangle-alert")
             verify(broken.iconColor !== pending.iconColor)
+        }
+
+        function test_R12_anExternalEditorThatCannotOpenSaysSo() {
+            bench.openExternalProblem = "The logic could not be opened in an external editor"
+            const list = findChild(root.tree, "fileTree")
+            const newMenu = findChild(root.tree, "newFileMenu")
+            mouseClick(list, list.width / 2, list.height - 20, Qt.RightButton)
+            tryCompare(newMenu, "visible", true)
+            const footer = findChild(newMenu.contentItem, "openExternalFooter")
+            verify(footer !== null)
+            footer.triggered()
+            tryVerify(() => bench.notices.length === 1)
+            compare(bench.notices[0].message, "The logic could not be opened in an external editor")
+            compare(bench.notices[0].tone, "bad")
+
+            newMenu.close()
+            tryCompare(newMenu, "visible", false)
+            const fileMenu = findChild(root.tree, "fileMenu")
+            mouseClick(list.itemAtIndex(0), 24, 10, Qt.RightButton)
+            tryCompare(fileMenu, "visible", true)
+            const external = findChild(fileMenu.contentItem, "fileMenuExternal")
+            verify(external !== null)
+            external.triggered()
+            tryVerify(() => bench.notices.length === 2)
+            compare(bench.notices[1].message, "The logic could not be opened in an external editor")
+            compare(bench.notices[1].tone, "bad")
+
+            bench.openExternalProblem = ""
+            external.triggered()
+            compare(bench.notices.length, 2)
+        }
+
+        function test_R12_aFileThatCannotBeShownInTheFolderSaysSo() {
+            bench.revealFileProblem = "The file library.ts is no longer there"
+            const list = findChild(root.tree, "fileTree")
+            const fileMenu = findChild(root.tree, "fileMenu")
+            mouseClick(list.itemAtIndex(0), 24, 10, Qt.RightButton)
+            tryCompare(fileMenu, "visible", true)
+            const reveal = findChild(fileMenu.contentItem, "fileMenuReveal")
+            verify(reveal !== null)
+            reveal.triggered()
+            tryVerify(() => bench.notices.length === 1)
+            compare(bench.notices[0].message, "The file library.ts is no longer there")
+            compare(bench.notices[0].tone, "bad")
+            compare(bench.revealedFiles, ["library.ts"])
+
+            tryCompare(fileMenu, "visible", false)
+            bench.revealFileProblem = ""
+            mouseClick(list.itemAtIndex(0), 24, 10, Qt.RightButton)
+            tryCompare(fileMenu, "visible", true)
+            findChild(fileMenu.contentItem, "fileMenuReveal").triggered()
+            compare(bench.notices.length, 1)
         }
 
         function test_R10_aRightClickOnAFileOpensOnlyItsMenu() {
@@ -114,6 +171,27 @@ Item {
             wait(100)
             compare(findChild(root.tree, "newFileMenu").visible, false)
             compare(findChild(root.tree, "fileMenu").visible, false)
+        }
+
+        function test_R12_theFileMenuAskedToOpenWhileItClosesOpensAtTheNewRow() {
+            const list = findChild(root.tree, "fileTree")
+            const menu = findChild(root.tree, "fileMenu")
+            const first = list.itemAtIndex(0)
+            const second = list.itemAtIndex(1)
+            verify(first !== null)
+            verify(second !== null)
+            mouseClick(second, 40, 12, Qt.RightButton)
+            tryVerify(() => menu.opened)
+            const spot = first.mapToItem(root.tree, 24, 10)
+            menu.close()
+            verify(menu.visible)
+            verify(!menu.opened)
+            mouseClick(first, 24, 10, Qt.RightButton)
+            tryVerify(() => menu.opened)
+            fuzzyCompare(menu.x, spot.x, 0.5)
+            fuzzyCompare(menu.y, spot.y, 0.5)
+            menu.close()
+            tryVerify(() => !menu.visible)
         }
 
         function test_R10_F2RenamesTheCurrentFile() {

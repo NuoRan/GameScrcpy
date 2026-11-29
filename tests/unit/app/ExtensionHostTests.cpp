@@ -3,6 +3,7 @@
 #include "ExtensionHost.h"
 #include "NativeExtensions.h"
 #include "SettingsCatalog.h"
+#include "TaskLibrary.h"
 #include "ThemeTokens.h"
 #include "Trash.h"
 #include "UndoActions.h"
@@ -46,6 +47,7 @@
 
 using gs::app::AppSettings;
 using gs::app::ExtensionHost;
+using gs::app::TaskLibrary;
 using namespace gs::ext::test;
 namespace fs = std::filesystem;
 namespace settings = gs::app::settings;
@@ -995,6 +997,42 @@ TEST_CASE("extension settings join the settings catalog in the interface languag
     catalog.retranslate();
     CHECK(catalog.entries().value(strength).toMap().value(QStringLiteral("title")) == QVariant(QStringLiteral("Strength")));
     CHECK(catalog.extensionGroups().first().toMap().value(QStringLiteral("name")) == QVariant(QStringLiteral("Glow")));
+}
+
+TEST_CASE("R12: a contributed task's extension name follows the interface language")
+{
+    const Fixture fixture;
+    const fs::path extension = fixture.user / "alice.tasks/1.0.0";
+    writeFile(extension / "manifest.json",
+              R"({"schemaVersion": 1, "id": "alice.tasks", "version": "1.0.0", "name": "Tasks", "license": "MIT",
+                  "requires": {"task": "^1.0"},
+                  "contributes": {"tasks": [{"name": "daily", "folder": "tasks/daily"}]},
+                  "l10n": {"zh_CN": {"name": "任务包"}}})");
+    writeFile(extension / "tasks/daily/task.ts", "export default class Daily extends Task {}\n");
+    writeFile(extension / "tasks/daily/task.json",
+              R"({"format": "gamescrcpy.task", "version": 1, "name": "Daily"})");
+    AppSettings settings(fixture.data);
+    REQUIRE(settings.setValue(QStringLiteral("general.language"), QVariant(QStringLiteral("en"))));
+    ExtensionHost host(settings, {fixture.user, {}});
+    host.start(false, fixture.marker);
+    REQUIRE(host.enable(QStringLiteral("alice.tasks"), true));
+    REQUIRE(host.tasks().size() == 1);
+    CHECK(host.tasks().front().extensionName == QStringLiteral("Tasks"));
+
+    fs::create_directories(fixture.data / "tasks");
+    TaskLibrary library(fixture.data / "tasks");
+    library.setExtensionTasks(host.tasks());
+    REQUIRE(library.find(QStringLiteral("alice.tasks/daily")) != nullptr);
+    CHECK(library.find(QStringLiteral("alice.tasks/daily"))->extensionName == QStringLiteral("Tasks"));
+    QObject::connect(&host, &ExtensionHost::tasksChanged, &library,
+                     [&host, &library] { library.setExtensionTasks(host.tasks()); });
+
+    int changes = 0;
+    QObject::connect(&host, &ExtensionHost::tasksChanged, [&changes] { ++changes; });
+    REQUIRE(settings.setValue(QStringLiteral("general.language"), QVariant(QStringLiteral("zh_CN"))));
+    CHECK(changes == 1);
+    CHECK(host.tasks().front().extensionName == QStringLiteral("任务包"));
+    CHECK(library.find(QStringLiteral("alice.tasks/daily"))->extensionName == QStringLiteral("任务包"));
 }
 
 TEST_CASE("a theme extension offers its palettes while it is loaded, named in the interface language")

@@ -6,10 +6,14 @@ import GameScrcpy.Theme
 import GameScrcpy.Controls
 import GameScrcpy.Icons
 
-Column {
+ListView {
     id: article
 
     property var shown: ({})
+    property string problem: ""
+    property real readable: Theme.size.helpArticle
+    property HelpFaq faqView: null
+    property real lastHeaderHeight: 0
     readonly property string layout: article.shown.layout ?? "guide"
     readonly property bool faq: article.layout === "faq"
     readonly property bool reference: article.layout === "reference"
@@ -19,19 +23,264 @@ Column {
                                        : article.reference || (article.shown.slug ?? "") === "" ? ({})
                                        : ({ slug: "", home: true, title: qsTr("Help home") })
     readonly property var nextEntry: article.shown.next ?? ({})
-    readonly property bool hasNeighbour: (article.previousEntry.slug ?? "") !== "" || article.previousEntry.home === true
-                                         || (article.nextEntry.slug ?? "") !== ""
+    readonly property var entries: article.faq ? [] : (article.shown.blocks ?? [])
+    readonly property var blank: [({ kind: "spacer" })]
+    property var kept: ({ slug: "", blocks: [] })
+    readonly property bool showing: article.visible && (article.shown.slug ?? "") !== ""
+    readonly property var blocks: {
+        if (!article.showing)
+            return article.kept.blocks.length > 0 ? article.kept.blocks : article.blank
+        return article.entries.length > 0 ? article.entries : article.blank
+    }
+    readonly property string blocksKey: article.showing ? (article.shown.slug ?? "") : article.kept.slug
+    readonly property real pad: Theme.size.helpPadH
+    readonly property real proseWidth: Math.max(0, Math.min(article.width - 2 * article.pad, article.readable))
+    readonly property var anchorMap: article.mapAnchors(article.blocks)
+    readonly property real headerHeight: article.headerItem === null ? 0 : article.headerItem.height
 
     signal linkActivated(string link)
     signal anchorRegistered(string anchor)
 
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
+    cacheBuffer: Theme.space.x4 * 2
+    model: body.blockModel
+
+    onEntriesChanged: {
+        if (article.entries.length > 0)
+            article.kept = ({ slug: article.shown.slug ?? "", blocks: article.entries })
+    }
+
+    T.ScrollBar.vertical: ScrollBar {}
+
+    onHeaderHeightChanged: {
+        if (Math.abs(article.contentY + article.lastHeaderHeight) < Theme.space.xxs)
+            article.contentY = -article.headerHeight
+        article.lastHeaderHeight = article.headerHeight
+    }
+
+    function mapAnchors(list: var): var {
+        const map = new Map()
+        const blocks = list ?? []
+        for (let index = 0; index < blocks.length; ++index) {
+            const block = blocks[index]
+            if ((block.anchor ?? "") !== "")
+                map.set(block.anchor, { block: index, tab: -1 })
+            if (block.kind !== "tabs")
+                continue
+            const tabs = block.tabs ?? []
+            for (let tab = 0; tab < tabs.length; ++tab) {
+                if ((tabs[tab].anchor ?? "") !== "")
+                    map.set(tabs[tab].anchor, { block: index, tab: tab })
+            }
+        }
+        return map
+    }
+
+    function anchorIndex(anchor: string): int {
+        const known = article.anchorMap.get(anchor)
+        return known === undefined ? -1 : known.block
+    }
+
+    function located(anchor: string): bool {
+        return article.showing && !article.faq && article.anchorMap.has(anchor)
+    }
+
     function target(anchor: string): Item {
-        return article.faq ? faqView.target(anchor) : body.target(anchor)
+        if (article.faq)
+            return article.faqView === null ? null : article.faqView.target(anchor)
+        const known = article.anchorMap.get(anchor)
+        if (known === undefined)
+            return body.find(anchor)
+        if (known.tab >= 0)
+            body.rememberTab(article.blocks[known.block].tabs, known.tab)
+        article.positionViewAtIndex(known.block, ListView.Beginning)
+        const item = body.target(anchor)
+        if (item !== null)
+            article.showItem(item)
+        return item
     }
 
     function find(anchor: string): Item {
         return article.faq ? null : body.find(anchor)
     }
+
+    function showItem(item: Item) {
+        article.contentY = item.mapToItem(article.contentItem, 0, 0).y - Theme.space.md
+    }
+
+    function toTop() {
+        article.contentY = -article.headerHeight
+    }
+
+    header: Component {
+        Column {
+            transform: Translate { x: article.pad }
+            width: article.proseWidth
+            topPadding: Theme.space.xxl
+
+            Text {
+                objectName: "helpArticleProblem"
+                visible: article.problem !== ""
+                width: parent.width
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: article.problem
+                color: Theme.colors.warningText
+                font: Theme.type.text13.font
+                bottomPadding: Theme.space.md
+            }
+
+            Text {
+                objectName: "helpBreadcrumb"
+                width: parent.width
+                visible: !article.faq
+                textFormat: Text.PlainText
+                text: [qsTr("Help"), article.shown.group ?? ""].filter(part => part !== "").join(" › ")
+                elide: Text.ElideRight
+                color: Theme.colors.textTertiary
+                font: Theme.type.cap.font
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+            }
+
+            Text {
+                objectName: "helpTitle"
+                width: parent.width
+                topPadding: Theme.space.sm - Theme.space.xxs
+                textFormat: Text.PlainText
+                text: article.shown.title ?? ""
+                wrapMode: Text.Wrap
+                color: Theme.colors.textPrimary
+                font: article.codeTitle ? Theme.type.monoDisplay.font : Theme.type.display.font
+                Accessible.role: Accessible.Heading
+            }
+
+            HelpText {
+                objectName: "helpLead"
+                visible: html !== ""
+                width: parent.width
+                topPadding: Theme.space.sm
+                bottomPadding: Theme.space.sm
+                html: article.shown.lead ?? ""
+                color: Theme.colors.textSecondary
+                font: Theme.type.lead.font
+                lineSize: Theme.type.lead.lineHeight
+                onLinkActivated: link => article.linkActivated(link)
+            }
+
+            Flow {
+                width: parent.width
+                topPadding: article.shown.lead ? 0 : Theme.space.sm
+                spacing: Theme.space.sm - Theme.space.xxs
+
+                Repeater {
+                    model: article.shown.meta ?? []
+
+                    delegate: Chip {
+                        required property var modelData
+
+                        iconName: modelData.icon ?? ""
+                        text: modelData.text ?? ""
+                    }
+                }
+
+                Chip {
+                    visible: !article.reference && !article.faq
+                    text: qsTr("About %n min", "", article.shown.minutes ?? 1)
+                }
+
+                Chip {
+                    visible: article.reference && article.functions.length > 0
+                    text: qsTr("%n function(s)", "", article.functions.length)
+                }
+            }
+
+            Item {
+                width: parent.width
+                visible: (article.shown.hero ?? "") !== ""
+                height: (article.shown.hero ?? "") !== "" ? heroPanel.height + Theme.space.md : 0
+
+                Rectangle {
+                    id: heroPanel
+
+                    readonly property real fit: Math.min(1, (width - 2 * Theme.space.xl) / Math.max(1, heroArt.implicitWidth))
+
+                    y: Theme.space.md
+                    width: parent.width
+                    height: heroArt.implicitHeight * heroPanel.fit + 2 * Theme.space.lg
+                    radius: Theme.radius.lg
+                    color: Theme.glass.well
+                    clip: true
+
+                    HelpFigure {
+                        id: heroArt
+
+                        x: (heroPanel.width - implicitWidth * heroPanel.fit) / 2
+                        y: Theme.space.lg
+                        width: implicitWidth
+                        height: implicitHeight
+                        transformOrigin: Item.TopLeft
+                        scale: heroPanel.fit
+                        name: article.shown.hero ?? ""
+                    }
+                }
+            }
+
+            HelpFaq {
+                id: faqBody
+
+                visible: article.faq
+                width: parent.width
+                categories: article.faq ? article.shown.categories ?? [] : []
+                onLinkActivated: link => article.linkActivated(link)
+                onAnchorRegistered: anchor => article.anchorRegistered(anchor)
+                Component.onCompleted: article.faqView = faqBody
+                Component.onDestruction: {
+                    if (article.faqView === faqBody)
+                        article.faqView = null
+                }
+            }
+
+            Neighbours {
+                visible: article.faq
+                width: parent.width
+                previousEntry: article.previousEntry
+                nextEntry: article.nextEntry
+                onLinkActivated: link => article.linkActivated(link)
+            }
+        }
+    }
+
+    footer: Component {
+        Column {
+            transform: Translate { x: article.pad }
+            width: article.proseWidth
+            bottomPadding: Theme.space.x4
+
+            Neighbours {
+                visible: !article.faq
+                width: parent.width
+                previousEntry: article.previousEntry
+                nextEntry: article.nextEntry
+                onLinkActivated: link => article.linkActivated(link)
+            }
+        }
+    }
+
+    HelpBlocks {
+        id: body
+
+        objectName: "helpBlocks"
+        visible: false
+        width: article.proseWidth
+        virtualized: true
+        blockX: article.pad
+        content: ({ key: article.blocksKey, blocks: article.blocks })
+        baseUrl: article.shown.baseUrl ?? ""
+        onLinkActivated: link => article.linkActivated(link)
+    }
+
 
     component Neighbour: T.AbstractButton {
         id: neighbour
@@ -104,131 +353,23 @@ Column {
         }
     }
 
-    Text {
-        objectName: "helpBreadcrumb"
-        width: parent.width
-        visible: !article.faq
-        textFormat: Text.PlainText
-        text: [qsTr("Help"), article.shown.group ?? ""].filter(part => part !== "").join(" › ")
-        elide: Text.ElideRight
-        color: Theme.colors.textTertiary
-        font: Theme.type.cap.font
-        Accessible.role: Accessible.StaticText
-        Accessible.name: text
-    }
+    component Neighbours: Item {
+        id: neighbours
 
-    Text {
-        objectName: "helpTitle"
-        width: parent.width
-        topPadding: Theme.space.sm - Theme.space.xxs
-        textFormat: Text.PlainText
-        text: article.shown.title ?? ""
-        wrapMode: Text.Wrap
-        color: Theme.colors.textPrimary
-        font: article.codeTitle ? Theme.type.monoDisplay.font : Theme.type.display.font
-        Accessible.role: Accessible.Heading
-    }
+        property var previousEntry: ({})
+        property var nextEntry: ({})
 
-    HelpText {
-        objectName: "helpLead"
-        visible: html !== ""
-        width: parent.width
-        topPadding: Theme.space.sm
-        bottomPadding: Theme.space.sm
-        html: article.shown.lead ?? ""
-        color: Theme.colors.textSecondary
-        font: Theme.type.lead.font
-        lineSize: Theme.type.lead.lineHeight
-        onLinkActivated: link => article.linkActivated(link)
-    }
+        readonly property bool available: (neighbours.previousEntry.slug ?? "") !== ""
+                                           || neighbours.previousEntry.home === true
+                                           || (neighbours.nextEntry.slug ?? "") !== ""
 
-    Flow {
-        width: parent.width
-        topPadding: article.shown.lead ? 0 : Theme.space.sm
-        spacing: Theme.space.sm - Theme.space.xxs
+        signal linkActivated(string link)
 
-        Repeater {
-            model: article.shown.meta ?? []
-
-            delegate: Chip {
-                required property var modelData
-
-                iconName: modelData.icon ?? ""
-                text: modelData.text ?? ""
-            }
-        }
-
-        Chip {
-            visible: !article.reference && !article.faq
-            text: qsTr("About %n min", "", article.shown.minutes ?? 1)
-        }
-
-        Chip {
-            visible: article.reference && article.functions.length > 0
-            text: qsTr("%n function(s)", "", article.functions.length)
-        }
-    }
-
-    Item {
-        width: parent.width
-        visible: (article.shown.hero ?? "") !== ""
-        height: (article.shown.hero ?? "") !== "" ? heroPanel.height + Theme.space.md : 0
-
-        Rectangle {
-            id: heroPanel
-
-            readonly property real fit: Math.min(1, (width - 2 * Theme.space.xl) / Math.max(1, heroArt.implicitWidth))
-
-            y: Theme.space.md
-            width: parent.width
-            height: heroArt.implicitHeight * heroPanel.fit + 2 * Theme.space.lg
-            radius: Theme.radius.lg
-            color: Theme.glass.well
-            clip: true
-
-            HelpFigure {
-                id: heroArt
-
-                x: (heroPanel.width - implicitWidth * heroPanel.fit) / 2
-                y: Theme.space.lg
-                width: implicitWidth
-                height: implicitHeight
-                transformOrigin: Item.TopLeft
-                scale: heroPanel.fit
-                name: article.shown.hero ?? ""
-            }
-        }
-    }
-
-    HelpBlocks {
-        id: body
-
-        objectName: "helpBlocks"
-        visible: !article.faq
-        width: parent.width
-        content: ({ key: article.shown.slug ?? "", blocks: article.faq ? [] : article.shown.blocks ?? [] })
-        baseUrl: article.shown.baseUrl ?? ""
-        onLinkActivated: link => article.linkActivated(link)
-        onAnchorRegistered: anchor => article.anchorRegistered(anchor)
-    }
-
-    HelpFaq {
-        id: faqView
-
-        visible: article.faq
-        width: parent.width
-        categories: article.faq ? article.shown.categories ?? [] : []
-        onLinkActivated: link => article.linkActivated(link)
-        onAnchorRegistered: anchor => article.anchorRegistered(anchor)
-    }
-
-    Item {
-        width: parent.width
-        visible: article.hasNeighbour
-        height: article.hasNeighbour ? Theme.space.x4 + neighbours.height : 0
+        visible: neighbours.available
+        height: neighbours.available ? Theme.space.x4 + row.height : 0
 
         Item {
-            id: neighbours
+            id: row
 
             y: Theme.space.x4
             width: parent.width
@@ -239,8 +380,8 @@ Column {
 
                 width: (parent.width - Theme.space.md) / 2
                 height: parent.height
-                entry: article.previousEntry
-                onClicked: article.linkActivated("help:" + (previous.entry.slug ?? ""))
+                entry: neighbours.previousEntry
+                onClicked: neighbours.linkActivated("help:" + (previous.entry.slug ?? ""))
             }
 
             Neighbour {
@@ -250,8 +391,8 @@ Column {
                 width: (parent.width - Theme.space.md) / 2
                 height: parent.height
                 after: true
-                entry: article.nextEntry
-                onClicked: article.linkActivated("help:" + (next.entry.slug ?? ""))
+                entry: neighbours.nextEntry
+                onClicked: neighbours.linkActivated("help:" + (next.entry.slug ?? ""))
             }
         }
     }

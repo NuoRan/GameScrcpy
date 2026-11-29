@@ -394,7 +394,7 @@ public:
     Q_INVOKABLE QString newFile(const QString& name, const QString& mode);
     Q_INVOKABLE QString renameFile(const QString& path, const QString& name);
     Q_INVOKABLE QString deleteFile(const QString& path);
-    Q_INVOKABLE void revealFile(const QString& path) const;
+    Q_INVOKABLE QString revealFile(const QString& path) const;
     Q_INVOKABLE bool addLogic();
     Q_INVOKABLE int openLogicEntry();
     Q_INVOKABLE QVariantMap snippetFor(const QString& id) const;
@@ -426,8 +426,8 @@ public:
     [[nodiscard]] QVariantMap opening() const { return m_opening; }
     [[nodiscard]] QVariantMap progress() const { return m_progress; }
     Q_INVOKABLE void runTests();
-    Q_INVOKABLE void openFolder() const;
-    Q_INVOKABLE void openExternal() const;
+    Q_INVOKABLE QString openFolder() const;
+    Q_INVOKABLE QString openExternal() const;
     Q_INVOKABLE void clearConsole();
     Q_INVOKABLE void setColors(const QVariantMap& colors);
     void retranslate();

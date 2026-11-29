@@ -134,6 +134,32 @@ Item {
             compare(mirrorModel().assignedOnly, false)
         }
 
+        function test_R12_aShortcutFilterThatMatchesNothingSaysSo() {
+            const empty = findChild(test.page, "shortcutEmpty")
+            verify(empty !== null)
+            compare(empty.visible, false)
+
+            const field = findChild(test.page, "shortcutSearch")
+            field.text = "zzz"
+            tryVerify(() => empty.visible)
+            compare(empty.text, "No shortcut matches “zzz”.")
+
+            field.text = ""
+            findChild(test.page, "assignedOnlyChip").clicked()
+            tryVerify(() => empty.visible)
+            compare(empty.text, "No shortcut is assigned.")
+            findChild(test.page, "assignedOnlyChip").clicked()
+            tryVerify(() => !empty.visible)
+
+            field.text = "zzz"
+            SettingsCatalog.searching = true
+            tryVerify(() => !empty.visible)
+            SettingsCatalog.searching = false
+            tryVerify(() => empty.visible && empty.text === "No shortcut matches “zzz”.")
+            field.text = ""
+            tryVerify(() => !empty.visible)
+        }
+
         function test_R12_theGlobalSearchTakesTheToolbarOverAndHandsItBack() {
             const tools = findChild(test.page, "shortcutTools")
             const field = findChild(test.page, "shortcutSearch")

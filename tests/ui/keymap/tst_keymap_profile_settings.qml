@@ -12,6 +12,10 @@ Item {
         id: profileEditor
     }
 
+    ScriptWorkbench {
+        id: logicBench
+    }
+
     TestCase {
         id: test
 
@@ -53,8 +57,14 @@ Item {
             ProfileLibrary.renameProblem = ""
             profileEditor.portrait = false
             profileEditor.logicFolderReady = false
+            profileEditor.logicOpenFails = false
             profileEditor.logicFolderOpenCalls = 0
             profileEditor.logicExternalOpenCalls = 0
+            profileEditor.logic = null
+            profileEditor.logicShown = false
+            logicBench.openKeyCalls = []
+            logicBench.keyFileProblem = ""
+            logicBench.current = -1
         }
 
         function test_R12_theOrientationFollowsTheProfileThroughAChangeAndItsUndo() {
@@ -123,6 +133,99 @@ Item {
             test.keyClick(Qt.Key_Escape)
             compare(field.text, "")
             compare(ProfileLibrary.calls.length, 0)
+        }
+
+        function test_R12_aLogicFolderThatCannotBeOpenedSaysSo() {
+            profileEditor.logicFolderReady = true
+            profileEditor.logicOpenFails = true
+            let told = []
+            test.editor.notify.connect((message, icon) => told.push({ message: message, icon: icon }))
+            const more = findChild(test.editor, "editorMore")
+            verify(more !== null)
+            more.clicked()
+            const menu = findChild(test.editor, "editorMenu")
+            tryVerify(() => menu.visible)
+            const openFolder = findChild(menu, "openFolder")
+            verify(openFolder !== null)
+            openFolder.triggered()
+            tryVerify(() => told.length === 1)
+            compare(told[0].message, "The logic folder could not be opened")
+            compare(told[0].icon, "triangle-alert")
+
+            const openExternal = findChild(menu, "openExternal")
+            verify(openExternal !== null)
+            openExternal.triggered()
+            tryVerify(() => told.length === 2)
+            compare(told[1].message, "The logic could not be opened in an external editor")
+            compare(told[1].icon, "triangle-alert")
+
+            profileEditor.logicOpenFails = false
+            openFolder.triggered()
+            compare(profileEditor.logicFolderOpenCalls, 2)
+            compare(told.length, 2)
+            menu.close()
+        }
+
+        function test_R12_aBrokenKeyLogicBeforeTheLogicPageShowsSaysSoOnce() {
+            profileEditor.logic = logicBench
+            verify(test.editor.logicView === null)
+            logicBench.keyFileProblem = "The logic could not be opened"
+            const told = []
+            test.editor.notify.connect((message, icon) => told.push({ message: message, icon: icon }))
+            test.editor.openKeyLogic("k1")
+            compare(logicBench.openKeyCalls, ["k1"])
+            compare(told.length, 1)
+            compare(told[0].message, "The logic could not be opened")
+            compare(told[0].icon, "triangle-alert")
+            compare(profileEditor.logicShown, false)
+
+            logicBench.keyFileProblem = ""
+            test.editor.openKeyLogic("k1")
+            compare(told.length, 1)
+            profileEditor.logic = null
+        }
+
+        function test_R12_aBrokenKeyLogicInTheLogicViewSaysSoOnce() {
+            profileEditor.logic = logicBench
+            profileEditor.logicShown = true
+            tryVerify(() => test.editor.logicView !== null)
+            test.editor.logicView.toasts = []
+            logicBench.keyFileProblem = "The logic could not be opened"
+            const benchTold = []
+            const hostTold = []
+            logicBench.notify.connect((message, tone) => benchTold.push({ message: message, tone: tone }))
+            test.editor.notify.connect((message, icon) => hostTold.push({ message: message, icon: icon }))
+            test.editor.logicView.openKey("k1")
+            compare(logicBench.openKeyCalls, ["k1"])
+            compare(benchTold.length, 1)
+            compare(benchTold[0].tone, "warn")
+            compare(test.editor.logicView.toasts.length, 1)
+            compare(test.editor.logicView.toasts[0].message, "The logic could not be opened")
+            compare(hostTold.length, 0)
+            profileEditor.logicShown = false
+            profileEditor.logic = null
+        }
+
+        function test_R12_aBrokenKeyLogicWithTheLogicPageShownSaysSoOnce() {
+            profileEditor.logic = logicBench
+            tryVerify(() => test.editor.logicView === null)
+            profileEditor.logicShown = true
+            tryVerify(() => test.editor.logicView !== null)
+            test.editor.logicView.toasts = []
+            logicBench.keyFileProblem = "The logic could not be opened"
+            const benchTold = []
+            const hostTold = []
+            logicBench.notify.connect((message, tone) => benchTold.push({ message: message, tone: tone }))
+            test.editor.notify.connect((message, icon) => hostTold.push({ message: message, icon: icon }))
+            test.editor.openKeyLogic("k1")
+            compare(logicBench.openKeyCalls, ["k1"])
+            compare(benchTold.length, 1)
+            compare(benchTold[0].tone, "warn")
+            compare(test.editor.logicView.toasts.length, 1)
+            compare(test.editor.logicView.toasts[0].message, "The logic could not be opened")
+            compare(hostTold.length, 0)
+            profileEditor.logicShown = false
+            profileEditor.logic = null
         }
 
         function test_R12_theFolderActionsAppearExactlyWhenTheProfileEditorHasALogicFolder() {

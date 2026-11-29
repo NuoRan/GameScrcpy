@@ -8,15 +8,34 @@ QtObject {
     property string runNote: ""
     property var files: []
     property string currentPath: ""
+    property int current: -1
+    property var openKeyCalls: []
+    property string keyFileProblem: ""
 
-    signal currentChanged()
+    signal notify(string message, string tone)
 
     function restoreKeyDefault(path) {
         return true
     }
 
-    function openFolder() {}
-    function openExternal() {}
+    function debug(on) {
+    }
+
+    function openKeyFile(control) {
+        openKeyCalls = openKeyCalls.concat([control])
+        if (keyFileProblem !== "")
+            notify(keyFileProblem, "warn")
+        return -1
+    }
+
+    function openFolder() {
+        return ""
+    }
+
+    function openExternal() {
+        return ""
+    }
+
     function undo() {}
     function redo() {}
 }

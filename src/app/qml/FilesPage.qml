@@ -376,9 +376,11 @@ Item {
 
                 TapHandler {
                     acceptedButtons: Qt.RightButton
-                    onTapped: {
+                    onTapped: eventPoint => {
                         PhoneFiles.clearSelection()
-                        folderMenu.popup()
+                        const at = list.mapToItem(folderMenu.parent, eventPoint.position.x,
+                                                  eventPoint.position.y)
+                        folderMenu.openAt(folderMenu.parent, at.x, at.y)
                     }
                 }
 
@@ -439,7 +441,8 @@ Item {
                             if (mouse.button === Qt.RightButton) {
                                 if (!row.selected)
                                     PhoneFiles.select(row.index, Qt.NoModifier)
-                                fileMenu.popup()
+                                const at = rowMouse.mapToItem(fileMenu.parent, mouse.x, mouse.y)
+                                fileMenu.openAt(fileMenu.parent, at.x, at.y)
                                 return
                             }
                             PhoneFiles.select(row.index, mouse.modifiers)
