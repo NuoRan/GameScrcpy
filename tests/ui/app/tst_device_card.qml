@@ -18,10 +18,10 @@ Item {
 
         property var card: null
 
-        function initTestCase() {
+        function createCard() {
             const component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/DeviceCard.qml"))
             compare(component.status, Component.Ready, component.errorString())
-            test.card = component.createObject(root, {
+            return component.createObject(root, {
                 width: root.width,
                 serial: "A",
                 name: "Pixel 8",
@@ -55,6 +55,10 @@ Item {
                 profileId: "",
                 profileName: ""
             })
+        }
+
+        function initTestCase() {
+            test.card = createCard()
             verify(test.card !== null)
         }
 
@@ -85,16 +89,34 @@ Item {
             verify(shownChild(test.card, "deviceFilesQuick") !== null)
         }
 
+        function test_R12_theMenusAreBuiltOnlyWhenTheyAreOpened() {
+            const card = createCard()
+            verify(card !== null)
+            compare(findChild(card, "deviceMoreMenu"), null)
+            compare(findChild(card, "deviceProfileMenu"), null)
+            const button = findChild(card, "deviceMore")
+            verify(button !== null)
+            mouseClick(button)
+            tryVerify(() => findChild(card, "deviceMoreMenu") !== null, 5000)
+            const menu = findChild(card, "deviceMoreMenu")
+            tryVerify(() => menu.opened, 5000)
+            menu.close()
+            tryVerify(() => !menu.visible, 5000)
+            card.destroy()
+        }
+
         function test_R11_theRestartSubmenuIsListedInTheMoreMenuAndStaysClosed() {
-            const restart = findChild(test.card, "deviceRebootMenu")
-            verify(restart !== null)
-            verify(!restart.visible)
-            compare(restart.count, 3)
+            compare(findChild(test.card, "deviceMoreMenu"), null)
+            const button = findChild(test.card, "deviceMore")
+            verify(button !== null)
+            mouseClick(button)
+            tryVerify(() => findChild(test.card, "deviceMoreMenu") !== null)
             const more = findChild(test.card, "deviceMoreMenu")
             verify(more !== null)
-            verify(!more.visible)
-            more.open()
             tryVerify(() => more.opened)
+            const restart = findChild(more, "deviceRebootMenu")
+            verify(restart !== null)
+            compare(restart.count, 3)
             verify(!restart.visible)
             let entry = null
             for (let at = 0; at < more.count; ++at) {
@@ -125,6 +147,21 @@ Item {
             verify(info.Accessible.description.indexOf("Independent displays") >= 0)
             test.card.unavailableFeatures = []
             verify(!line.visible)
+        }
+
+        function test_R12_onlyTheCurrentLayoutIsBuiltAndOnlyItShowsUnavailableFeatures() {
+            verify(findChild(test.card, "deviceSummary") !== null)
+            test.card.unavailableFeatures = [
+                { feature: "Sound", reason: "Android 13", sentence: "Sound on the phone needs Android 13 or later" }
+            ]
+            verify(test.card.showUnavailable())
+            verify(shownChild(test.card, "deviceProblem") !== null)
+            test.card.row = true
+            tryVerify(() => findChild(test.card, "deviceSummary") === null)
+            verify(!test.card.showUnavailable())
+            test.card.row = false
+            tryVerify(() => findChild(test.card, "deviceSummary") !== null)
+            test.card.unavailableFeatures = []
         }
 
         function test_R12_aFailedCardKeepsTheMirrorButtonAndRetriesFromIt() {
