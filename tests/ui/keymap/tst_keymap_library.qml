@@ -228,6 +228,59 @@ Item {
             }
         }
 
+        function test_R12_theEditingDimCoversTheRoundedCardAndNothingElse() {
+            const picture = test.editor.picture
+            const noPicture = test.editor.noPicture
+            const card = Qt.rect(test.editor.view.x + 20, test.editor.view.y + 16,
+                                 Math.max(1, test.editor.view.width - 40),
+                                 Math.max(1, test.editor.view.height - 32))
+            const dim = findChild(test.editor, "canvasDim")
+            verify(dim !== null)
+            try {
+                test.editor.noPicture = false
+                test.editor.card = card
+
+                test.editor.picture = card
+                compare(dim.x, 0)
+                compare(dim.y, 0)
+                compare(dim.width, card.width)
+                compare(dim.height, card.height)
+                compare(dim.radius, Theme.radius.pictureCard)
+
+                test.editor.picture = Qt.rect(card.x - card.width / 2, card.y - card.height / 2,
+                                              card.width * 2, card.height * 2)
+                compare(dim.x, 0)
+                compare(dim.y, 0)
+                compare(dim.width, card.width)
+                compare(dim.height, card.height)
+                compare(dim.radius, Theme.radius.pictureCard)
+
+                test.editor.picture = Qt.rect(card.x + card.width / 4, card.y + card.height / 4,
+                                              card.width / 2, card.height / 2)
+                compare(dim.x, card.width / 4)
+                compare(dim.y, card.height / 4)
+                compare(dim.width, card.width / 2)
+                compare(dim.height, card.height / 2)
+                compare(dim.radius, 0)
+
+                test.editor.card = Qt.rect(0, 0, 0, 0)
+                test.editor.picture = Qt.rect(test.editor.view.x + 30, test.editor.view.y + 20, 200, 300)
+                compare(dim.x, 30)
+                compare(dim.y, 20)
+                compare(dim.width, 200)
+                compare(dim.height, 300)
+                compare(dim.radius, Theme.radius.pictureCard)
+
+                test.editor.noPicture = true
+                test.editor.picture = test.editor.view
+                compare(dim.radius, 0)
+            } finally {
+                test.editor.noPicture = noPicture
+                test.editor.card = Qt.rect(0, 0, 0, 0)
+                test.editor.picture = picture
+            }
+        }
+
         function test_R12_theEditorKeepsItsTextInsideAtTheSmallestWindow() {
             test.editor.width = Theme.size.windowMinWidth
             test.editor.height = Theme.size.windowMinHeight

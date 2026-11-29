@@ -83,6 +83,11 @@ Item {
     readonly property point viewCenter: Qt.point(view.x + view.width / 2, view.y + view.height / 2)
     readonly property rect shown: Qt.rect(picture.x - zoomView.x, picture.y - zoomView.y, picture.width,
                                           picture.height)
+    readonly property bool pictureFillsCard: picture.width >= zoomView.width - 1
+                                             && picture.height >= zoomView.height - 1
+    readonly property rect dimRect: card.width > 0 && card.height > 0 && pictureFillsCard ? card : picture
+    readonly property bool dimRounded: card.width <= 0 ? !noPicture : pictureFillsCard
+    readonly property real dimRadius: dimRounded ? Theme.radius.pictureCard : 0
     readonly property bool scrollable: picture.width > zoomView.width + 1 || picture.height > zoomView.height + 1
     readonly property bool portrait: picture.height > picture.width
     readonly property var ratios: {
@@ -933,10 +938,11 @@ Item {
         Rectangle {
             objectName: "canvasDim"
             visible: !keymapEditor.trying
-            x: keymapEditor.shown.x
-            y: keymapEditor.shown.y
-            width: keymapEditor.shown.width
-            height: keymapEditor.shown.height
+            x: keymapEditor.dimRect.x - keymapEditor.zoomView.x
+            y: keymapEditor.dimRect.y - keymapEditor.zoomView.y
+            width: keymapEditor.dimRect.width
+            height: keymapEditor.dimRect.height
+            radius: keymapEditor.dimRadius
             color: Theme.colors.canvasDim
         }
 
