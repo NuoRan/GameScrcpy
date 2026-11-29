@@ -15234,6 +15234,14 @@
         <translation>逻辑</translation>
     </message>
     <message>
+        <source>Can&apos;t be read</source>
+        <translation>无法读取</translation>
+    </message>
+    <message>
+        <source>Not on disk</source>
+        <translation>不在磁盘上</translation>
+    </message>
+    <message>
         <source>Default</source>
         <translation>默认</translation>
     </message>
@@ -15881,6 +15889,14 @@
     <message>
         <source>Restore original…</source>
         <translation>还原原版…</translation>
+    </message>
+    <message>
+        <source>The logic folder could not be opened</source>
+        <translation>无法打开逻辑文件夹</translation>
+    </message>
+    <message>
+        <source>The logic could not be opened in an external editor</source>
+        <translation>无法在外部编辑器中打开逻辑</translation>
     </message>
     <message>
         <source>Orientation</source>
@@ -26512,6 +26528,10 @@
         </translation>
     </message>
     <message>
+        <source>No references to %1</source>
+        <translation>没有用到 %1 的地方</translation>
+    </message>
+    <message>
         <source>Select a variable or block and choose Find references to list where it is used</source>
         <translation>选中一个变量或方块，再选“查找引用”，列出用到它的地方</translation>
     </message>
@@ -28424,6 +28444,14 @@
     <message>
         <source>Assigned only</source>
         <translation>只看已设置</translation>
+    </message>
+    <message>
+        <source>No shortcut matches “%1”.</source>
+        <translation>没有匹配“%1”的快捷键。</translation>
+    </message>
+    <message>
+        <source>No shortcut is assigned.</source>
+        <translation>尚未分配快捷键。</translation>
     </message>
     <message>
         <source>Restore this group&apos;s defaults</source>
@@ -34784,6 +34812,10 @@
         <translation>这种格式已不再提供。</translation>
     </message>
     <message>
+        <source>The profiles folder could not be opened</source>
+        <translation>无法打开方案文件夹</translation>
+    </message>
+    <message>
         <source>The folder of profiles cannot be read: %1</source>
         <translation>读不出方案文件夹：%1</translation>
     </message>
@@ -34988,6 +35020,14 @@
         <translation>文件无法写入</translation>
     </message>
     <message>
+        <source>The profile cannot be read, so its logic cannot be opened</source>
+        <translation>无法读取方案，所以打不开它的逻辑</translation>
+    </message>
+    <message>
+        <source>The logic could not be opened</source>
+        <translation>无法打开逻辑</translation>
+    </message>
+    <message>
         <source>New Function</source>
         <translation>新函数</translation>
     </message>
@@ -35042,6 +35082,14 @@
     <message>
         <source>%1 could not be deleted</source>
         <translation>无法删除 %1</translation>
+    </message>
+    <message>
+        <source>The file %1 is no longer there</source>
+        <translation>文件 %1 已经不在了</translation>
+    </message>
+    <message>
+        <source>The folder of %1 could not be opened</source>
+        <translation>无法打开 %1 的文件夹</translation>
     </message>
     <message>
         <source>The logic could not be written</source>
@@ -35188,6 +35236,14 @@
         <translation>已录下 %1 · %2；用“在录像上运行”拿它跑逻辑</translation>
     </message>
     <message>
+        <source>The logic folder could not be opened</source>
+        <translation>无法打开逻辑文件夹</translation>
+    </message>
+    <message>
+        <source>The logic could not be opened in an external editor</source>
+        <translation>无法在外部编辑器中打开逻辑</translation>
+    </message>
+    <message>
         <source>Restart the logic on %1</source>
         <translation>在 %1 上重新运行逻辑</translation>
     </message>
@@ -35219,6 +35275,14 @@
     <message>
         <source>Rounds</source>
         <translation>局数</translation>
+    </message>
+    <message>
+        <source>The task no longer exists</source>
+        <translation>任务已不存在</translation>
+    </message>
+    <message>
+        <source>The folder of %1 cannot be opened</source>
+        <translation>无法打开 %1 的文件夹</translation>
     </message>
     <message>
         <source>The files of %1 cannot be read, so the task may not run what it shows</source>
