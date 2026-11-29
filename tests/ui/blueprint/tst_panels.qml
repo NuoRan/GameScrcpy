@@ -1440,8 +1440,10 @@ Item {
             field.text = "find"
             tryVerify(() => findBar.results.length > 0)
             compare(findChild(findBar, "bpFindEmpty").visible, false)
-            const row = findChild(findBar, "bpFindResult_0")
+            tryVerify(() => findChild(findBar.contentItem, "bpFindResult_0") !== null)
+            const row = findChild(findBar.contentItem, "bpFindResult_0")
             verify(row !== null)
+            verify(row.visible)
             keyClick(Qt.Key_Return)
             compare(chosenFinds.count, 1)
             compare(chosenFinds.signalArguments[0][0], "find")
