@@ -38,6 +38,13 @@ Item {
             return item
         }
 
+        function demoTask(): var {
+            return { id: "demo", name: "Demo task", folder: "demo", phones: [], schedule: "manual", time: "",
+                     days: [], onError: "stop", wake: false, sleepAfter: false, blueprint: false,
+                     entry: "task.gsbp", entries: ["task.gsbp"], entryClash: false, params: [], readOnly: false,
+                     extension: "", profile: "", exampleNote: "" }
+        }
+
         function init() {
             failOnWarning(/.?/)
             test.reset()
@@ -79,7 +86,7 @@ Item {
         }
 
         function test_R12_aTaskCardIsChosenFromTheKeyboard() {
-            TaskLibrary.tasks = [{ id: "demo", name: "Demo task", schedule: "manual", phones: [] }]
+            TaskLibrary.tasks = [test.demoTask()]
             const card = findChild(test.page, "taskCard")
             verify(card !== null)
             verify(card.activeFocusOnTab)
@@ -90,7 +97,7 @@ Item {
         }
 
         function test_R12_aTaskCardsMenuOpensFromTheKeyboard() {
-            TaskLibrary.tasks = [{ id: "demo", name: "Demo task", schedule: "manual", phones: [] }]
+            TaskLibrary.tasks = [test.demoTask()]
             const card = findChild(test.page, "taskCard")
             verify(card !== null)
             card.forceActiveFocus()
@@ -104,7 +111,7 @@ Item {
         }
 
         function test_R12_aTaskCardsKeyboardMenuOpensOnTheCardNotAtTheMouse() {
-            TaskLibrary.tasks = [{ id: "demo", name: "Demo task", schedule: "manual", phones: [] }]
+            TaskLibrary.tasks = [test.demoTask()]
             const card = findChild(test.page, "taskCard")
             verify(card !== null)
             const menu = findChild(test.page, "taskMenu")
@@ -122,7 +129,7 @@ Item {
         }
 
         function test_R12_aRecentRunRowOpensItsRunsFromTheKeyboard() {
-            TaskLibrary.tasks = [{ id: "demo", name: "Demo task", schedule: "manual", phones: [] }]
+            TaskLibrary.tasks = [test.demoTask()]
             DeviceManager.taskHistory = [{ task: "demo", name: "Demo task", phone: "Pixel 8",
                                            whenMs: new Date(2026, 4, 20, 9, 5, 0, 0).getTime(),
                                            result: "done", durationMs: 65000 }]
@@ -139,7 +146,7 @@ Item {
         }
 
         function test_R12_aHistoryRowOffersTheRunRecordItKept() {
-            TaskLibrary.tasks = [{ id: "demo", name: "Demo task", schedule: "manual", phones: [] }]
+            TaskLibrary.tasks = [test.demoTask()]
             TaskRecords.stepsOf = {
                 "run-1": {
                     steps: [{ name: "Open the game", durationMs: 4000, result: "done", message: "", frame: "" },
