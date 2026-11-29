@@ -12,9 +12,10 @@ QtObject {
     readonly property ListModel runs: ListModel {
         property string task
     }
-    readonly property ListModel steps: ListModel {
+    component StepsModel: ListModel {
         property string leadFrame
     }
+    readonly property StepsModel steps: StepsModel {}
 
     signal recordsChanged()
 

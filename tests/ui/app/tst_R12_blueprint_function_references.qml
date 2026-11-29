@@ -14,13 +14,13 @@ Item {
     property var editorComponent: null
 
     ScriptWorkbench {
-        id: bench
+        id: benchStub
     }
 
     ScriptDocument {
         id: doc
 
-        bench: bench
+        bench: benchStub
     }
 
     Component.onCompleted: {
@@ -98,7 +98,7 @@ Item {
             const hint = findChild(root.editor, "blueprintReferenceHint")
             verify(hint !== null)
             waitForItemPolished(hint)
-            const spy = Qt.createQmlObject("import QtTest; SignalSpy {}", root)
+            const spy = Qt.createQmlObject("import QtTest; SignalSpy {}", root) as SignalSpy
             spy.target = root.editor
             spy.signalName = "functionReferencesRequested"
             mouseClick(hint, hint.width / 2, hint.height / 2)
@@ -119,7 +119,7 @@ Item {
                 places: [],
                 more: 0
             }
-            bench.filesChanged()
+            benchStub.filesChanged()
             tryVerify(() => Number(doc.lineGaps["2"] ?? 0) > 0)
             compare(Number(doc.lineGaps["1"] ?? 0), 0)
             const hint = findChild(root.editor, "blueprintReferenceHint")
@@ -129,7 +129,7 @@ Item {
 
         function test_R12_thePanelListsTheFunctionsReferences() {
             const panel = root.panelComponent.createObject(root, { width: root.width, height: root.height,
-                                                                  bench: bench })
+                                                                  bench: benchStub })
             panel.blueprintMode = true
             panel.functionReferences = {
                 name: "open",
@@ -149,7 +149,7 @@ Item {
             const more = findChild(panel, "referencesMore")
             verify(more.visible)
             compare(more.text, "and 3 more")
-            const spy = Qt.createQmlObject("import QtTest; SignalSpy {}", root)
+            const spy = Qt.createQmlObject("import QtTest; SignalSpy {}", root) as SignalSpy
             spy.target = panel
             spy.signalName = "blueprintReferenceChosen"
             waitForItemPolished(row)
@@ -164,7 +164,7 @@ Item {
 
         function test_R12_thePanelSaysWhenAFunctionHasNoReferences() {
             const panel = root.panelComponent.createObject(root, { width: root.width, height: root.height,
-                                                                  bench: bench })
+                                                                  bench: benchStub })
             panel.blueprintMode = true
             panel.functionReferences = { name: "open", count: 0, rows: [] }
             panel.show(2)
