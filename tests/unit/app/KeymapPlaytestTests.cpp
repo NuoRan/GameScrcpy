@@ -2,6 +2,7 @@
 #include "InputHost.h"
 #include "PictureZoom.h"
 #include "ProfileEditor.h"
+#include "VideoGeometry.h"
 
 #include <doctest/doctest.h>
 
@@ -22,6 +23,8 @@
 
 using namespace gs;
 using namespace gs::app;
+using gs::render::CardMask;
+using gs::render::cardMaskOf;
 using namespace std::chrono_literals;
 
 namespace {
@@ -347,6 +350,42 @@ TEST_CASE("R12: a zoomed portrait picture in a wide window fills the card and re
     CHECK(one.picture.width() == doctest::Approx(card.width()));
     CHECK(one.picture.height() == doctest::Approx(card.height()));
     CHECK(zoomViewport(view, portrait, true) == pictureCard(view, portrait));
+}
+
+TEST_CASE("R12: the card the renderer masks is the card, measured from the drawn picture at every zoom and scroll")
+{
+    const QRectF view(282, 106, 1280, 576);
+    const QSizeF frame(1600, 720);
+    const QRectF card = pictureCard(view, frame);
+    REQUIRE(card == view);
+    const qreal radius = 12.0;
+    struct Scene {
+        double zoom;
+        QPointF scroll;
+        QPointF origin;
+    };
+    const std::vector<Scene> scenes{
+        {1.0, QPointF(0, 0), QPointF(0, 0)},
+        {2.0, QPointF(0, 0), QPointF(0, 0)},
+        {2.0, scrollKeeping(card, frame, 1.0, 2.0, QPointF(0, 0), card.center()), QPointF(640, 288)},
+        {2.0, QPointF(1e6, 1e6), QPointF(1280, 576)},
+    };
+    for (const Scene& scene : scenes) {
+        CAPTURE(scene.zoom);
+        CAPTURE(scene.scroll);
+        const QRectF picture = zoomedPicture(card, frame, scene.zoom, scene.scroll).picture;
+        const QRectF drawn(QPointF(0, 0), picture.size());
+        const CardMask mask = cardMaskOf(card.translated(-picture.topLeft()), drawn, radius);
+        REQUIRE(mask.radius == doctest::Approx(radius));
+        CHECK(mask.drawn == drawn.size());
+        CHECK(mask.card.size() == card.size());
+        CHECK(mask.card.topLeft() == scene.origin);
+        CHECK(QRectF(QPointF(0, 0), mask.drawn).contains(mask.card));
+        CHECK(mask.card.translated(picture.topLeft()) == card);
+    }
+    CHECK(cardMaskOf(QRectF(), QRectF(0, 0, 10, 10), radius).radius == 0.0);
+    CHECK(cardMaskOf(QRectF(1, 1, 4, 4), QRectF(), radius).radius == 0.0);
+    CHECK(cardMaskOf(QRectF(1, 1, 4, 4), QRectF(0, 0, 10, 10), 0.0).radius == 0.0);
 }
 
 TEST_CASE("keys on a zoomed picture land where the pointer finds them, at every zoom step and scroll")

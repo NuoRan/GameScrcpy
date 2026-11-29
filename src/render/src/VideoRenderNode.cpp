@@ -52,17 +52,18 @@ void setCropOf(Parameters& parameters, const QRectF& crop)
 
 void setCardOf(Parameters& parameters, const QRectF& card, const QRectF& drawn, float radius)
 {
-    if (card.isEmpty() || drawn.isEmpty() || !(radius > 0.0F)) {
+    const CardMask mask = cardMaskOf(card, drawn, radius);
+    if (mask.card.isEmpty()) {
         return;
     }
-    parameters.card[0] = static_cast<float>(card.left() - drawn.left());
-    parameters.card[1] = static_cast<float>(card.top() - drawn.top());
-    parameters.card[2] = static_cast<float>(card.width());
-    parameters.card[3] = static_cast<float>(card.height());
-    parameters.rounding[0] = radius;
+    parameters.card[0] = static_cast<float>(mask.card.left());
+    parameters.card[1] = static_cast<float>(mask.card.top());
+    parameters.card[2] = static_cast<float>(mask.card.width());
+    parameters.card[3] = static_cast<float>(mask.card.height());
+    parameters.rounding[0] = static_cast<float>(mask.radius);
     parameters.rounding[1] = 1.0F;
-    parameters.rounding[2] = static_cast<float>(drawn.width());
-    parameters.rounding[3] = static_cast<float>(drawn.height());
+    parameters.rounding[2] = static_cast<float>(mask.drawn.width());
+    parameters.rounding[3] = static_cast<float>(mask.drawn.height());
 }
 
 constexpr std::size_t kMaxCachedSurfaces = 64;
