@@ -357,19 +357,25 @@ Item {
 
         T.ScrollBar.vertical: ScrollBar {}
 
-        header: Text {
+        header: Item {
             width: problemsView.width
-            visible: panel.bench.checkNotice !== "" && panel.problemCount > 0
-            height: panel.bench.checkNotice !== "" && panel.problemCount > 0 ? implicitHeight : 0
-            leftPadding: Theme.space.sm
-            rightPadding: Theme.space.sm
-            topPadding: Theme.space.xs
-            bottomPadding: Theme.space.xs
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            text: panel.bench.checkNotice
-            color: Theme.colors.warningText
-            font: Theme.type.cap.font
+            height: notice.visible ? notice.implicitHeight : 0
+
+            Text {
+                id: notice
+
+                width: parent.width
+                visible: panel.bench.checkNotice !== "" && panel.problemCount > 0
+                leftPadding: Theme.space.sm
+                rightPadding: Theme.space.sm
+                topPadding: Theme.space.xs
+                bottomPadding: Theme.space.xs
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: panel.bench.checkNotice
+                color: Theme.colors.warningText
+                font: Theme.type.cap.font
+            }
         }
 
         delegate: ListRow {
@@ -531,18 +537,24 @@ Item {
             }
         }
 
-        footer: Text {
-            objectName: "referencesMore"
+        footer: Item {
             width: referencesView.width
-            visible: panel.referenceMore > 0
-            height: panel.referenceMore > 0 ? implicitHeight : 0
-            leftPadding: Theme.space.sm
-            topPadding: Theme.space.xs
-            bottomPadding: Theme.space.xs
-            textFormat: Text.PlainText
-            text: qsTr("and %n more", "", panel.referenceMore)
-            color: Theme.colors.textTertiary
-            font: Theme.type.cap.font
+            height: panel.referenceMore > 0 ? moreText.implicitHeight : 0
+
+            Text {
+                id: moreText
+
+                objectName: "referencesMore"
+                width: parent.width
+                visible: panel.referenceMore > 0
+                leftPadding: Theme.space.sm
+                topPadding: Theme.space.xs
+                bottomPadding: Theme.space.xs
+                textFormat: Text.PlainText
+                text: qsTr("and %n more", "", panel.referenceMore)
+                color: Theme.colors.textTertiary
+                font: Theme.type.cap.font
+            }
         }
 
         delegate: ListRow {
