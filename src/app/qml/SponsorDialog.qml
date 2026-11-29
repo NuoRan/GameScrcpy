@@ -26,13 +26,13 @@ Dialog {
     tone: "rose"
     implicitWidth: Theme.size.dialogWidth
     title: !dialog.asked ? qsTr("Sponsor GameScrcpy")
-           : dialog.launches >= 200 ? qsTr("%1 launches. We're old friends now").arg(dialog.launches)
-           : dialog.launches >= 100 ? qsTr("A full %1 launches. Thank you for staying").arg(dialog.launches)
-           : dialog.launches >= 50 ? qsTr("%1 launches! It seems to really help").arg(dialog.launches)
-           : qsTr("You've opened GameScrcpy %1 times").arg(dialog.launches)
+           : dialog.launches >= 200 ? qsTr("%1 launches. Thank you for your long support").arg(dialog.launches)
+           : dialog.launches >= 100 ? qsTr("A full %1 launches. Thank you for using it").arg(dialog.launches)
+           : dialog.launches >= 50 ? qsTr("%1 launches. I hope it has helped you").arg(dialog.launches)
+           : qsTr("You have opened GameScrcpy %1 times").arg(dialog.launches)
     acceptText: qsTr("Sponsor")
     acceptIcon: "heart"
-    rejectText: dialog.asked ? qsTr("Heartlessly decline") : qsTr("Close")
+    rejectText: dialog.asked ? qsTr("Maybe later") : qsTr("Close")
     onAccepted: Qt.openUrlExternally(AppInfo.sponsorUrl)
 
     Column {
@@ -42,7 +42,7 @@ Dialog {
         Text {
             width: parent.width
             textFormat: Text.PlainText
-            text: qsTr("GameScrcpy is free and has no ads, and I build it by directing AI. So far that has used up about 10 billion Opus 5.5 tokens, all paid out of my own pocket… and my wallet is starting to feel it.")
+            text: qsTr("Thank you for using GameScrcpy. From the start it has been built to be free and open source, but creating and maintaining it has already cost me more than ten thousand yuan in tokens, and a great deal of my time.")
             color: Theme.colors.textPrimary
             font: Theme.type.sponsor.font
             lineHeight: Theme.type.sponsor.lineHeight
@@ -53,7 +53,7 @@ Dialog {
         Text {
             width: parent.width
             textFormat: Text.PlainText
-            text: qsTr("If it works well for you, would you consider sponsoring a little? (bows)")
+            text: qsTr("So that it can be maintained for the long run, if it has been useful to you, could you give me a little support?")
             color: Theme.colors.textPrimary
             font: Theme.type.sponsor.font
             lineHeight: Theme.type.sponsor.lineHeight
@@ -64,7 +64,7 @@ Dialog {
         Text {
             width: parent.width
             textFormat: Text.PlainText
-            text: qsTr("If not, no worries. Thank you for using it!")
+            text: qsTr("If now is not a good time, that is perfectly fine.")
             color: Theme.colors.textSecondary
             font: Theme.type.sponsor.font
             lineHeight: Theme.type.sponsor.lineHeight

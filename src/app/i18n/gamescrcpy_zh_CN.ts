@@ -29054,44 +29054,44 @@
         <translation>赞助 GameScrcpy</translation>
     </message>
     <message>
-        <source>%1 launches. We&apos;re old friends now</source>
-        <translation>%1 次了，我们已经是老朋友啦</translation>
+        <source>%1 launches. Thank you for your long support</source>
+        <translation>%1 次了，感谢你长久以来的支持</translation>
     </message>
     <message>
-        <source>A full %1 launches. Thank you for staying</source>
-        <translation>整整 %1 次，谢谢你一直陪着它</translation>
+        <source>A full %1 launches. Thank you for using it</source>
+        <translation>整整 %1 次，感谢你一直使用它</translation>
     </message>
     <message>
-        <source>%1 launches! It seems to really help</source>
-        <translation>%1 次了！看来它真的帮上了忙</translation>
+        <source>%1 launches. I hope it has helped you</source>
+        <translation>%1 次了，希望它对你有所帮助</translation>
     </message>
     <message>
-        <source>You&apos;ve opened GameScrcpy %1 times</source>
-        <translation>你已经打开 GameScrcpy %1 次啦</translation>
+        <source>You have opened GameScrcpy %1 times</source>
+        <translation>你已经打开 GameScrcpy %1 次</translation>
     </message>
     <message>
         <source>Sponsor</source>
         <translation>赞助一下</translation>
     </message>
     <message>
-        <source>Heartlessly decline</source>
-        <translation>狠心拒绝</translation>
+        <source>Maybe later</source>
+        <translation>下次再说</translation>
     </message>
     <message>
         <source>Close</source>
         <translation>关闭</translation>
     </message>
     <message>
-        <source>GameScrcpy is free and has no ads, and I build it by directing AI. So far that has used up about 10 billion Opus 5.5 tokens, all paid out of my own pocket… and my wallet is starting to feel it.</source>
-        <translation>GameScrcpy 免费、没有广告，是我指挥 AI 一点点写出来的。到现在已经烧掉了约 100 亿个 Opus 5.5 的 token，全是我自掏腰包……钱包有点扛不住了。</translation>
+        <source>Thank you for using GameScrcpy. From the start it has been built to be free and open source, but creating and maintaining it has already cost me more than ten thousand yuan in tokens, and a great deal of my time.</source>
+        <translation>感谢你使用 GameScrcpy。GameScrcpy 自打造之初，目标就是免费、开源；但到目前为止，创建和维护这个项目已经花费了我上万元的 Token 费用，也占用了我大量的时间。</translation>
     </message>
     <message>
-        <source>If it works well for you, would you consider sponsoring a little? (bows)</source>
-        <translation>如果它还算好用，能不能考虑赞助一下？（鞠躬）</translation>
+        <source>So that it can be maintained for the long run, if it has been useful to you, could you give me a little support?</source>
+        <translation>为了让这个项目能够长期维护下去，如果它对你有所帮助，还请给我一点小小的助力，可以吗？</translation>
     </message>
     <message>
-        <source>If not, no worries. Thank you for using it!</source>
-        <translation>不方便也没关系，谢谢你一直在用它！</translation>
+        <source>If now is not a good time, that is perfectly fine.</source>
+        <translation>暂时不方便也完全没关系。</translation>
     </message>
 </context>
 <context>
