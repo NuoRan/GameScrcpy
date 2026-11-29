@@ -183,6 +183,7 @@ Item {
         }
 
         function test_R12_aHistoryRowWithoutAStoredRunOffersNoRunEntry() {
+            TaskLibrary.tasks = [test.demoTask()]
             DeviceManager.taskHistory = [{ task: "demo", name: "Demo task", phone: "Pixel 8", whenMs: Date.now(),
                                            result: "done", durationMs: 65000 }]
             let entry = findChild(test.page, "historyRunEntry")
