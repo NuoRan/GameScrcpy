@@ -615,20 +615,24 @@ std::vector<ControlUse> blueprintControlUsesIn(std::string_view json, const QStr
     return found;
 }
 
-std::vector<BlueprintUse> blueprintUsesIn(std::string_view json, const QString& file, std::string_view target)
+std::optional<std::vector<BlueprintUse>> blueprintUsesIn(std::string_view json, const QString& file,
+                                                          std::string_view target)
 {
-    std::vector<BlueprintUse> found;
-    if (target.empty() || json.empty()) {
-        return found;
+    if (target.empty()) {
+        return std::vector<BlueprintUse>{};
+    }
+    if (json.empty()) {
+        return std::nullopt;
     }
     const nlohmann::json root = nlohmann::json::parse(json.begin(), json.end(), nullptr, false);
     if (!root.is_object()) {
-        return found;
+        return std::nullopt;
     }
     const auto graphs = root.find("graphs");
     if (graphs == root.end() || !graphs->is_array()) {
-        return found;
+        return std::nullopt;
     }
+    std::vector<BlueprintUse> found;
     const std::string wanted(target);
     std::optional<LineIndex> lines;
     for (const nlohmann::json& graph : *graphs) {
@@ -644,11 +648,16 @@ std::vector<BlueprintUse> blueprintUsesIn(std::string_view json, const QString& 
             const std::string kind = type->get<std::string>();
             const auto data = node.find("data");
             const bool shaped = data != node.end() && data->is_object();
-            const auto entry = shaped ? data->find("file") : node.end();
             bool hit = false;
-            if (entry != node.end() && entry->is_string()) {
-                hit = entry->get<std::string>() == wanted;
-            } else if (wanted == std::string(bp::kCodeLibrary) && defaultLibraryNode(kind)) {
+            bool named = false;
+            if (shaped) {
+                const auto entry = data->find("file");
+                if (entry != data->end() && entry->is_string()) {
+                    hit = entry->get<std::string>() == wanted;
+                    named = true;
+                }
+            }
+            if (!named && wanted == std::string(bp::kCodeLibrary) && defaultLibraryNode(kind)) {
                 hit = true;
             }
             if (!hit) {
@@ -705,9 +714,13 @@ BlueprintUseSearch findBlueprintUses(const std::filesystem::path& folder, std::s
             continue;
         }
         searched += contents.size();
-        std::vector<BlueprintUse> found = blueprintUsesIn(contents, file, target);
-        search.found.insert(search.found.end(), std::make_move_iterator(found.begin()),
-                            std::make_move_iterator(found.end()));
+        const std::optional<std::vector<BlueprintUse>> found = blueprintUsesIn(contents, file, target);
+        if (!found) {
+            search.unread.append(file);
+            continue;
+        }
+        search.found.insert(search.found.end(), std::make_move_iterator(found->begin()),
+                            std::make_move_iterator(found->end()));
     }
     return search;
 }

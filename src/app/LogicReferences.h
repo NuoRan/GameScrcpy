@@ -108,8 +108,8 @@ using OpenTexts = std::map<QString, QByteArray>;
                                                     std::string_view id);
 [[nodiscard]] ControlUseSearch findControlUses(const std::filesystem::path& folder, std::string_view id,
                                                 const OpenTexts& open = {});
-[[nodiscard]] std::vector<BlueprintUse> blueprintUsesIn(std::string_view json, const QString& file,
-                                                        std::string_view target);
+[[nodiscard]] std::optional<std::vector<BlueprintUse>> blueprintUsesIn(std::string_view json, const QString& file,
+                                                                        std::string_view target);
 [[nodiscard]] BlueprintUseSearch findBlueprintUses(const std::filesystem::path& folder, std::string_view target,
                                                    const OpenTexts& open = {});
 [[nodiscard]] ControlRewrite renameControlUses(std::string_view source, std::string_view from, std::string_view to);

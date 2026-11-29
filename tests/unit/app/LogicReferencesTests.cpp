@@ -409,19 +409,21 @@ TEST_CASE("R12: a code file lists the blueprints whose nodes name it, with the d
           {"id":"n3","type":"call.blueprint","x":200,"y":0,"data":{"file":"library.gsbp","name":"helper"}},
           {"id":"n4","type":"event.codeDispatcher","x":300,"y":0,"data":{"name":"shots"}}],
          "wires":[]}],"variables":[]})";
-    const std::vector<BlueprintUse> alone = blueprintUsesIn(caller, QStringLiteral("按键/F 开火.gsbp"), "library.ts");
-    REQUIRE(alone.size() == 3);
-    CHECK(alone[0].file == QStringLiteral("按键/F 开火.gsbp"));
-    CHECK(alone[0].type == QStringLiteral("call.library"));
-    CHECK(alone[0].name == QStringLiteral("greet"));
-    CHECK(alone[0].lineText.contains(QStringLiteral("\"n1\"")));
-    CHECK(alone[1].name == QStringLiteral("aimAt"));
-    CHECK(alone[1].line > alone[0].line);
-    CHECK(alone[2].type == QStringLiteral("event.codeDispatcher"));
-    CHECK(alone[2].name == QStringLiteral("shots"));
-    CHECK(blueprintUsesIn(caller, QStringLiteral("logic.gsbp"), "library.gsbp").size() == 1);
-    CHECK(blueprintUsesIn(caller, QStringLiteral("logic.gsbp"), "other.ts").empty());
-    CHECK(blueprintUsesIn("{not json", QStringLiteral("a.gsbp"), "library.ts").empty());
+    const std::optional<std::vector<BlueprintUse>> alone =
+        blueprintUsesIn(caller, QStringLiteral("按键/F 开火.gsbp"), "library.ts");
+    REQUIRE(alone.has_value());
+    REQUIRE(alone->size() == 3);
+    CHECK((*alone)[0].file == QStringLiteral("按键/F 开火.gsbp"));
+    CHECK((*alone)[0].type == QStringLiteral("call.library"));
+    CHECK((*alone)[0].name == QStringLiteral("greet"));
+    CHECK((*alone)[0].lineText.contains(QStringLiteral("\"n1\"")));
+    CHECK((*alone)[1].name == QStringLiteral("aimAt"));
+    CHECK((*alone)[1].line > (*alone)[0].line);
+    CHECK((*alone)[2].type == QStringLiteral("event.codeDispatcher"));
+    CHECK((*alone)[2].name == QStringLiteral("shots"));
+    CHECK(blueprintUsesIn(caller, QStringLiteral("logic.gsbp"), "library.gsbp")->size() == 1);
+    CHECK(blueprintUsesIn(caller, QStringLiteral("logic.gsbp"), "other.ts")->empty());
+    CHECK_FALSE(blueprintUsesIn("{not json", QStringLiteral("a.gsbp"), "library.ts").has_value());
 
     const std::string other = R"({"format":"gamescrcpy.blueprint","version":2,"kind":"profile",
         "graphs":[{"id":"g2","kind":"event","name":"main","nodes":[
