@@ -2795,6 +2795,16 @@ Item {
             verify(!findChild(button, "chevron").visible)
             button.destroy()
         }
+
+        function test_R12_anInfoButtonBuildsItsFocusRingOnlyWhenItHasFocus() {
+            const info = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nInfoButton { x: 10; y: 420; title: "Info"; info: "More" }', root)
+            compare(findChild(info, "focusRing"), null)
+            info.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => findChild(info, "focusRing") !== null, 5000)
+            verify(findChild(info, "focusRing").visible)
+            info.destroy()
+        }
     }
 
     TestCase {
