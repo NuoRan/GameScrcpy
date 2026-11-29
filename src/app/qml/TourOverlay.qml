@@ -55,7 +55,8 @@ Item {
     readonly property bool quiet: tour.settings !== null
                                   && ((tour.settings.toursQuiet === true && !tour.contentsOpen)
                                       || (tour.wholeApp !== true && tour.settings.wholeTourRunning === true)
-                                      || (tour.settings.toursRunning === true && !tour.running))
+                                      || (tour.wholeApp !== true && tour.settings.toursRunning === true
+                                          && !tour.running))
     readonly property bool hostShown: tour.parent !== null && tour.parent.visible && tour.width > 0
                                       && tour.height > 0
     readonly property bool waitingForClick: tour.current !== null && tour.current.waitForClick === true
@@ -789,11 +790,6 @@ Item {
                     Keys.onReturnPressed: tour.openContents()
                     Keys.onEnterPressed: tour.openContents()
 
-                    FocusRing {
-                        visible: contentsHint.activeFocus
-                        baseRadius: Theme.radius.md
-                    }
-
                     Keycap {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "T"
@@ -814,6 +810,12 @@ Item {
                     TapHandler {
                         onTapped: tour.openContents()
                     }
+                }
+
+                FocusRing {
+                    anchors.fill: contentsHint
+                    visible: contentsHint.visible && contentsHint.activeFocus
+                    baseRadius: Theme.radius.md
                 }
             }
 
