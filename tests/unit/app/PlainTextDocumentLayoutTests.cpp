@@ -25,11 +25,13 @@ void fill(QTextDocument& document)
 QPointF linePoint(QTextDocument& geometry, int blockNumber)
 {
     const QTextBlock block = geometry.findBlockByNumber(blockNumber);
+    const QRectF blockRect = geometry.documentLayout()->blockBoundingRect(block);
     const QTextLayout* layout = block.layout();
+    REQUIRE(layout != nullptr);
+    REQUIRE(layout->lineCount() > 0);
     const QTextLine line = layout->lineAt(0);
     const QRectF rect = line.naturalTextRect();
-    const QPointF top = geometry.documentLayout()->blockBoundingRect(block).topLeft();
-    return top + QPointF(rect.left() + 1, rect.center().y());
+    return blockRect.topLeft() + QPointF(rect.left() + 1, rect.center().y());
 }
 
 }
@@ -94,6 +96,19 @@ TEST_CASE("R12: without gaps hit testing matches the plain layout")
         const QPointF point = linePoint(plain, block);
         CHECK(layout->hitTest(point, Qt::ExactHit) == plain.documentLayout()->hitTest(point, Qt::ExactHit));
     }
+}
+
+TEST_CASE("R12: hit testing a fresh document lays out before reading lines")
+{
+    QTextDocument plain;
+    fill(plain);
+    QTextDocument subject;
+    fill(subject);
+    auto* layout = new PlainTextDocumentLayout(&subject);
+    subject.setDocumentLayout(layout);
+
+    const QPointF point = linePoint(plain, 2);
+    CHECK(layout->hitTest(point, Qt::ExactHit) == plain.documentLayout()->hitTest(point, Qt::ExactHit));
 }
 
 TEST_CASE("R12: changing the gap table leaves the document revision and undo stack alone")
