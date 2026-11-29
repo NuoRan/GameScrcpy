@@ -198,7 +198,8 @@ Item {
 
         function test_R12_holdingKeepsTheToolbarFromComingBack() {
             mousePress(root, 100, 300)
-            hoverTop(100, 10)
+            verify(area.holding)
+            mouseMove(root, 100, 10)
             verify(!toolbar.shown)
             wait(quick * 3)
             verify(!toolbar.shown)
