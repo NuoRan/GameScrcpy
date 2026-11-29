@@ -1128,6 +1128,8 @@ int main(int argc, char* argv[])
         if (auto* catalog = engine.singletonInstance<gs::app::SettingsCatalog*>("GameScrcpy.App", "SettingsCatalog")) {
             catalog->retranslate();
         }
+        tasks.retranslate();
+        components.retranslate();
     });
     if (link) {
         QMetaObject::invokeMethod(&extensionLinks, [&extensionLinks, opened = *link] { extensionLinks.open(opened); },

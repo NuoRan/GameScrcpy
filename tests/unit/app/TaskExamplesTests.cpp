@@ -253,7 +253,10 @@ private:
 class MarkingTranslator final : public QTranslator
 {
 public:
-    MarkingTranslator() { QCoreApplication::installTranslator(this); }
+    explicit MarkingTranslator(QString prefix = QStringLiteral("T:")) : m_prefix(std::move(prefix))
+    {
+        QCoreApplication::installTranslator(this);
+    }
     ~MarkingTranslator() override { QCoreApplication::removeTranslator(this); }
 
     [[nodiscard]] bool isEmpty() const override { return false; }
@@ -263,8 +266,11 @@ public:
         if (std::string_view(context) != "TaskLibrary") {
             return {};
         }
-        return QStringLiteral("T:") + QString::fromUtf8(sourceText);
+        return m_prefix + QString::fromUtf8(sourceText);
     }
+
+private:
+    QString m_prefix;
 };
 
 }
@@ -765,6 +771,86 @@ TEST_CASE("R12: the steps and picture notes of the example tasks are translated"
             CHECK(material.startsWith(QStringLiteral("T:")));
         }
     }
+}
+
+TEST_CASE("R12: the example shelf and the task labels follow the interface language when it changes")
+{
+    Application application;
+    QTemporaryDir root;
+    REQUIRE(root.isValid());
+    TaskLibrary library(pathOf(root));
+    QString copied;
+    QString coded;
+    {
+        const MarkingTranslator first(QStringLiteral("A:"));
+        library.setExamplesFolder(exampleTasks());
+        REQUIRE(library.examples().size() == 4);
+        copied = library.copyExample(QStringLiteral("examples/find-and-tap"));
+        REQUIRE_FALSE(copied.isEmpty());
+        coded = library.addWithCode(
+            QStringLiteral("Gap"),
+            QStringLiteral("static params = { times: params.number(3, { label: \"Times to go round\" }) };\n"), {});
+        REQUIRE_FALSE(coded.isEmpty());
+    }
+    const QVariantList firstShelf = library.examples();
+    REQUIRE(firstShelf.size() == 4);
+    for (const QVariant& each : firstShelf) {
+        const QVariantMap shown = each.toMap();
+        CAPTURE(shown.value(QStringLiteral("id")).toString());
+        CHECK(shown.value(QStringLiteral("name")).toString().startsWith(QStringLiteral("A:")));
+        CHECK(shown.value(QStringLiteral("description")).toString().startsWith(QStringLiteral("A:")));
+    }
+    const auto noteOf = [&library](const QString& id) {
+        for (const QVariant& each : library.tasks()) {
+            const QVariantMap task = each.toMap();
+            if (task.value(QStringLiteral("id")).toString() == id) {
+                return task;
+            }
+        }
+        return QVariantMap();
+    };
+    const QVariantMap copiedBefore = noteOf(copied);
+    REQUIRE_FALSE(copiedBefore.isEmpty());
+    CHECK(copiedBefore.value(QStringLiteral("exampleNote")).toString().startsWith(QStringLiteral("A:")));
+    const QVariantMap codedBefore = noteOf(coded);
+    REQUIRE_FALSE(codedBefore.isEmpty());
+    REQUIRE(codedBefore.value(QStringLiteral("params")).toList().size() == 1);
+    CHECK(codedBefore.value(QStringLiteral("params")).toList().constFirst().toMap().value(QStringLiteral("label"))
+              .toString()
+              .startsWith(QStringLiteral("A:")));
+
+    const MarkingTranslator second(QStringLiteral("B:"));
+    int examplesChanged = 0;
+    int tasksChanged = 0;
+    QObject::connect(&library, &TaskLibrary::examplesChanged, [&examplesChanged] { ++examplesChanged; });
+    QObject::connect(&library, &TaskLibrary::tasksChanged, [&tasksChanged] { ++tasksChanged; });
+    library.retranslate();
+    CHECK(examplesChanged == 1);
+    CHECK(tasksChanged >= 1);
+    for (const QVariant& each : library.examples()) {
+        const QVariantMap shown = each.toMap();
+        CAPTURE(shown.value(QStringLiteral("id")).toString());
+        CHECK(shown.value(QStringLiteral("name")).toString().startsWith(QStringLiteral("B:")));
+        CHECK(shown.value(QStringLiteral("description")).toString().startsWith(QStringLiteral("B:")));
+        REQUIRE_FALSE(shown.value(QStringLiteral("steps")).toStringList().isEmpty());
+        for (const QString& step : shown.value(QStringLiteral("steps")).toStringList()) {
+            CAPTURE(step);
+            CHECK(step.startsWith(QStringLiteral("B:")));
+        }
+        for (const QString& material : shown.value(QStringLiteral("materials")).toStringList()) {
+            CAPTURE(material);
+            CHECK(material.startsWith(QStringLiteral("B:")));
+        }
+    }
+    const QVariantMap copiedAfter = noteOf(copied);
+    REQUIRE_FALSE(copiedAfter.isEmpty());
+    CHECK(copiedAfter.value(QStringLiteral("exampleNote")).toString().startsWith(QStringLiteral("B:")));
+    const QVariantMap codedAfter = noteOf(coded);
+    REQUIRE_FALSE(codedAfter.isEmpty());
+    REQUIRE(codedAfter.value(QStringLiteral("params")).toList().size() == 1);
+    CHECK(codedAfter.value(QStringLiteral("params")).toList().constFirst().toMap().value(QStringLiteral("label"))
+              .toString()
+              .startsWith(QStringLiteral("B:")));
 }
 
 TEST_CASE("R12: every step and picture note the example tasks show is in the one table that translates them")

@@ -929,6 +929,11 @@ void ComponentLibrary::reload()
     }
 }
 
+void ComponentLibrary::retranslate()
+{
+    reload();
+}
+
 void ComponentLibrary::scan(const std::filesystem::path& directory, bool example, std::vector<ComponentEntry>& into,
                             std::error_code& error) const
 {
