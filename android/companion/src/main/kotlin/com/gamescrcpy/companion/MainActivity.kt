@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import androidx.annotation.RequiresApi
 
 class MainActivity : Activity(), Shell {
     override val activity: Activity
@@ -120,11 +121,13 @@ class MainActivity : Activity(), Shell {
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.R)
     @Suppress("DEPRECATION")
     private fun decorEdgeToEdge() {
         window.setDecorFitsSystemWindows(false)
     }
 
+    @RequiresApi(Build.VERSION_CODES.Q)
     @Suppress("DEPRECATION")
     private fun clearStatusBarContrast() {
         window.isStatusBarContrastEnforced = false
