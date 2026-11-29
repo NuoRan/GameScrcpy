@@ -988,6 +988,7 @@ ExtensionHost::ExtensionHost(AppSettings& settings, ExtensionRoots roots, QObjec
     m_containerForget = exthost::forgetContainer;
     connect(&m_settings, &AppSettings::languageChanged, this, &ExtensionHost::extensionsChanged);
     connect(&m_settings, &AppSettings::languageChanged, this, &ExtensionHost::bisectChanged);
+    connect(&m_settings, &AppSettings::languageChanged, this, &ExtensionHost::composeLibraries);
     fs::path program = m_roots.hostProgram;
     if (program.empty() && QCoreApplication::instance() != nullptr) {
         program = (QCoreApplication::applicationDirPath() + QStringLiteral("/gs-exthost.exe")).toStdWString();

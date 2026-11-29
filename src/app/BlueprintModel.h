@@ -119,6 +119,7 @@ public:
     [[nodiscard]] int apiReads() const noexcept { return m_apiReads; }
     using ApiSource = std::shared_ptr<const gs::bp::Api> (*)(const nlohmann::json& spaces);
     void setApiSource(ApiSource source);
+    void retranslate();
     [[nodiscard]] bool ready() const noexcept { return m_ready; }
     [[nodiscard]] QString problem() const { return m_problem; }
     [[nodiscard]] QString problemDetail() const { return m_problemDetail; }

@@ -7,6 +7,7 @@
 #include "ComponentLibrary.h"
 #include "DraftDiff.h"
 #include "KeyLabels.h"
+#include "LanguagePacks.h"
 #include "NativeExtensions.h"
 #include "ProblemText.h"
 #include "QtConversions.h"
@@ -175,6 +176,9 @@ BlueprintModel::BlueprintModel(QObject* parent)
     m_modelClock.start();
     connect(&m_apiWatch, &QFutureWatcherBase::finished, this, &BlueprintModel::apiRead);
     connect(&m_environmentWatch, &QFutureWatcherBase::finished, this, &BlueprintModel::environmentRead);
+    if (LanguagePacks* languages = LanguagePacks::instance(); languages != nullptr) {
+        connect(languages, &LanguagePacks::translationsChanged, this, &BlueprintModel::retranslate);
+    }
 }
 
 void BlueprintModel::setAsynchronous(bool on)
@@ -192,6 +196,34 @@ void BlueprintModel::setApiSource(ApiSource source)
 }
 
 BlueprintModel::~BlueprintModel() = default;
+
+void BlueprintModel::retranslate()
+{
+    if (!m_problem.isEmpty()) {
+        m_parsedText.clear();
+        m_parseQueued = false;
+        parse();
+    }
+    publish();
+    emit bookmarksChanged();
+    emit machineRunChanged();
+    if (m_references.isEmpty()) {
+        return;
+    }
+    if (m_references.value(QStringLiteral("mode")).toString() == QStringLiteral("text")) {
+        findInProfile(m_references.value(QStringLiteral("query")).toString());
+        return;
+    }
+    if (m_referenceWhat.empty()) {
+        return;
+    }
+    m_referenceName = m_referenceWhat;
+    if (m_bp != nullptr && m_context != nullptr) {
+        m_referenceName = bp::referenceName(m_bp->asset(), *m_context, m_referenceWhat);
+    }
+    publishReferences();
+    emit blueprintReferencesChanged();
+}
 
 BlueprintText* BlueprintModel::text() const
 {
