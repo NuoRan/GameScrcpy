@@ -416,8 +416,8 @@ public:
     [[nodiscard]] QVariantMap opening() const { return m_opening; }
     [[nodiscard]] QVariantMap progress() const { return m_progress; }
     Q_INVOKABLE void runTests();
-    Q_INVOKABLE void openFolder() const;
-    Q_INVOKABLE void openExternal() const;
+    Q_INVOKABLE QString openFolder() const;
+    Q_INVOKABLE QString openExternal() const;
     Q_INVOKABLE void clearConsole();
     Q_INVOKABLE void setColors(const QVariantMap& colors);
     void retranslate();

@@ -279,14 +279,22 @@ Window {
                             objectName: "openFolder"
                             iconName: "folder"
                             text: qsTr("Open folder")
-                            onTriggered: root.bench.openFolder()
+                            onTriggered: {
+                                const problem = root.bench.openFolder()
+                                if (problem !== "")
+                                    root.bench.notify(problem, "bad")
+                            }
                         }
 
                         MenuItem {
                             objectName: "openExternal"
                             iconName: "external-link"
                             text: qsTr("Open in external editor")
-                            onTriggered: root.bench.openExternal()
+                            onTriggered: {
+                                const problem = root.bench.openExternal()
+                                if (problem !== "")
+                                    root.bench.notify(problem, "bad")
+                            }
                         }
                     }
                 }

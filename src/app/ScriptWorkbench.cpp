@@ -2651,18 +2651,24 @@ void ScriptWorkbench::addConsoleLine(const QString& text, log::Level level)
     m_console.append(std::move(report));
 }
 
-void ScriptWorkbench::openFolder() const
+QString ScriptWorkbench::openFolder() const
 {
-    openFolderInManager(m_folder);
+    if (openFolderInManager(m_folder)) {
+        return {};
+    }
+    return tr("The logic folder could not be opened");
 }
 
-void ScriptWorkbench::openExternal() const
+QString ScriptWorkbench::openExternal() const
 {
     QString path = currentPath();
     if (path.isEmpty()) {
         path = logicEntryIn(m_folder);
     }
-    openInExternalEditor(m_folder, path);
+    if (openInExternalEditor(m_folder, path)) {
+        return {};
+    }
+    return tr("The logic could not be opened in an external editor");
 }
 
 void ScriptWorkbench::clearConsole()

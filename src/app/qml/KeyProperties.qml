@@ -834,6 +834,19 @@ Item {
                             spacing: Theme.space.sm
 
                             Chip {
+                                objectName: "keyLogicUnreadable"
+                                visible: panel.keyLogicFile !== null && panel.keyLogicFile.unreadable === true
+                                tone: "warn"
+                                text: qsTr("Can't be read")
+                            }
+
+                            Chip {
+                                objectName: "keyLogicMissing"
+                                visible: panel.keyLogicFile !== null && panel.keyLogicFile.onDisk === false
+                                text: qsTr("Not on disk")
+                            }
+
+                            Chip {
                                 objectName: "keyLogicDefault"
                                 visible: panel.keyLogicFile !== null && panel.keyLogicFile.default === true
                                 tone: "ok"

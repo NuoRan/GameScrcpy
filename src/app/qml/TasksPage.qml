@@ -731,9 +731,14 @@ Item {
         objectName: "taskMenu"
 
         MenuItem {
+            objectName: "openTaskFolder"
             iconName: "folder"
             text: qsTr("Open folder")
-            onTriggered: TaskLibrary.reveal(cardMenu.task.id)
+            onTriggered: {
+                const problem = TaskLibrary.reveal(cardMenu.task.id)
+                if (problem !== "")
+                    page.notify(problem, "bad")
+            }
         }
 
         MenuItem {
