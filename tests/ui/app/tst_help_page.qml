@@ -123,6 +123,17 @@ Item {
             compare(HelpLibrary.reads.articles, reads)
         }
 
+        function test_R12_theBlockModelKeepsItsRowsWhileNoArticleIsShown() {
+            page.open("guide")
+            tryVerify(() => heading("first") !== null)
+            const count = view().count
+            verify(count > 1)
+            HelpLibrary.articles = ({})
+            compare(view().count, count)
+            page.open("")
+            compare(view().count, count)
+        }
+
         function test_R12_aTopicOpenedWhileHiddenIsShownAtItsSection() {
             page.visible = false
             page.open("guide#late")
@@ -162,9 +173,11 @@ Item {
         function test_R12_openingAnotherArticleWhileAnchorPendingKeepsPageQuiet() {
             page.visible = false
             page.open("a#k")
-            verify(page.pendingTarget !== null)
+            compare(page.pendingAnchor, "k")
+            verify(page.pendingTarget === null)
             page.open("b")
             verify(page.pendingTarget === null)
+            compare(page.pendingAnchor, "")
             page.visible = true
             tryVerify(() => headerText("helpTitle") !== null)
             compare(page.current, "b")
@@ -174,10 +187,13 @@ Item {
         function test_R12_switchingLanguageWhileAnchorPendingKeepsPageQuiet() {
             page.visible = false
             page.open("a#k")
-            verify(page.pendingTarget !== null)
+            compare(page.pendingAnchor, "k")
             HelpLibrary.language = "xx"
-            tryVerify(() => heading("j") !== null && page.pendingTarget === null)
+            verify(page.pendingTarget === null)
+            page.visible = true
+            tryVerify(() => heading("j") !== null)
             compare(page.current, "a")
+            verify(page.section !== "k")
         }
 
         function test_R12_theColumnListsTheWholeLibraryWhileSearchListsOnlyTheHits() {
