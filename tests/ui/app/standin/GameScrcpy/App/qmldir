@@ -25,6 +25,7 @@ singleton FileAccess 1.0 FileAccess.qml
 singleton GlobalHotkeys 1.0 GlobalHotkeys.qml
 singleton HardwareAccess 1.0 HardwareAccess.qml
 singleton LanguagePacks 1.0 LanguagePacks.qml
+singleton LocalServers 1.0 LocalServers.qml
 singleton McpServer 1.0 McpServer.qml
 singleton Recordings 1.0 Recordings.qml
 singleton ScreenshotFiles 1.0 ScreenshotFiles.qml
