@@ -346,7 +346,8 @@ Item {
                             objectName: "aiRecent"
                             iconName: "history"
                             text: qsTr("Recent conversations")
-                            onClicked: recentMenu.popup(recentButton, recentButton.width - recentMenu.width, recentButton.height)
+                            onClicked: recentMenu.openAt(recentButton, recentButton.width - recentMenu.width,
+                                                        recentButton.height)
                         }
 
                         ToolbarButton {

@@ -787,7 +787,7 @@ Item {
                 acceptedButtons: Qt.RightButton
                 onTapped: {
                     if ((tile.modelData.ref ?? "").startsWith("mine/") || tile.copyOnly)
-                        tileMenu.popup(tile, 0, tile.height + Theme.space.xs)
+                        tileMenu.openAt(tile, 0, tile.height + Theme.space.xs)
                 }
             }
         }

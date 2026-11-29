@@ -364,7 +364,7 @@ SettingsSheet {
                 chevron: true
                 text: qsTr("Restart")
                 enabled: rebootCommand.enabled
-                onClicked: rebootMenu.popup(rebootButton, 0, rebootButton.height + Theme.space.xs)
+                onClicked: rebootMenu.openAt(rebootButton, 0, rebootButton.height + Theme.space.xs)
 
                 Menu {
                     id: rebootMenu

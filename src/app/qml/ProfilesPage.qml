@@ -255,7 +255,7 @@ Item {
     function openMenu(entry: var, source: Item, at: point) {
         cardMenu.entry = entry
         const spot = source.mapToItem(page, at.x, at.y)
-        cardMenu.popup(page, spot.x, spot.y)
+        cardMenu.openAt(page, spot.x, spot.y)
     }
 
     function startNewProfile() {
@@ -1426,7 +1426,7 @@ Item {
                         iconName: "pencil"
                         description: qsTr("Change the linked game")
                         toolTip: description
-                        onClicked: linkMenu.popup(linkButton, 0, linkButton.height)
+                        onClicked: linkMenu.openAt(linkButton, 0, linkButton.height)
 
                         Menu {
                             id: linkMenu

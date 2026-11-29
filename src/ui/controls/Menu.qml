@@ -12,6 +12,7 @@ T.Menu {
     property Item reopenParent: null
     property point reopenPoint: Qt.point(0, 0)
     property bool reopenPositioned: false
+    property bool reopenAtCursor: false
     property bool reopenPending: false
     property int reopenGeneration: 0
     readonly property bool cascaded: (control.parent as T.MenuItem)?.subMenu === control
@@ -96,6 +97,7 @@ T.Menu {
         if (control.closing) {
             control.reopenParent = null
             control.reopenPositioned = false
+            control.reopenAtCursor = false
             control.reopenPending = true
             return
         }
@@ -109,6 +111,7 @@ T.Menu {
             control.reopenParent = parentItem
             control.reopenPoint = Qt.point(x, y)
             control.reopenPositioned = true
+            control.reopenAtCursor = false
             control.reopenPending = true
             return
         }
@@ -116,8 +119,22 @@ T.Menu {
         control.popup(parentItem, x, y)
     }
 
+    function openAtCursor() {
+        ++control.reopenGeneration
+        if (control.closing) {
+            control.reopenParent = null
+            control.reopenPositioned = false
+            control.reopenAtCursor = true
+            control.reopenPending = true
+            return
+        }
+        control.reopenPending = false
+        control.popup()
+    }
+
     function close() {
         ++control.reopenGeneration
+        control.reopenAtCursor = false
         control.reopenPending = false
         control.visible = false
     }
@@ -152,13 +169,16 @@ T.Menu {
             return
         control.reopenPending = false
         const positioned = control.reopenPositioned
+        const atCursor = control.reopenAtCursor
         const parentItem = control.reopenParent
         const spot = control.reopenPoint
         const generation = control.reopenGeneration
         Qt.callLater(() => {
             if (control === null || control.visible || generation !== control.reopenGeneration)
                 return
-            if (positioned)
+            if (atCursor)
+                control.popup()
+            else if (positioned)
                 control.popup(parentItem, spot.x, spot.y)
             else
                 control.visible = true

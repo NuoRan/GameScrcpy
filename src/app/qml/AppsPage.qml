@@ -177,7 +177,7 @@ Item {
             enabled: !AppCatalog.selecting
             onTapped: eventPoint => {
                 page.choose(tile.packageName)
-                appMenu.popup(tile, eventPoint.position.x, eventPoint.position.y)
+                appMenu.openAt(tile, eventPoint.position.x, eventPoint.position.y)
             }
         }
     }
@@ -437,7 +437,7 @@ Item {
             enabled: !AppCatalog.selecting
             onTapped: eventPoint => {
                 if (grid.itemAt(eventPoint.position.x + grid.contentX, eventPoint.position.y + grid.contentY) === null)
-                    pageMenu.popup(grid, eventPoint.position.x, eventPoint.position.y)
+                    pageMenu.openAt(grid, eventPoint.position.x, eventPoint.position.y)
             }
         }
     }

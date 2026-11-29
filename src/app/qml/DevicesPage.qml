@@ -454,8 +454,8 @@ Item {
                     tone: "ghost"
                     iconName: "dots"
                     toolTip: qsTr("More")
-                    onClicked: headerMenu.popup(headerMore, headerMore.width - headerMenu.width,
-                                                headerMore.height + Theme.space.xs)
+                    onClicked: headerMenu.openAt(headerMore, headerMore.width - headerMenu.width,
+                                                 headerMore.height + Theme.space.xs)
 
                     Menu {
                         id: headerMenu

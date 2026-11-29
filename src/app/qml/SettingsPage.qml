@@ -436,7 +436,7 @@ Item {
             iconName: (page.navGroups.find(entry => entry.name === page.current) ?? {}).icon ?? ""
             text: SettingsCatalog.searching ? qsTr("Search results") : page.currentText
             Accessible.description: qsTr("Choose a settings group")
-            onClicked: categoryMenu.popup(categoryButton, 0, categoryButton.height + Theme.space.xs)
+            onClicked: categoryMenu.openAt(categoryButton, 0, categoryButton.height + Theme.space.xs)
 
             Menu {
                 id: categoryMenu

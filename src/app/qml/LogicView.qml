@@ -481,7 +481,7 @@ Item {
             return
         blueprintSidebar.currentItem = item
         view.fillMenu(sidebarMenu, actions)
-        sidebarMenu.popup(at.x, at.y)
+        sidebarMenu.openAt(sidebarMenu.parentItem, at.x, at.y)
     }
 
     function bookmarkId(key: string): string {
@@ -583,7 +583,7 @@ Item {
         actions.push({ name: "bpNewInterfaceItem", text: qsTr("New blueprint interface…"), icon: "plus",
                        run: () => interfaceDialog.open() })
         view.fillMenu(interfaceMenu, actions)
-        interfaceMenu.popup()
+        interfaceMenu.openAtCursor()
     }
 
     function sendBreakpoints() {

@@ -205,5 +205,25 @@ Item {
             AppCatalog.selecting = false
             AppCatalog.apps = []
         }
+
+        function test_R12_theGridMenuAskedToOpenWhileItClosesOpensAtTheNewSpot() {
+            const grid = test.showApps(1)
+            const menu = findChild(test.page, "appsPageMenu")
+            verify(menu !== null)
+            mouseClick(grid, 600, 300, Qt.RightButton)
+            tryCompare(menu, "opened", true)
+            fuzzyCompare(menu.x, 600, 0.5)
+            fuzzyCompare(menu.y, 300, 0.5)
+            menu.close()
+            verify(menu.visible)
+            verify(!menu.opened)
+            mouseClick(grid, 640, 60, Qt.RightButton)
+            tryCompare(menu, "opened", true)
+            fuzzyCompare(menu.x, 640, 0.5)
+            fuzzyCompare(menu.y, 60, 0.5)
+            menu.close()
+            tryCompare(menu, "visible", false)
+            AppCatalog.apps = []
+        }
     }
 }

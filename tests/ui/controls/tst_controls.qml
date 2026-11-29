@@ -856,6 +856,21 @@ Item {
             tryVerify(() => !opened.visible)
         }
 
+        function test_R12_aMenuAskedToOpenAtTheCursorWhileItClosesComesBack() {
+            const opened = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nMenu { MenuItem { text: "One" } }', root)
+            opened.openAt(root, 120, 140)
+            tryVerify(() => opened.opened)
+            opened.close()
+            verify(opened.visible)
+            verify(!opened.opened)
+            opened.openAtCursor()
+            tryVerify(() => opened.opened)
+            verify(opened.visible)
+            opened.close()
+            tryVerify(() => !opened.visible)
+        }
+
         function test_R12_aMenuSurvivesBeingOpenedAndClosedRepeatedly() {
             const opened = createTemporaryQmlObject(
                 'import GameScrcpy.Controls\nMenu { MenuItem { text: "One" } }', root)
