@@ -149,6 +149,27 @@ Item {
             compare(findChild(root.tree, "fileMenu").visible, false)
         }
 
+        function test_R12_theFileMenuAskedToOpenWhileItClosesOpensAtTheNewRow() {
+            const list = findChild(root.tree, "fileTree")
+            const menu = findChild(root.tree, "fileMenu")
+            const first = list.itemAtIndex(0)
+            const second = list.itemAtIndex(1)
+            verify(first !== null)
+            verify(second !== null)
+            mouseClick(second, 40, 12, Qt.RightButton)
+            tryVerify(() => menu.opened)
+            const spot = first.mapToItem(root.tree, 24, 10)
+            menu.close()
+            verify(menu.visible)
+            verify(!menu.opened)
+            mouseClick(first, 24, 10, Qt.RightButton)
+            tryVerify(() => menu.opened)
+            fuzzyCompare(menu.x, spot.x, 0.5)
+            fuzzyCompare(menu.y, spot.y, 0.5)
+            menu.close()
+            tryVerify(() => !menu.visible)
+        }
+
         function test_R10_F2RenamesTheCurrentFile() {
             const list = findChild(root.tree, "fileTree")
             const row = list.itemAtIndex(0)

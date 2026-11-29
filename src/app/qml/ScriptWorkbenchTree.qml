@@ -59,13 +59,14 @@ Item {
     function openNewMenu() {
         tree.refreshNewMenu()
         const at = addButton.mapToItem(tree, 0, 0)
-        newMenu.popup(Math.max(Theme.space.xs, at.x + addButton.width - newMenu.implicitWidth),
-                      at.y + addButton.height + Theme.space.xs)
+        newMenu.openAt(newMenu.parentItem,
+                       Math.max(Theme.space.xs, at.x + addButton.width - newMenu.implicitWidth),
+                       at.y + addButton.height + Theme.space.xs)
     }
 
     function openNewMenuAt(x: real, y: real) {
         tree.refreshNewMenu()
-        newMenu.popup(x, y)
+        newMenu.openAt(newMenu.parentItem, x, y)
     }
 
     function startNew(kind: string, path: string) {
@@ -89,7 +90,7 @@ Item {
         fileMenu.label = entry.name
         fileMenu.kindIcon = tree.iconOf(entry)
         fileMenu.onDisk = entry.onDisk !== false
-        fileMenu.popup(x, y)
+        fileMenu.openAt(fileMenu.parentItem, x, y)
     }
 
     function startRename(path: string, label: string) {
