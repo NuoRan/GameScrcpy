@@ -214,7 +214,8 @@ Card {
 
     function openMoreMenu(anchor: Item) {
         const menu = card.ensureMoreMenu()
-        menu.openAt(anchor, anchor.width - menu.width, anchor.height + Theme.space.xs)
+        const width = menu.width > 0 ? menu.width : menu.implicitWidth
+        menu.openAt(anchor, anchor.width - width, anchor.height + Theme.space.xs)
     }
 
     function showUnavailable(): bool {
