@@ -239,7 +239,7 @@ Card {
         iconName: "layers"
         chevron: true
         text: card.profileName !== "" ? card.profileName : qsTr("No profile")
-        onClicked: profileMenu.popup(chooser, 0, chooser.height + Theme.space.xs)
+        onClicked: profileMenu.openAt(chooser, 0, chooser.height + Theme.space.xs)
     }
 
     component StatsRow: RowLayout {
@@ -733,7 +733,8 @@ Card {
                 iconName: "dots"
                 toolTip: qsTr("More")
                 Accessible.name: qsTr("More for %1").arg(card.name)
-                onClicked: more.popup(moreButton, moreButton.width - more.width, moreButton.height + Theme.space.xs)
+                onClicked: more.openAt(moreButton, moreButton.width - more.width,
+                                       moreButton.height + Theme.space.xs)
             }
         }
     }

@@ -129,7 +129,7 @@ Column {
             chevron: true
             text: scope.choices[scope.chosen] ?? ""
             Accessible.name: qsTr("%1: %2").arg(scope.title).arg(text)
-            onClicked: scopeMenu.popup(scopeButton, scopeButton.width - scopeMenu.width, scopeButton.height)
+            onClicked: scopeMenu.openAt(scopeButton, scopeButton.width - scopeMenu.width, scopeButton.height)
 
             Menu {
                 id: scopeMenu

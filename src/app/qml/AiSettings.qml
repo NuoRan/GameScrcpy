@@ -205,7 +205,7 @@ Column {
                     description: qsTr("Choose from the models the service offers")
                     toolTip: description
                     enabled: AiAssistant.models.length > 0
-                    onClicked: modelsMenu.popup(modelField, 0, modelField.height + Theme.space.xs)
+                    onClicked: modelsMenu.openAt(modelField, 0, modelField.height + Theme.space.xs)
 
                     Menu {
                         id: modelsMenu
