@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <chrono>
+#include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -29,21 +30,27 @@ public:
             commandLine += L' ';
             commandLine += quoted(argument);
         }
-        STARTUPINFOW startup{};
-        startup.cb = sizeof startup;
+        SIZE_T size = 0;
+        ::InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+        std::vector<std::byte> storage(size);
+        auto* attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
+        if (::InitializeProcThreadAttributeList(attributes, 1, 0, &size) == FALSE) {
+            return;
+        }
+        HANDLE jobs[] = {m_job};
+        STARTUPINFOEXW startup{};
+        startup.StartupInfo.cb = sizeof startup;
+        startup.lpAttributeList = attributes;
         PROCESS_INFORMATION child{};
-        if (::CreateProcessW(nullptr, commandLine.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | CREATE_SUSPENDED,
-                             nullptr, nullptr, &startup, &child) == FALSE) {
+        const bool made = ::UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_JOB_LIST, jobs, sizeof jobs,
+                                                      nullptr, nullptr) != FALSE &&
+                          ::CreateProcessW(nullptr, commandLine.data(), nullptr, nullptr, FALSE,
+                                           EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW, nullptr, nullptr,
+                                           &startup.StartupInfo, &child) != FALSE;
+        ::DeleteProcThreadAttributeList(attributes);
+        if (!made) {
             return;
         }
-        if (::AssignProcessToJobObject(m_job, child.hProcess) == FALSE) {
-            ::TerminateProcess(child.hProcess, 1);
-            ::WaitForSingleObject(child.hProcess, INFINITE);
-            ::CloseHandle(child.hThread);
-            ::CloseHandle(child.hProcess);
-            return;
-        }
-        ::ResumeThread(child.hThread);
         ::CloseHandle(child.hThread);
         m_process = child.hProcess;
     }
