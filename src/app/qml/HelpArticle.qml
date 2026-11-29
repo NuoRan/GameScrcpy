@@ -98,7 +98,7 @@ ListView {
 
     header: Component {
         Column {
-            x: article.pad
+            transform: Translate { x: article.pad }
             width: article.proseWidth
             topPadding: Theme.space.xxl
 
@@ -237,7 +237,7 @@ ListView {
 
     footer: Component {
         Column {
-            x: article.pad
+            transform: Translate { x: article.pad }
             width: article.proseWidth
             bottomPadding: Theme.space.x4
 
