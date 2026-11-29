@@ -36,7 +36,7 @@ Item {
             failOnWarning(/.?/)
         }
 
-        function test_R12_theCodeMenuAskedToOpenWhileItClosesOpensAtTheNewSpot() {
+        function reopenAfterClosing(secondX, secondY): void {
             const code = findChild(root.editor, "code")
             const menu = findChild(root.editor, "codeMenu")
             verify(code !== null)
@@ -49,14 +49,23 @@ Item {
             fuzzyCompare(menu.x, firstSpot.x, 0.5)
             fuzzyCompare(menu.y, firstSpot.y, 0.5)
             menu.close()
-            verify(menu.visible)
+            verify(!menu.visible)
             verify(!menu.opened)
-            const secondSpot = code.mapToItem(root.editor, 200, 52)
-            mouseClick(code, 200, 52, Qt.RightButton)
+            const secondSpot = code.mapToItem(root.editor, secondX, secondY)
+            mouseClick(code, secondX, secondY, Qt.RightButton)
             tryCompare(menu, "opened", true)
             fuzzyCompare(menu.x, secondSpot.x, 0.5)
             fuzzyCompare(menu.y, secondSpot.y, 0.5)
             menu.close()
+            verify(!menu.visible)
+        }
+
+        function test_R12_theCodeMenuOpensAtTheNewSpotWhenAskedOverWhereItWasShown() {
+            reopenAfterClosing(200, 52)
+        }
+
+        function test_R12_theCodeMenuOpensAtTheNewSpotWhenAskedAwayFromWhereItWasShown() {
+            reopenAfterClosing(20, 8)
         }
     }
 }

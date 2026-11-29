@@ -173,10 +173,10 @@ Item {
         function test_R12_aClickRightAfterChoosingFromAMenuReachesWhatIsBelow() {
             openMenu()
             mouseClick(menu.itemAt(0))
-            verify(menu.visible)
+            verify(!menu.visible)
             mouseClick(below)
             compare(root.belowClicks, 1)
-            tryVerify(() => !menu.visible)
+            verify(!menu.visible)
         }
 
         function test_R12_aWheelOutsideAMenuClosesItWithoutScrollingBelow() {
