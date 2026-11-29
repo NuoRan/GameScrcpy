@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQml.Models
 import QtQuick.Templates as T
 import GameScrcpy.Theme
 import GameScrcpy.Controls
@@ -13,7 +12,7 @@ ListView {
     property var shown: ({})
     property string problem: ""
     property real readable: Theme.size.helpArticle
-    property Item faqView: null
+    property HelpFaq faqView: null
     property real lastHeaderHeight: 0
     readonly property string layout: article.shown.layout ?? "guide"
     readonly property bool faq: article.layout === "faq"
@@ -25,6 +24,8 @@ ListView {
                                        : ({ slug: "", home: true, title: qsTr("Help home") })
     readonly property var nextEntry: article.shown.next ?? ({})
     readonly property var entries: article.faq ? [] : (article.shown.blocks ?? [])
+    readonly property var blank: [({ kind: "spacer" })]
+    readonly property var blocks: article.entries.length > 0 ? article.entries : article.blank
     readonly property real pad: Theme.size.helpPadH
     readonly property real proseWidth: Math.max(0, Math.min(article.width - 2 * article.pad, article.readable))
     readonly property var anchorMap: article.mapAnchors(article.entries)
@@ -36,7 +37,7 @@ ListView {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     cacheBuffer: Theme.space.x4 * 2
-    model: article.entries.length > 0 ? body.blockModel : spacerModel
+    model: body.blockModel
 
     T.ScrollBar.vertical: ScrollBar {}
 
@@ -74,18 +75,18 @@ ListView {
             return article.faqView === null ? null : article.faqView.target(anchor)
         const known = article.anchorMap.get(anchor)
         if (known === undefined)
-            return article.body.find(anchor)
+            return body.find(anchor)
         if (known.tab >= 0)
-            article.body.rememberTab(article.entries[known.block].tabs, known.tab)
+            body.rememberTab(article.entries[known.block].tabs, known.tab)
         article.positionViewAtIndex(known.block, ListView.Beginning)
-        const item = article.body.target(anchor)
+        const item = body.target(anchor)
         if (item !== null)
             article.showItem(item)
         return item
     }
 
     function find(anchor: string): Item {
-        return article.faq ? null : article.body.find(anchor)
+        return article.faq ? null : body.find(anchor)
     }
 
     function showItem(item: Item) {
@@ -259,19 +260,11 @@ ListView {
         width: article.proseWidth
         virtualized: true
         blockX: article.pad
-        content: ({ key: article.shown.slug ?? "", blocks: article.entries })
+        content: ({ key: article.shown.slug ?? "", blocks: article.blocks })
         baseUrl: article.shown.baseUrl ?? ""
         onLinkActivated: link => article.linkActivated(link)
     }
 
-    DelegateModel {
-        id: spacerModel
-
-        model: 1
-        delegate: Item {
-            height: 0
-        }
-    }
 
     component Neighbour: T.AbstractButton {
         id: neighbour

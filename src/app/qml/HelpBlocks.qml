@@ -1586,6 +1586,14 @@ Column {
                     Component.onDestruction: blocks.forget(functionBlock.modelData.anchor ?? "", functionBlock)
                 }
             }
+            DelegateChoice {
+                roleValue: "spacer"
+
+                Item {
+                    width: blocks.width
+                    height: 0
+                }
+            }
         }
     }
 
