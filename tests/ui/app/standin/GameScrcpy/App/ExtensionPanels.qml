@@ -11,8 +11,6 @@ QtObject {
 
     property var sideStates: ({})
 
-    property var trees: ({})
-
     function send(logic, name, type, id, value) {
         calls = calls.concat([{ call: "send", logic: logic, name: name, type: type, id: id, value: value }])
         return true
@@ -23,7 +21,7 @@ QtObject {
     }
 
     function tree(key) {
-        return trees[key] ?? ({})
+        return ({})
     }
 
     function sideState(serial) {

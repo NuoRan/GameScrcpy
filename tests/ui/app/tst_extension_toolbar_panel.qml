@@ -1,22 +1,16 @@
 import QtQuick
 import QtTest
 import GameScrcpy.Theme
-import GameScrcpy.App
 
 Item {
     id: root
 
-    width: 288
+    width: 800
     height: 640
 
-    readonly property var tallTree: root.makeTallTree()
-
-    function makeTallTree() {
-        const lines = []
-        for (let index = 0; index < 40; ++index)
-            lines.push({ type: "text", text: "Panel line " + (index + 1) })
-        return ({ type: "column", children: lines })
-    }
+    readonly property real wideWindowWidth: 800
+    readonly property real narrowWindowWidth: 288
+    readonly property real tallContentHeight: 1200
 
     property var component: null
     property string creationError: ""
@@ -28,26 +22,6 @@ Item {
             root.creationError = root.component.errorString()
     }
 
-    function openPanel(wantedLeft, windowWidth, wantedTop, windowHeight) {
-        root.panel = root.component.createObject(root, {
-            windowWidth: windowWidth,
-            wantedLeft: wantedLeft,
-            windowHeight: windowHeight,
-            wantedTop: wantedTop,
-            entry: { key: "k1", logic: 1, name: "test", title: "Panel", extensionName: "Test extension" }
-        })
-        root.place()
-        root.panel.open()
-        return root.panel
-    }
-
-    function place() {
-        if (root.panel === null)
-            return
-        root.panel.x = root.panel.placedLeft
-        root.panel.y = root.panel.wantedTop
-    }
-
     TestCase {
         name: "UiToolbarPanel"
         when: windowShown
@@ -55,13 +29,9 @@ Item {
         function init() {
             failOnWarning(/.?/)
             compare(root.creationError, "")
-            root.width = 288
-            root.height = 640
-            ExtensionPanels.trees = { k1: root.tallTree }
         }
 
         function cleanup() {
-            ExtensionPanels.trees = ({})
             if (root.panel === null)
                 return
             root.panel.close()
@@ -70,76 +40,93 @@ Item {
             root.panel = null
         }
 
+        function openPanel(wantedLeft, hostWidth, hostTop = 0, hostHeight = 0) {
+            root.panel = root.component.createObject(root, {
+                windowWidth: hostWidth,
+                wantedLeft: wantedLeft,
+                windowHeight: hostHeight,
+                wantedTop: hostTop,
+                entry: { key: "k1", logic: 1, name: "test", title: "Panel", extensionName: "Test extension" }
+            })
+            verify(root.panel !== null)
+            if (root.panel === null)
+                return null
+            root.panel.contentItem.implicitHeight = root.tallContentHeight
+            place()
+            root.panel.open()
+            return root.panel
+        }
+
+        function place() {
+            if (root.panel === null)
+                return
+            root.panel.x = root.panel.placedLeft
+            root.panel.y = root.panel.wantedTop
+        }
+
         function test_R12_aNarrowWindowShrinksThePanelAndKeepsItInside() {
-            const panel = root.openPanel(200, root.width)
+            const panel = openPanel(200, root.narrowWindowWidth)
             tryVerify(() => panel.visible)
-            compare(panel.width, root.width - 2 * Theme.space.sm)
+            compare(panel.width, root.narrowWindowWidth - 2 * Theme.space.sm)
             compare(panel.x, Theme.space.sm)
-            compare(panel.x + panel.width + Theme.space.sm, root.width)
+            compare(panel.x + panel.width + Theme.space.sm, root.narrowWindowWidth)
         }
 
         function test_R12_aWideWindowKeepsTheDesignWidthAtTheWantedLeft() {
-            root.width = 800
-            const panel = root.openPanel(400, root.width)
+            const panel = openPanel(400, root.wideWindowWidth)
             tryVerify(() => panel.visible)
             compare(panel.width, Theme.size.extensionPanel)
             compare(panel.x, 400)
         }
 
         function test_R12_aWantedLeftPastTheRightEdgeIsPulledBackInside() {
-            root.width = 800
-            const panel = root.openPanel(900, root.width)
+            const panel = openPanel(900, root.wideWindowWidth)
             tryVerify(() => panel.visible)
             compare(panel.width, Theme.size.extensionPanel)
-            compare(panel.x, root.width - panel.width - Theme.space.sm)
+            compare(panel.x, root.wideWindowWidth - panel.width - Theme.space.sm)
         }
 
         function test_R12_thePanelFollowsTheWindowWhenItNarrows() {
-            root.width = 800
-            const panel = root.openPanel(400, root.width)
+            const panel = openPanel(400, root.wideWindowWidth)
             tryVerify(() => panel.visible)
             compare(panel.x, 400)
-            root.width = 288
-            panel.windowWidth = root.width
-            root.place()
-            compare(panel.width, root.width - 2 * Theme.space.sm)
+            panel.windowWidth = root.narrowWindowWidth
+            place()
+            compare(panel.width, root.narrowWindowWidth - 2 * Theme.space.sm)
             compare(panel.x, Theme.space.sm)
-            compare(panel.x + panel.width + Theme.space.sm, root.width)
-            root.width = 800
-            panel.windowWidth = root.width
-            root.place()
+            compare(panel.x + panel.width + Theme.space.sm, root.narrowWindowWidth)
+            panel.windowWidth = root.wideWindowWidth
+            place()
             compare(panel.width, Theme.size.extensionPanel)
             compare(panel.x, 400)
         }
 
         function test_R12_aHostThatPassesNoWindowWidthKeepsTheDesignWidth() {
-            const panel = root.openPanel(40, 0)
+            const panel = openPanel(40, 0)
             tryVerify(() => panel.visible)
             compare(panel.width, Theme.size.extensionPanel)
+            compare(panel.height, Theme.size.extensionPanelMax)
             compare(panel.x, 40)
         }
 
         function test_R12_aShortWindowLeavesThePanelOnlyTheHeightThatIsLeft() {
-            root.width = 800
-            root.height = 240
-            const panel = root.openPanel(400, root.width, 120, root.height)
+            const shortHeight = 240
+            const panel = openPanel(400, root.wideWindowWidth, 120, shortHeight)
             tryVerify(() => panel.visible)
             tryVerify(() => panel.implicitHeight > Theme.size.extensionPanelMax)
-            compare(panel.height, root.height - 120 - Theme.space.sm)
+            compare(panel.height, shortHeight - 120 - Theme.space.sm)
             compare(panel.y, 120)
-            verify(panel.y + panel.height + Theme.space.sm <= root.height + 0.5)
+            verify(panel.y + panel.height + Theme.space.sm <= shortHeight + 0.5)
             verify(panel.height < Theme.size.extensionPanelMax)
         }
 
         function test_R12_aTallWindowGivesThePanelTheDesignHeightBack() {
-            root.width = 800
-            root.height = 240
-            const panel = root.openPanel(400, root.width, 120, root.height)
+            const shortHeight = 240
+            const panel = openPanel(400, root.wideWindowWidth, 120, shortHeight)
             tryVerify(() => panel.visible)
-            tryVerify(() => Math.abs(panel.height - (root.height - 120 - Theme.space.sm)) < 0.5)
-            root.height = 640
+            tryVerify(() => Math.abs(panel.height - (shortHeight - 120 - Theme.space.sm)) < 0.5)
             panel.windowHeight = root.height
-            root.place()
+            place()
             tryVerify(() => Math.abs(panel.height - Theme.size.extensionPanelMax) < 0.5)
             compare(panel.y, 120)
             verify(panel.y + panel.height + Theme.space.sm <= root.height + 0.5)
