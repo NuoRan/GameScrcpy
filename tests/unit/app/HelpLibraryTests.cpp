@@ -588,7 +588,7 @@ TEST_CASE("R12: the directory stays complete while the search narrows the conten
     REQUIRE(settings.setValue(kLanguage, kChinese));
     CHECK(directories == 1);
     CHECK(listed(help.directory(), QStringLiteral("label")) ==
-          QStringList{QStringLiteral("指南"), QStringLiteral("Script API")});
+          QStringList{QStringLiteral("指南"), QStringLiteral("脚本接口")});
     CHECK(listed(help.directory(), QStringLiteral("slug")).size() == 6);
 }
 
