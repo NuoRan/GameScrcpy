@@ -36,6 +36,39 @@ QString mouseProblem()
     return QCoreApplication::translate("GlobalHotkeys", "Mouse buttons cannot be global shortcuts");
 }
 
+class SystemHotkeyRegistrar final : public HotkeyRegistrar
+{
+public:
+    [[nodiscard]] Result registerHotkey(int id, Qt::KeyboardModifiers modifiers, std::uint32_t key) override
+    {
+        UINT flags = MOD_NOREPEAT;
+        if (modifiers.testFlag(Qt::ControlModifier)) {
+            flags |= MOD_CONTROL;
+        }
+        if (modifiers.testFlag(Qt::AltModifier)) {
+            flags |= MOD_ALT;
+        }
+        if (modifiers.testFlag(Qt::ShiftModifier)) {
+            flags |= MOD_SHIFT;
+        }
+        if (modifiers.testFlag(Qt::MetaModifier)) {
+            flags |= MOD_WIN;
+        }
+        if (RegisterHotKey(nullptr, id, flags, key) == FALSE) {
+            return GetLastError() == ERROR_HOTKEY_ALREADY_REGISTERED ? Result::Taken : Result::Refused;
+        }
+        return Result::Registered;
+    }
+
+    void unregisterHotkey(int id) override { UnregisterHotKey(nullptr, id); }
+};
+
+SystemHotkeyRegistrar& systemRegistrar()
+{
+    static SystemHotkeyRegistrar registrar;
+    return registrar;
+}
+
 std::optional<std::uint32_t> functionKey(Qt::Key key)
 {
     const int first = static_cast<int>(Qt::Key_F1);
@@ -320,8 +353,9 @@ void GlobalHotkeys::reload()
 
 void GlobalHotkeys::unregisterAll()
 {
+    HotkeyRegistrar* owner = registrar();
     for (const auto& entry : m_registered) {
-        UnregisterHotKey(nullptr, entry.first);
+        owner->unregisterHotkey(entry.first);
     }
     m_registered.clear();
 }
@@ -329,26 +363,33 @@ void GlobalHotkeys::unregisterAll()
 bool GlobalHotkeys::registerOne(int id, const QString& command, std::uint32_t key)
 {
     const QKeyCombination keys = m_commands != nullptr ? m_commands->shortcut(command) : QKeyCombination();
-    UINT flags = MOD_NOREPEAT;
-    const Qt::KeyboardModifiers modifiers = keys.keyboardModifiers();
-    if (modifiers.testFlag(Qt::ControlModifier)) {
-        flags |= MOD_CONTROL;
-    }
-    if (modifiers.testFlag(Qt::AltModifier)) {
-        flags |= MOD_ALT;
-    }
-    if (modifiers.testFlag(Qt::ShiftModifier)) {
-        flags |= MOD_SHIFT;
-    }
-    if (modifiers.testFlag(Qt::MetaModifier)) {
-        flags |= MOD_WIN;
-    }
-    if (RegisterHotKey(nullptr, id, flags, key) == FALSE) {
-        noteProblem(command, GetLastError() == ERROR_HOTKEY_ALREADY_REGISTERED ? registerProblem() : invalidProblem());
+    switch (registrar()->registerHotkey(id, keys.keyboardModifiers(), key)) {
+    case HotkeyRegistrar::Result::Taken:
+        noteProblem(command, registerProblem());
         return false;
+    case HotkeyRegistrar::Result::Refused:
+        noteProblem(command, invalidProblem());
+        return false;
+    case HotkeyRegistrar::Result::Registered:
+        break;
     }
     m_registered.insert_or_assign(id, Registered{.command = command, .key = key});
     return true;
+}
+
+HotkeyRegistrar* GlobalHotkeys::registrar()
+{
+    return m_registrar != nullptr ? m_registrar : &systemRegistrar();
+}
+
+void GlobalHotkeys::setRegistrar(HotkeyRegistrar* registrar)
+{
+    if (registrar == m_registrar) {
+        return;
+    }
+    unregisterAll();
+    m_registrar = registrar;
+    reload();
 }
 
 void GlobalHotkeys::noteProblem(const QString& command, const QString& problem)

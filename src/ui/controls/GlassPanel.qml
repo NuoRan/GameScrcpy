@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import GameScrcpy.Theme
 
@@ -65,11 +67,14 @@ Item {
         specs: panel.shadowSpecs
     }
 
-    Frosted {
+    Loader {
         anchors.fill: parent
-        radius: panel.radius
-        blur: panel.blur
-        visible: panel.frosted && !panel.bare && !panel.solid
+        active: panel.frosted && !panel.bare && !panel.solid
+        sourceComponent: Frosted {
+            anchors.fill: parent
+            radius: panel.radius
+            blur: panel.blur
+        }
     }
 
     Rectangle {
