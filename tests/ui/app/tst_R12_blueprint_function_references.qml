@@ -148,7 +148,7 @@ Item {
             compare(row.detail, "logic.gs")
             const more = findChild(panel, "referencesMore")
             verify(more.visible)
-            compare(view.footerItem.height, more.implicitHeight)
+            tryCompare(view.footerItem, "height", more.implicitHeight)
             compare(more.text, "and 3 more")
             const spy = Qt.createQmlObject("import QtTest; SignalSpy {}", root) as SignalSpy
             spy.target = panel
