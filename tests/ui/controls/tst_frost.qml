@@ -404,15 +404,24 @@ Item {
             compare(findChild(solid, "frostBlur"), null)
         }
 
-        function test_R12_aThickPanelInAHiddenParentKeepsTheBlurOffUntilItIsShown() {
+        function test_R12_aThickPanelInAHiddenParentBuildsTheFrostedOnlyWhenItIsShown() {
             const holder = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\n'
                                                     + 'Item { objectName: "hiddenHolder"; visible: false; width: 120; height: 90; '
                                                     + 'GlassPanel { objectName: "hiddenPanel"; anchors.fill: parent; '
                                                     + 'level: GlassPanel.Thick; solid: false } }', cleanParent)
+            const panel = findChild(holder, "hiddenPanel")
+            verify(panel !== null)
+            verify(!panel.reached, "the hidden panel latched as reached")
+            compare(findChild(holder, "frostBlur"), null)
+            holder.visible = true
             tryVerify(() => findChild(holder, "frostBlur") !== null, 5000,
-                      "a thick panel in a hidden parent has no glass")
+                      "the shown panel has no glass")
+            verify(panel.reached)
             const blur = findChild(holder, "frostBlur")
-            verify(!blur.blurEnabled, "the hidden panel builds its blur")
+            tryVerify(() => blur.blurEnabled, 5000)
+            holder.visible = false
+            compare(findChild(holder, "frostBlur"), blur)
+            tryVerify(() => !blur.blurEnabled, 5000)
             holder.visible = true
             tryVerify(() => blur.blurEnabled, 5000)
         }

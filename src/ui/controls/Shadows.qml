@@ -8,13 +8,18 @@ Item {
 
     property var specs: []
     property real radius: 0
+    property bool reached: false
+
+    onVisibleChanged: if (visible) shadows.reached = true
+    Component.onCompleted: if (visible) shadows.reached = true
 
     Repeater {
-        model: shadows.specs.length
+        model: shadows.reached ? shadows.specs.length : 0
 
         delegate: SoftShadow {
             id: cast
 
+            objectName: "softShadow"
             required property int index
             readonly property var spec: shadows.specs[shadows.specs.length - 1 - cast.index] ?? ({})
 

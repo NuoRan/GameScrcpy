@@ -46,6 +46,8 @@ Card {
     property bool wide: false
     property bool row: false
     property bool selectable: false
+    property Menu profileMenu: null
+    property Menu moreMenu: null
 
     readonly property var transports: ["device.transport.adb", "device.transport.wifi", "device.transport.auto"]
     readonly property bool isCapture: card.capture !== undefined && card.capture !== null
@@ -125,6 +127,7 @@ Card {
     signal captureSettingsRequested()
     signal captureAssignRequested()
     signal syncRequested()
+    signal unavailableRequested()
 
     lifts: true
     active: DeviceManager.batch.selected.includes(card.serial)
@@ -192,10 +195,36 @@ Card {
         clipboard.deselect()
     }
 
+    function ensureProfileMenu(): Menu {
+        if (card.profileMenu === null)
+            card.profileMenu = profileMenuComponent.createObject(card) as Menu
+        return card.profileMenu
+    }
+
+    function ensureMoreMenu(): Menu {
+        if (card.moreMenu === null)
+            card.moreMenu = moreMenuComponent.createObject(card) as Menu
+        return card.moreMenu
+    }
+
+    function openProfileMenu(anchor: Item) {
+        const menu = card.ensureProfileMenu()
+        menu.openAt(anchor, 0, anchor.height + Theme.space.xs)
+    }
+
+    function openMoreMenu(anchor: Item) {
+        const menu = card.ensureMoreMenu()
+        const width = menu.width > 0 ? menu.width : menu.implicitWidth
+        menu.openAt(anchor, anchor.width - width, anchor.height + Theme.space.xs)
+    }
+
     function showUnavailable(): bool {
         if (card.unavailableFeatures.length === 0)
             return false
-        summaryLine.showUnavailable()
+        const layout = bodyLoader.item as Item
+        if (layout === null || layout.objectName !== "tileLayout")
+            return false
+        card.unavailableRequested()
         return true
     }
 
@@ -239,7 +268,7 @@ Card {
         iconName: "layers"
         chevron: true
         text: card.profileName !== "" ? card.profileName : qsTr("No profile")
-        onClicked: profileMenu.openAt(chooser, 0, chooser.height + Theme.space.xs)
+        onClicked: card.openProfileMenu(chooser)
     }
 
     component StatsRow: RowLayout {
@@ -733,8 +762,7 @@ Card {
                 iconName: "dots"
                 toolTip: qsTr("More")
                 Accessible.name: qsTr("More for %1").arg(card.name)
-                onClicked: more.openAt(moreButton, moreButton.width - more.width,
-                                       moreButton.height + Theme.space.xs)
+                onClicked: card.openMoreMenu(moreButton)
             }
         }
     }
@@ -742,534 +770,573 @@ Card {
     Item {
         id: body
 
-        implicitHeight: card.row ? rowLayout.implicitHeight : tileLayout.implicitHeight
+        implicitHeight: (bodyLoader.item as Item) !== null ? (bodyLoader.item as Item).implicitHeight : 0
         width: card.availableWidth
         height: card.availableHeight
 
-        ColumnLayout {
-            id: featuredLayout
+        Loader {
+            id: bodyLoader
 
-            visible: card.featured
             anchors.fill: parent
-            spacing: 0
-
-            Picture {
-                Layout.fillWidth: true
-                Layout.preferredHeight: card.row ? Theme.size.heroThumbNarrow : Theme.size.heroThumb
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.leftMargin: Theme.space.lg
-                Layout.rightMargin: Theme.space.lg
-                Layout.topMargin: Theme.space.md + Theme.space.xxs
-                Layout.bottomMargin: Theme.space.md + Theme.space.xxs
-                spacing: 0
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.space.sm
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.space.xxs
-
-                        NameText {
-                            Layout.fillWidth: true
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            visible: text !== ""
-                            textFormat: Text.PlainText
-                            text: card.shownSummary
-                            color: Theme.colors.textTertiary
-                            font: Theme.type.cap.font
-                            elide: Text.ElideRight
-                        }
-                    }
-
-                    ProfileChooser {}
-                }
-
-                StatsRow {
-                    Layout.fillWidth: true
-                    Layout.topMargin: Theme.space.md
-                    visible: card.hasStats
-                }
-
-                RowLayout {
-                    Layout.topMargin: Theme.space.md
-                    visible: !card.hasStats && card.isPhone && transportCommand.enabled
-                    spacing: Theme.space.md - Theme.space.xxs
-
-                    Text {
-                        textFormat: Text.PlainText
-                        text: qsTr("Connection")
-                        color: Theme.colors.textTertiary
-                        font: Theme.type.cap.font
-                    }
-
-                    TransportChoice {}
-                }
-
-                Item {
-                    Layout.fillHeight: true
-                }
-
-                Actions {
-                    Layout.fillWidth: true
-                    Layout.topMargin: Theme.space.md
-                    labels: true
-                }
-            }
+            sourceComponent: card.featured ? featuredBody
+                             : card.wide ? wideBody
+                             : card.row ? rowBody : tileBody
         }
 
-        RowLayout {
-            id: wideLayout
-
-            visible: card.wide
-            anchors.fill: parent
-            spacing: 0
-
-            Picture {
-                Layout.fillHeight: true
-                Layout.preferredWidth: Theme.size.heroSideThumb
-                cornerRight: 0
-                bottomRound: true
-            }
+        Component {
+            id: featuredBody
 
             ColumnLayout {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.leftMargin: Theme.space.xl
-                Layout.rightMargin: Theme.space.xl
-                Layout.topMargin: Theme.space.lg + Theme.space.xxs
-                Layout.bottomMargin: Theme.space.lg + Theme.space.xxs
+                id: featuredLayout
+
+                visible: card.featured
+                anchors.fill: parent
                 spacing: 0
 
-                RowLayout {
+                Picture {
                     Layout.fillWidth: true
-                    spacing: Theme.space.sm
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.space.xxs + Theme.size.stroke
-
-                        NameText {
-                            Layout.fillWidth: true
-                            look: Theme.type.title
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            visible: text !== ""
-                            textFormat: Text.PlainText
-                            text: card.shownSummary
-                            color: Theme.colors.textTertiary
-                            font: Theme.type.cap.font
-                            elide: Text.ElideRight
-                        }
-                    }
-
-                    ProfileChooser {}
-                }
-
-                StatsRow {
-                    Layout.fillWidth: true
-                    Layout.topMargin: Theme.space.md + Theme.space.xxs
-                    visible: card.hasStats
-                }
-
-                RowLayout {
-                    Layout.topMargin: Theme.space.md + Theme.space.xxs
-                    spacing: Theme.space.md - Theme.space.xxs
-
-                    Text {
-                        visible: card.links.length > 1 && transportCommand.enabled
-                        textFormat: Text.PlainText
-                        text: qsTr("Link")
-                        color: Theme.colors.textTertiary
-                        font: Theme.type.cap.font
-                    }
-
-                    LinkChoice {}
-
-                    Text {
-                        Layout.leftMargin: card.links.length > 1 && transportCommand.enabled ? Theme.space.md - Theme.space.xxs : 0
-                        visible: transportCommand.enabled && card.isPhone
-                        textFormat: Text.PlainText
-                        text: qsTr("Connection")
-                        color: Theme.colors.textTertiary
-                        font: Theme.type.cap.font
-                    }
-
-                    TransportChoice {}
-                }
-
-                Item {
-                    Layout.fillHeight: true
-                }
-
-                Actions {
-                    Layout.fillWidth: true
-                    Layout.topMargin: Theme.space.md + Theme.space.xxs
-                    labels: true
-                }
-            }
-        }
-
-        ColumnLayout {
-            id: tileLayout
-
-            visible: !card.featured && !card.wide && !card.row
-            anchors.fill: parent
-            spacing: 0
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.space.md
-
-                Tile {
-                    Layout.alignment: Qt.AlignTop
-                    large: true
-                    tone: card.isCapture ? "orange" : card.isProvided ? "amber" : "slate"
-                    iconName: card.isProvided ? (card.provided.icon !== "" ? ExtensionPanels.iconOf(card.provided.icon) : "chip")
-                              : card.isCapture ? "monplay" : "phone"
-                    iconPath: card.isProvided ? card.provided.iconPath ?? "" : ""
+                    Layout.preferredHeight: card.row ? Theme.size.heroThumbNarrow : Theme.size.heroThumb
                 }
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignTop
-                    spacing: Theme.space.xs + Theme.size.stroke
+                    Layout.fillHeight: true
+                    Layout.leftMargin: Theme.space.lg
+                    Layout.rightMargin: Theme.space.lg
+                    Layout.topMargin: Theme.space.md + Theme.space.xxs
+                    Layout.bottomMargin: Theme.space.md + Theme.space.xxs
+                    spacing: 0
 
-                    NameText {
+                    RowLayout {
                         Layout.fillWidth: true
+                        spacing: Theme.space.sm
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.space.xxs
+
+                            NameText {
+                                Layout.fillWidth: true
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                visible: text !== ""
+                                textFormat: Text.PlainText
+                                text: card.shownSummary
+                                color: Theme.colors.textTertiary
+                                font: Theme.type.cap.font
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        ProfileChooser {}
                     }
 
-                    Flow {
+                    StatsRow {
                         Layout.fillWidth: true
-                        spacing: Theme.space.xs + Theme.space.xxs
+                        Layout.topMargin: Theme.space.md
+                        visible: card.hasStats
+                    }
+
+                    RowLayout {
+                        Layout.topMargin: Theme.space.md
+                        visible: !card.hasStats && card.isPhone && transportCommand.enabled
+                        spacing: Theme.space.md - Theme.space.xxs
+
+                        Text {
+                            textFormat: Text.PlainText
+                            text: qsTr("Connection")
+                            color: Theme.colors.textTertiary
+                            font: Theme.type.cap.font
+                        }
+
+                        TransportChoice {}
+                    }
+
+                    Item {
+                        Layout.fillHeight: true
+                    }
+
+                    Actions {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Theme.space.md
+                        labels: true
+                    }
+                }
+            }
+        }
+
+        Component {
+            id: wideBody
+            RowLayout {
+                id: wideLayout
+
+                visible: card.wide
+                anchors.fill: parent
+                spacing: 0
+
+                Picture {
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: Theme.size.heroSideThumb
+                    cornerRight: 0
+                    bottomRound: true
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.leftMargin: Theme.space.xl
+                    Layout.rightMargin: Theme.space.xl
+                    Layout.topMargin: Theme.space.lg + Theme.space.xxs
+                    Layout.bottomMargin: Theme.space.lg + Theme.space.xxs
+                    spacing: 0
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.space.sm
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.space.xxs + Theme.size.stroke
+
+                            NameText {
+                                Layout.fillWidth: true
+                                look: Theme.type.title
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                visible: text !== ""
+                                textFormat: Text.PlainText
+                                text: card.shownSummary
+                                color: Theme.colors.textTertiary
+                                font: Theme.type.cap.font
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        ProfileChooser {}
+                    }
+
+                    StatsRow {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Theme.space.md + Theme.space.xxs
+                        visible: card.hasStats
+                    }
+
+                    RowLayout {
+                        Layout.topMargin: Theme.space.md + Theme.space.xxs
+                        spacing: Theme.space.md - Theme.space.xxs
+
+                        Text {
+                            visible: card.links.length > 1 && transportCommand.enabled
+                            textFormat: Text.PlainText
+                            text: qsTr("Link")
+                            color: Theme.colors.textTertiary
+                            font: Theme.type.cap.font
+                        }
+
+                        LinkChoice {}
+
+                        Text {
+                            Layout.leftMargin: card.links.length > 1 && transportCommand.enabled ? Theme.space.md - Theme.space.xxs : 0
+                            visible: transportCommand.enabled && card.isPhone
+                            textFormat: Text.PlainText
+                            text: qsTr("Connection")
+                            color: Theme.colors.textTertiary
+                            font: Theme.type.cap.font
+                        }
+
+                        TransportChoice {}
+                    }
+
+                    Item {
+                        Layout.fillHeight: true
+                    }
+
+                    Actions {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Theme.space.md + Theme.space.xxs
+                        labels: true
+                    }
+                }
+            }
+        }
+
+        Component {
+            id: tileBody
+            ColumnLayout {
+                id: tileLayout
+
+                objectName: "tileLayout"
+                visible: !card.featured && !card.wide && !card.row
+                anchors.fill: parent
+                spacing: 0
+
+                Connections {
+                    target: card
+
+                    function onUnavailableRequested() {
+                        summaryLine.showUnavailable()
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.space.md
+
+                    Tile {
+                        Layout.alignment: Qt.AlignTop
+                        large: true
+                        tone: card.isCapture ? "orange" : card.isProvided ? "amber" : "slate"
+                        iconName: card.isProvided ? (card.provided.icon !== "" ? ExtensionPanels.iconOf(card.provided.icon) : "chip")
+                                  : card.isCapture ? "monplay" : "phone"
+                        iconPath: card.isProvided ? card.provided.iconPath ?? "" : ""
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignTop
+                        spacing: Theme.space.xs + Theme.size.stroke
+
+                        NameText {
+                            Layout.fillWidth: true
+                        }
+
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: Theme.space.xs + Theme.space.xxs
+
+                            StatusPill {
+                                text: card.pill
+                                tone: card.tone
+                            }
+
+                            Chip {
+                                visible: card.linkText !== "" || card.kindText !== ""
+                                iconName: card.isPhone ? (card.wireless ? "wifi" : "usb") : ""
+                                text: card.isPhone ? card.linkText : card.kindText
+                            }
+                        }
+                    }
+
+                    Checkbox {
+                        id: selectBox
+
+                        objectName: "deviceSelect"
+                        Layout.alignment: Qt.AlignTop
+                        opacity: card.selectable || DeviceManager.batch.selecting || cardHover.hovered || selectBox.activeFocus ? 1 : 0
+                        checkState: DeviceManager.batch.selected.includes(card.serial) ? Qt.Checked : Qt.Unchecked
+                        Accessible.name: qsTr("Select %1").arg(card.name)
+                        onToggled: on => DeviceManager.batch.setSelected(card.serial, on)
+                    }
+                }
+
+                SummaryLine {
+                    id: summaryLine
+
+                    Layout.fillWidth: true
+                    Layout.topMargin: Theme.space.md - Theme.space.xxs
+                }
+
+                TransportChoice {
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: implicitWidth
+                    Layout.topMargin: Theme.space.md - Theme.space.xxs
+                    visible: transportCommand.enabled && card.isPhone && !card.staging
+                }
+
+                ConnectionStepper {
+                    objectName: "deviceStages"
+                    Layout.fillWidth: true
+                    Layout.topMargin: Theme.space.md - Theme.space.xxs
+                    visible: card.staging
+                    current: card.stageStep >= 0 ? card.stageStep : card.stage
+                    failed: card.stageStep >= 0 ? card.connectionStage.failed === true : card.failed
+
+                    Binding on steps {
+                        when: card.stageStep >= 0 && (card.connectionStage.steps ?? []).length > 0
+                        value: card.connectionStage?.steps ?? []
+                    }
+                }
+
+                Item {
+                    Layout.fillHeight: true
+                }
+
+                Actions {
+                    Layout.fillWidth: true
+                    Layout.topMargin: Theme.space.md - Theme.space.xxs
+                }
+            }
+        }
+
+        Component {
+            id: rowBody
+            RowLayout {
+                id: rowLayout
+
+                visible: card.row && !card.featured
+                anchors.fill: parent
+                spacing: Theme.space.md
+
+                Tile {
+                    large: true
+                    tone: card.isCapture ? "orange" : card.isProvided ? "amber" : "slate"
+                    iconName: card.isProvided ? "chip" : card.isCapture ? "monplay" : "phone"
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.space.xxs + Theme.size.stroke
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.space.sm
+
+                        NameText {
+                            Layout.fillWidth: true
+                            Layout.maximumWidth: implicitWidth
+                        }
 
                         StatusPill {
                             text: card.pill
                             tone: card.tone
                         }
 
-                        Chip {
-                            visible: card.linkText !== "" || card.kindText !== ""
-                            iconName: card.isPhone ? (card.wireless ? "wifi" : "usb") : ""
-                            text: card.isPhone ? card.linkText : card.kindText
+                        Item {
+                            Layout.fillWidth: true
                         }
                     }
-                }
 
-                Checkbox {
-                    id: selectBox
-
-                    objectName: "deviceSelect"
-                    Layout.alignment: Qt.AlignTop
-                    opacity: card.selectable || DeviceManager.batch.selecting || cardHover.hovered || selectBox.activeFocus ? 1 : 0
-                    checkState: DeviceManager.batch.selected.includes(card.serial) ? Qt.Checked : Qt.Unchecked
-                    Accessible.name: qsTr("Select %1").arg(card.name)
-                    onToggled: on => DeviceManager.batch.setSelected(card.serial, on)
-                }
-            }
-
-            SummaryLine {
-                id: summaryLine
-
-                Layout.fillWidth: true
-                Layout.topMargin: Theme.space.md - Theme.space.xxs
-            }
-
-            TransportChoice {
-                Layout.fillWidth: true
-                Layout.maximumWidth: implicitWidth
-                Layout.topMargin: Theme.space.md - Theme.space.xxs
-                visible: transportCommand.enabled && card.isPhone && !card.staging
-            }
-
-            ConnectionStepper {
-                objectName: "deviceStages"
-                Layout.fillWidth: true
-                Layout.topMargin: Theme.space.md - Theme.space.xxs
-                visible: card.staging
-                current: card.stageStep >= 0 ? card.stageStep : card.stage
-                failed: card.stageStep >= 0 ? card.connectionStage.failed === true : card.failed
-
-                Binding on steps {
-                    when: card.stageStep >= 0 && (card.connectionStage.steps ?? []).length > 0
-                    value: card.connectionStage?.steps ?? []
-                }
-            }
-
-            Item {
-                Layout.fillHeight: true
-            }
-
-            Actions {
-                Layout.fillWidth: true
-                Layout.topMargin: Theme.space.md - Theme.space.xxs
-            }
-        }
-
-        RowLayout {
-            id: rowLayout
-
-            visible: card.row && !card.featured
-            anchors.fill: parent
-            spacing: Theme.space.md
-
-            Tile {
-                large: true
-                tone: card.isCapture ? "orange" : card.isProvided ? "amber" : "slate"
-                iconName: card.isProvided ? "chip" : card.isCapture ? "monplay" : "phone"
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Theme.space.xxs + Theme.size.stroke
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.space.sm
-
-                    NameText {
+                    Text {
                         Layout.fillWidth: true
-                        Layout.maximumWidth: implicitWidth
-                    }
-
-                    StatusPill {
-                        text: card.pill
-                        tone: card.tone
-                    }
-
-                    Item {
-                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                        text: [card.linkText !== "" ? card.linkText : card.kindText, card.shownSummary]
+                              .filter(part => part !== "").join(" · ")
+                        color: Theme.colors.textTertiary
+                        font: Theme.type.cap.font
+                        elide: Text.ElideRight
                     }
                 }
 
-                Text {
+                Actions {
                     Layout.fillWidth: true
-                    textFormat: Text.PlainText
-                    text: [card.linkText !== "" ? card.linkText : card.kindText, card.shownSummary]
-                          .filter(part => part !== "").join(" · ")
-                    color: Theme.colors.textTertiary
-                    font: Theme.type.cap.font
-                    elide: Text.ElideRight
+                    Layout.maximumWidth: implicitWidth
                 }
-            }
-
-            Actions {
-                Layout.fillWidth: true
-                Layout.maximumWidth: implicitWidth
             }
         }
     }
 
-    Menu {
-        id: profileMenu
+    Component {
+        id: profileMenuComponent
 
-        objectName: "deviceProfileMenu"
-
-        Instantiator {
-            model: ProfileLibrary.entries.filter(entry => entry.error === "")
-
-            delegate: MenuItem {
-                required property var modelData
-
-                choice: true
-                chosen: modelData.id === card.profileId
-                text: modelData.name
-                onTriggered: DeviceManager.useProfile(card.serial, modelData.id)
-            }
-
-            onObjectAdded: (index, object) => profileMenu.insertItem(index, object as Item)
-            onObjectRemoved: (index, object) => profileMenu.removeItem(object as Item)
-        }
-
-        MenuItem {
-            choice: true
-            chosen: card.profileId === ""
-            text: qsTr("No profile")
-            onTriggered: DeviceManager.useProfile(card.serial, "")
-        }
-    }
-
-    Menu {
-        id: more
-
-        objectName: "deviceMoreMenu"
-
-        Instantiator {
-            model: card.menuActions.length
-
-            delegate: MenuItem {
-                id: actionItem
-
-                required property int index
-                readonly property var deviceAction: card.menuActions[actionItem.index] ?? null
-
-                objectName: "providedAction"
-                iconName: actionItem.deviceAction === null ? ""
-                        : actionItem.deviceAction.job !== "" ? "play"
-                        : actionItem.deviceAction.panel !== "" ? "panelb" : "zap"
-                text: actionItem.deviceAction?.title ?? ""
-                enabled: actionItem.deviceAction !== null
-                         && !(actionItem.deviceAction.job !== "" && card.providedJob.running === true)
-                onTriggered: {
-                    if (actionItem.deviceAction !== null)
-                        DeviceManager.runDeviceAction(card.serial, actionItem.deviceAction.id)
-                }
-            }
-
-            onObjectAdded: (index, object) => more.insertItem(index, object as Item)
-            onObjectRemoved: (index, object) => more.removeItem(object as Item)
-        }
-
-        MenuItem {
-            objectName: "deviceVolume"
-            visible: muteCommand.enabled
-            iconName: card.muted ? "volx" : "vol"
-            text: muteCommand.title
-            onTriggered: muteCommand.trigger()
-        }
-        CommandMenuItem {
-            objectName: "deviceConnectWithoutWindow"
-            commandState: connectWithoutWindowCommand
-        }
-        CommandMenuItem {
-            objectName: "deviceApps"
-            commandState: appsCommand
-        }
-        CommandMenuItem {
-            objectName: "deviceDesktop"
-            commandState: desktopCommand
-        }
-        CommandMenuItem {
-            objectName: "deviceFiles"
-            commandState: filesCommand
-        }
-        CommandMenuItem {
-            objectName: "deviceScreenshot"
-            commandState: screenshotCommand
-        }
-        CommandMenuItem {
-            objectName: "deviceScreenshotCopy"
-            commandState: screenshotCopyCommand
-        }
-        MenuItem {
-            objectName: "deviceCopySerial"
-            visible: card.isPhone
-            iconName: "copy"
-            text: qsTr("Copy serial number")
-            onTriggered: card.copySerial()
-        }
         Menu {
-            objectName: "deviceRebootMenu"
-            title: qsTr("Restart the phone")
-            iconName: "power"
-            enabled: rebootCommand.enabled
+            id: profileMenu
+
+            objectName: "deviceProfileMenu"
+
+            Instantiator {
+                model: ProfileLibrary.entries.filter(entry => entry.error === "")
+
+                delegate: MenuItem {
+                    required property var modelData
+
+                    choice: true
+                    chosen: modelData.id === card.profileId
+                    text: modelData.name
+                    onTriggered: DeviceManager.useProfile(card.serial, modelData.id)
+                }
+
+                onObjectAdded: (index, object) => profileMenu.insertItem(index, object as Item)
+                onObjectRemoved: (index, object) => profileMenu.removeItem(object as Item)
+            }
 
             MenuItem {
-                objectName: "deviceReboot"
-                iconName: "power"
-                text: rebootCommand.title
-                onTriggered: rebootCommand.trigger()
+                choice: true
+                chosen: card.profileId === ""
+                text: qsTr("No profile")
+                onTriggered: DeviceManager.useProfile(card.serial, "")
+            }
+        }
+    }
+
+    Component {
+        id: moreMenuComponent
+
+        Menu {
+            id: more
+
+            objectName: "deviceMoreMenu"
+
+            Instantiator {
+                model: card.menuActions.length
+
+                delegate: MenuItem {
+                    id: actionItem
+
+                    required property int index
+                    readonly property var deviceAction: card.menuActions[actionItem.index] ?? null
+
+                    objectName: "providedAction"
+                    iconName: actionItem.deviceAction === null ? ""
+                            : actionItem.deviceAction.job !== "" ? "play"
+                            : actionItem.deviceAction.panel !== "" ? "panelb" : "zap"
+                    text: actionItem.deviceAction?.title ?? ""
+                    enabled: actionItem.deviceAction !== null
+                             && !(actionItem.deviceAction.job !== "" && card.providedJob.running === true)
+                    onTriggered: {
+                        if (actionItem.deviceAction !== null)
+                            DeviceManager.runDeviceAction(card.serial, actionItem.deviceAction.id)
+                    }
+                }
+
+                onObjectAdded: (index, object) => more.insertItem(index, object as Item)
+                onObjectRemoved: (index, object) => more.removeItem(object as Item)
+            }
+
+            MenuItem {
+                objectName: "deviceVolume"
+                visible: muteCommand.enabled
+                iconName: card.muted ? "volx" : "vol"
+                text: muteCommand.title
+                onTriggered: muteCommand.trigger()
+            }
+            CommandMenuItem {
+                objectName: "deviceConnectWithoutWindow"
+                commandState: connectWithoutWindowCommand
+            }
+            CommandMenuItem {
+                objectName: "deviceApps"
+                commandState: appsCommand
+            }
+            CommandMenuItem {
+                objectName: "deviceDesktop"
+                commandState: desktopCommand
+            }
+            CommandMenuItem {
+                objectName: "deviceFiles"
+                commandState: filesCommand
+            }
+            CommandMenuItem {
+                objectName: "deviceScreenshot"
+                commandState: screenshotCommand
+            }
+            CommandMenuItem {
+                objectName: "deviceScreenshotCopy"
+                commandState: screenshotCopyCommand
             }
             MenuItem {
-                objectName: "deviceRebootRecovery"
+                objectName: "deviceCopySerial"
+                visible: card.isPhone
+                iconName: "copy"
+                text: qsTr("Copy serial number")
+                onTriggered: card.copySerial()
+            }
+            Menu {
+                objectName: "deviceRebootMenu"
+                title: qsTr("Restart the phone")
                 iconName: "power"
-                text: rebootRecoveryCommand.title
-                onTriggered: rebootRecoveryCommand.trigger()
+                enabled: rebootCommand.enabled
+
+                MenuItem {
+                    objectName: "deviceReboot"
+                    iconName: "power"
+                    text: rebootCommand.title
+                    onTriggered: rebootCommand.trigger()
+                }
+                MenuItem {
+                    objectName: "deviceRebootRecovery"
+                    iconName: "power"
+                    text: rebootRecoveryCommand.title
+                    onTriggered: rebootRecoveryCommand.trigger()
+                }
+                MenuItem {
+                    objectName: "deviceRebootBootloader"
+                    iconName: "power"
+                    text: rebootBootloaderCommand.title
+                    onTriggered: rebootBootloaderCommand.trigger()
+                }
+            }
+            MenuSeparator {
+                visible: (appsCommand.enabled || filesCommand.enabled || screenshotCommand.enabled
+                          || rebootCommand.enabled)
+                         && (screenCommand.enabled || followCommand.enabled || backCommand.enabled)
+            }
+            CommandMenuItem { commandState: screenCommand }
+            CommandMenuItem { commandState: followCommand; choice: true }
+            CommandMenuItem { commandState: portraitCommand; choice: true }
+            CommandMenuItem { commandState: landscapeCommand; choice: true }
+            MenuSeparator {
+                visible: backCommand.enabled
+            }
+            CommandMenuItem { commandState: backCommand }
+            CommandMenuItem { commandState: homeCommand }
+            CommandMenuItem { commandState: appSwitchCommand }
+            MenuSeparator {
+                visible: diagnosticsCommand.enabled
+            }
+            CommandMenuItem { commandState: diagnosticsCommand; choice: true }
+            MenuSeparator {
+                visible: backCommand.enabled && endWirelessCommand.enabled
+            }
+            CommandMenuItem { commandState: endWirelessCommand }
+            MenuSeparator {
+                visible: backCommand.enabled && networkCommand.enabled
+            }
+            CommandMenuItem { commandState: networkCommand }
+            MenuSeparator {
+                visible: card.isCapture && (backCommand.enabled || diagnosticsCommand.enabled)
             }
             MenuItem {
-                objectName: "deviceRebootBootloader"
-                iconName: "power"
-                text: rebootBootloaderCommand.title
-                onTriggered: rebootBootloaderCommand.trigger()
+                objectName: "assignCaptureCard"
+                visible: card.assignment === "standalone" || card.assignment === "assigned"
+                iconName: "link"
+                text: qsTr("Assign to a phone…")
+                onTriggered: card.captureAssignRequested()
             }
-        }
-        MenuSeparator {
-            visible: (appsCommand.enabled || filesCommand.enabled || screenshotCommand.enabled
-                      || rebootCommand.enabled)
-                     && (screenCommand.enabled || followCommand.enabled || backCommand.enabled)
-        }
-        CommandMenuItem { commandState: screenCommand }
-        CommandMenuItem { commandState: followCommand; choice: true }
-        CommandMenuItem { commandState: portraitCommand; choice: true }
-        CommandMenuItem { commandState: landscapeCommand; choice: true }
-        MenuSeparator {
-            visible: backCommand.enabled
-        }
-        CommandMenuItem { commandState: backCommand }
-        CommandMenuItem { commandState: homeCommand }
-        CommandMenuItem { commandState: appSwitchCommand }
-        MenuSeparator {
-            visible: diagnosticsCommand.enabled
-        }
-        CommandMenuItem { commandState: diagnosticsCommand; choice: true }
-        MenuSeparator {
-            visible: backCommand.enabled && endWirelessCommand.enabled
-        }
-        CommandMenuItem { commandState: endWirelessCommand }
-        MenuSeparator {
-            visible: backCommand.enabled && networkCommand.enabled
-        }
-        CommandMenuItem { commandState: networkCommand }
-        MenuSeparator {
-            visible: card.isCapture && (backCommand.enabled || diagnosticsCommand.enabled)
-        }
-        MenuItem {
-            objectName: "assignCaptureCard"
-            visible: card.assignment === "standalone" || card.assignment === "assigned"
-            iconName: "link"
-            text: qsTr("Assign to a phone…")
-            onTriggered: card.captureAssignRequested()
-        }
-        MenuItem {
-            objectName: "hideCaptureCard"
-            visible: card.isCapture && card.capture.demo !== true
-            iconName: "eyeoff"
-            text: qsTr("This is not a capture card, hide it")
-            onTriggered: DeviceManager.hideCaptureCard(card.serial)
-        }
-        MenuItem {
-            objectName: "hideCaptureDevice"
-            visible: card.isCapture && card.capture.demo !== true
-            iconName: "eyeoff"
-            text: qsTr("Don't show this device")
-            onTriggered: DeviceManager.hideCaptureDevice(card.serial)
-        }
-        MenuItem {
-            objectName: "captureGuide"
-            visible: card.isCapture
-            iconName: "help"
-            text: qsTr("About capture cards")
-            onTriggered: Commands.trigger("app.help", "capture-card")
-        }
-        MenuSeparator {
-            visible: extensionItems.count > 0
-        }
+            MenuItem {
+                objectName: "hideCaptureCard"
+                visible: card.isCapture && card.capture.demo !== true
+                iconName: "eyeoff"
+                text: qsTr("This is not a capture card, hide it")
+                onTriggered: DeviceManager.hideCaptureCard(card.serial)
+            }
+            MenuItem {
+                objectName: "hideCaptureDevice"
+                visible: card.isCapture && card.capture.demo !== true
+                iconName: "eyeoff"
+                text: qsTr("Don't show this device")
+                onTriggered: DeviceManager.hideCaptureDevice(card.serial)
+            }
+            MenuItem {
+                objectName: "captureGuide"
+                visible: card.isCapture
+                iconName: "help"
+                text: qsTr("About capture cards")
+                onTriggered: Commands.trigger("app.help", "capture-card")
+            }
+            MenuSeparator {
+                visible: extensionItems.count > 0
+            }
 
-        UiCardMenuItems {
-            id: extensionItems
+            UiCardMenuItems {
+                id: extensionItems
 
-            menu: more
-            kind: "device"
-            target: card.serial
-            targetName: card.name
-        }
+                menu: more
+                kind: "device"
+                target: card.serial
+                targetName: card.name
+            }
 
-        MenuSeparator {
-            visible: disconnectCommand.enabled
-        }
-        CommandMenuItem {
-            objectName: "deviceDisconnect"
-            commandState: disconnectCommand
+            MenuSeparator {
+                visible: disconnectCommand.enabled
+            }
+            CommandMenuItem {
+                objectName: "deviceDisconnect"
+                commandState: disconnectCommand
+            }
         }
     }
 }

@@ -57,6 +57,31 @@ Item {
             after.destroy()
         }
 
+        function test_R12_relinkingLeavesInnerStopsAlone() {
+            const header = leafMaker.createObject(root)
+            const holder = holderMaker.createObject(root)
+            const first = leafMaker.createObject(holder)
+            const inner = leafMaker.createObject(holder)
+            const last = leafMaker.createObject(holder)
+            const footer = holderMaker.createObject(root)
+            const footerName = leafMaker.createObject(footer)
+
+            let chained = TabOrder.chain(header, [holder], footer, [])
+            compare(inner.KeyNavigation.tab, null)
+            compare(inner.KeyNavigation.backtab, null)
+            for (let round = 0; round < 4; ++round)
+                chained = TabOrder.chain(header, [holder], footer, chained)
+            compare(inner.KeyNavigation.tab, null)
+            compare(inner.KeyNavigation.backtab, null)
+            compare(header.KeyNavigation.tab, first)
+            compare(last.KeyNavigation.tab, footerName)
+            compare(footerName.KeyNavigation.backtab, last)
+
+            holder.destroy()
+            footer.destroy()
+            header.destroy()
+        }
+
         function test_R11_theChainFollowsTheCardsThatAreThereNow() {
             const header = leafMaker.createObject(root)
             const first = holderMaker.createObject(root)
