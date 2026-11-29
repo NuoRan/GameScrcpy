@@ -4,6 +4,7 @@
 #include "DebugRecord.h"
 #include "FolderWatcher.h"
 #include "LogicUsage.h"
+#include "PlainTextDocumentLayout.h"
 #include "RecordingConvert.h"
 #include "ScriptHighlighter.h"
 #include "ScriptWorkbenchApi.h"
@@ -70,6 +71,8 @@ class ScriptDocument final : public QObject, public BlueprintText
     Q_PROPERTY(QObject* bench READ bench CONSTANT FINAL)
     Q_PROPERTY(QString keyControl READ keyControl NOTIFY keyControlChanged FINAL)
     Q_PROPERTY(int codeLineHeight READ codeLineHeight WRITE setCodeLineHeight NOTIFY codeLineHeightChanged FINAL)
+    Q_PROPERTY(QVariantList lineGeometry READ lineGeometry NOTIFY lineGeometryChanged FINAL)
+    Q_PROPERTY(qreal contentWidth READ contentWidth NOTIFY lineGeometryChanged FINAL)
 
 public:
     ScriptDocument(ScriptWorkbench& bench, QString folder, QString path, ScriptFileKind kind, QObject* parent = nullptr);
@@ -134,6 +137,10 @@ public:
     Q_INVOKABLE QVariantMap referenceAt(int position) const;
     Q_INVOKABLE void findReferences(int position);
     Q_INVOKABLE QVariantMap blueprintReferences() const;
+    Q_INVOKABLE void setLineGaps(const QVariantMap& gaps);
+    Q_INVOKABLE int lineOf(int position) const;
+    [[nodiscard]] QVariantList lineGeometry() const;
+    [[nodiscard]] qreal contentWidth() const;
 
 signals:
     void dirtyChanged();
@@ -146,6 +153,7 @@ signals:
     void sourceChanged();
     void keyControlChanged();
     void codeLineHeightChanged();
+    void lineGeometryChanged();
 
 private:
     [[nodiscard]] bool readDisk(QByteArray& bytes) const;
@@ -176,6 +184,8 @@ private:
     std::vector<ScriptProblem> m_problems;
     QPointer<QTextDocument> m_edit;
     QPointer<ScriptHighlighter> m_highlighter;
+    QPointer<PlainTextDocumentLayout> m_layout;
+    QHash<int, qreal> m_lineGaps;
 };
 
 class ScriptDocumentList final : public QAbstractListModel

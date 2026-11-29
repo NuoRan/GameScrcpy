@@ -3,6 +3,8 @@ import QtQuick
 QtObject {
     id: bench
 
+    signal filesChanged()
+
     property var files: []
     property bool filesCutOff: false
     property string currentPath: ""

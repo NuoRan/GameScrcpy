@@ -42,6 +42,7 @@
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickTextDocument>
+#include <QQuickTextEdit>
 #include <QQuickWindow>
 #include <QRegularExpression>
 #include <QSizeF>
@@ -515,6 +516,7 @@ void ScriptDocument::replaceText(const QString& text)
     emit dirtyChanged();
     emit marksChanged();
     emit textChanged();
+    emit lineGeometryChanged();
 }
 
 void ScriptDocument::setCodeLineHeight(int height)
@@ -528,6 +530,7 @@ void ScriptDocument::setCodeLineHeight(int height)
         applyEditorLineHeight(*m_edit, m_codeLineHeight);
     }
     emit codeLineHeightChanged();
+    emit lineGeometryChanged();
 }
 
 bool ScriptDocument::edit(std::span<const TextChange> changes)
@@ -604,16 +607,38 @@ void ScriptDocument::attach(QQuickTextDocument* document)
     if (m_edit != nullptr) {
         disconnect(m_edit.data(), nullptr, this, nullptr);
     }
-    m_edit = text;
-    text->setPlainText(m_text);
-    applyEditorLineHeight(*text, m_codeLineHeight);
-    text->setModified(false);
-    text->clearUndoRedoStacks();
+    delete m_highlighter.data();
+    m_highlighter = nullptr;
+    QObject* host = text->parent();
+    auto* own = new QTextDocument(host != nullptr ? host : static_cast<QObject*>(document));
+    own->setDefaultFont(text->defaultFont());
+    own->setDocumentMargin(text->documentMargin());
+    own->setPageSize(text->pageSize());
+    own->setTextWidth(text->textWidth());
+    own->setDefaultTextOption(text->defaultTextOption());
+    own->setUndoRedoEnabled(text->isUndoRedoEnabled());
+    own->setBaseUrl(text->baseUrl());
+    auto* layout = new PlainTextDocumentLayout(own);
+    own->setDocumentLayout(layout);
+    own->setPlainText(m_text);
+    applyEditorLineHeight(*own, m_codeLineHeight);
+    own->setModified(false);
+    own->clearUndoRedoStacks();
+    document->setTextDocument(own);
+    if (auto* edit = qobject_cast<QQuickTextEdit*>(host)) {
+        connect(own, &QTextDocument::undoAvailable, edit, &QQuickTextEdit::canUndoChanged);
+        connect(own, &QTextDocument::redoAvailable, edit, &QQuickTextEdit::canRedoChanged);
+        QMetaObject::invokeMethod(edit, "updateSize", Qt::QueuedConnection);
+    }
+    m_edit = own;
+    m_layout = layout;
     if (script()) {
-        m_highlighter = new ScriptHighlighter(text);
+        m_highlighter = new ScriptHighlighter(own);
         m_highlighter->setColors(m_bench.colors());
     }
-    connect(text, &QTextDocument::contentsChanged, this, &ScriptDocument::follow);
+    connect(own, &QTextDocument::contentsChanged, this, &ScriptDocument::follow);
+    layout->setTopGaps(m_lineGaps);
+    emit lineGeometryChanged();
 }
 
 void ScriptDocument::follow()
@@ -633,6 +658,66 @@ void ScriptDocument::follow()
         emit marksChanged();
     }
     emit textChanged();
+    emit lineGeometryChanged();
+}
+
+QVariantList ScriptDocument::lineGeometry() const
+{
+    QVariantList rows;
+    if (m_edit == nullptr || m_layout == nullptr) {
+        return rows;
+    }
+    for (QTextBlock block = m_edit->begin(); block.isValid(); block = block.next()) {
+        const int number = block.blockNumber();
+        QVariantMap row;
+        row.insert(QStringLiteral("line"), number + 1);
+        row.insert(QStringLiteral("top"), m_layout->blockTop(number));
+        row.insert(QStringLiteral("height"), m_layout->blockHeight(number));
+        row.insert(QStringLiteral("width"), m_layout->blockWidth(number));
+        rows.append(row);
+    }
+    return rows;
+}
+
+qreal ScriptDocument::contentWidth() const
+{
+    return m_layout != nullptr ? m_layout->contentWidth() : 0;
+}
+
+void ScriptDocument::setLineGaps(const QVariantMap& gaps)
+{
+    QHash<int, qreal> next;
+    for (auto it = gaps.cbegin(); it != gaps.cend(); ++it) {
+        bool ok = false;
+        const int line = it.key().toInt(&ok);
+        if (!ok || line < 0) {
+            continue;
+        }
+        const qreal gap = it.value().toDouble();
+        if (gap > 0) {
+            next.insert(line, gap);
+        }
+    }
+    if (next == m_lineGaps) {
+        return;
+    }
+    m_lineGaps = std::move(next);
+    if (m_layout != nullptr) {
+        m_layout->setTopGaps(m_lineGaps);
+    }
+    emit lineGeometryChanged();
+    if (m_edit != nullptr && m_edit->parent() != nullptr) {
+        QMetaObject::invokeMethod(m_edit->parent(), "updateSize", Qt::QueuedConnection);
+    }
+}
+
+int ScriptDocument::lineOf(int position) const
+{
+    if (m_edit == nullptr) {
+        return 0;
+    }
+    const QTextBlock block = m_edit->findBlock(position);
+    return block.isValid() ? block.blockNumber() + 1 : 0;
 }
 
 QVariantList ScriptDocument::marks() const

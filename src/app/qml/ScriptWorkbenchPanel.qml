@@ -17,6 +17,20 @@ Item {
     property int page: 0
     property bool timelineAvailable: false
     property bool externalReferences: false
+    property var functionReferences: null
+    readonly property var referenceRows: panel.functionReferences !== null
+                                          ? (panel.functionReferences.rows ?? [])
+                                          : (panel.bench.references.places ?? [])
+    readonly property string referenceName: panel.functionReferences !== null
+                                            ? String(panel.functionReferences.name ?? "")
+                                            : String(panel.bench.references.name ?? "")
+    readonly property int referenceCount: panel.functionReferences !== null
+                                          ? panel.referenceRows.length
+                                          : Number(panel.bench.references.count ?? 0)
+    readonly property int referenceMore: panel.functionReferences !== null
+                                         ? Math.max(0, Number(panel.functionReferences.count ?? 0)
+                                                       - panel.referenceRows.length)
+                                         : Number(panel.bench.references.more ?? 0)
     readonly property real barHeight: Theme.size.panelBar
     readonly property real bodyTop: bar.height + Theme.size.stroke
 
@@ -39,6 +53,7 @@ Item {
 
     signal jumped(string path, int line, int column)
     signal blueprintProblemChosen(string page, string node)
+    signal blueprintReferenceChosen(string file, string page, string node)
     signal referencesTabOpened()
 
     function show(page: int) {
@@ -66,6 +81,7 @@ Item {
         target: panel.bench
 
         function onReferencesChanged() {
+            panel.functionReferences = null
             panel.show(2)
         }
     }
@@ -91,8 +107,8 @@ Item {
             divided: false
             model: {
                 const pages = [qsTr("Log"), { text: qsTr("Problems"), count: panel.problemCount },
-                               (panel.bench.references.count ?? 0) > 0
-                               ? { text: qsTr("References"), count: panel.bench.references.count } : qsTr("References")]
+                               panel.referenceCount > 0
+                               ? { text: qsTr("References"), count: panel.referenceCount } : qsTr("References")]
                 if (panel.timelineAvailable)
                     pages.push(qsTr("Timeline"))
                 return pages
@@ -471,10 +487,6 @@ Item {
     ListView {
         id: referencesView
 
-        readonly property string name: panel.bench.references.name ?? ""
-        readonly property int found: panel.bench.references.count ?? 0
-        readonly property int more: panel.bench.references.more ?? 0
-
         objectName: "references"
         anchors.fill: parent
         anchors.topMargin: panel.bodyTop
@@ -483,14 +495,14 @@ Item {
         visible: panel.open && panel.page === 2 && !panel.externalReferences
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        model: panel.bench.references.places ?? []
+        model: panel.referenceRows
 
         T.ScrollBar.vertical: ScrollBar {}
 
         header: Row {
             objectName: "referencesTitle"
-            visible: referencesView.found > 0
-            height: referencesView.found > 0 ? implicitHeight : 0
+            visible: panel.referenceCount > 0
+            height: panel.referenceCount > 0 ? implicitHeight : 0
             leftPadding: Theme.space.sm - Theme.space.xxs
             topPadding: Theme.space.xs
             bottomPadding: Theme.space.sm - Theme.space.xxs
@@ -505,7 +517,7 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
-                text: qsTr("References to “%1”").arg(referencesView.name)
+                text: qsTr("References to “%1”").arg(panel.referenceName)
                 color: Theme.colors.textPrimary
                 font: Theme.type.label.font
             }
@@ -513,7 +525,7 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
-                text: qsTr("%n place(s)", "", referencesView.found)
+                text: qsTr("%n place(s)", "", panel.referenceCount)
                 color: Theme.colors.textTertiary
                 font: Theme.type.cap.font
             }
@@ -522,13 +534,13 @@ Item {
         footer: Text {
             objectName: "referencesMore"
             width: referencesView.width
-            visible: referencesView.more > 0
-            height: referencesView.more > 0 ? implicitHeight : 0
+            visible: panel.referenceMore > 0
+            height: panel.referenceMore > 0 ? implicitHeight : 0
             leftPadding: Theme.space.sm
             topPadding: Theme.space.xs
             bottomPadding: Theme.space.xs
             textFormat: Text.PlainText
-            text: qsTr("and %n more", "", referencesView.more)
+            text: qsTr("and %n more", "", panel.referenceMore)
             color: Theme.colors.textTertiary
             font: Theme.type.cap.font
         }
@@ -537,17 +549,32 @@ Item {
             id: reference
 
             required property var modelData
+            readonly property bool blueprintRow: panel.functionReferences !== null
 
             objectName: "referenceRow"
             width: ListView.view.width
             height: Theme.size.panelRow
-            iconName: String(reference.modelData.file ?? "").endsWith(".gsbp") ? "workflow" : "code"
-            text: String(reference.modelData.place ?? "") + (String(reference.modelData.text ?? "") !== ""
-                                                             ? " \u00B7 " + String(reference.modelData.text) : "")
+            iconName: reference.blueprintRow ? "workflow"
+                                              : String(reference.modelData.file ?? "").endsWith(".gsbp") ? "workflow"
+                                                                                                          : "code"
+            text: reference.blueprintRow
+                  ? [String(reference.modelData.pageTitle ?? ""), String(reference.modelData.name ?? "")]
+                    .filter(part => part !== "").join(" \u00B7 ")
+                  : String(reference.modelData.place ?? "") + (String(reference.modelData.text ?? "") !== ""
+                                                                ? " \u00B7 " + String(reference.modelData.text) : "")
+            detail: reference.blueprintRow ? String(reference.modelData.file ?? "") : ""
             font: Theme.type.small.font
-            Accessible.name: [String(reference.modelData.place ?? ""), String(reference.modelData.text ?? "")]
+            Accessible.name: [String(reference.text ?? ""), String(reference.detail ?? "")]
                              .filter(part => part !== "").join(" \u00B7 ")
-            onClicked: panel.jumped(reference.modelData.file, reference.modelData.line, reference.modelData.column)
+            onClicked: {
+                if (reference.blueprintRow) {
+                    panel.blueprintReferenceChosen(String(reference.modelData.file ?? ""),
+                                                   String(reference.modelData.page ?? ""),
+                                                   String(reference.modelData.node ?? ""))
+                } else {
+                    panel.jumped(reference.modelData.file, reference.modelData.line, reference.modelData.column)
+                }
+            }
         }
     }
 
@@ -555,12 +582,14 @@ Item {
         objectName: "referencesEmpty"
         anchors.centerIn: referencesView
         width: Math.min(referencesView.width - 2 * Theme.space.xxl, implicitWidth)
-        visible: referencesView.visible && referencesView.found === 0
+        visible: referencesView.visible && panel.referenceCount === 0
         horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
-        text: referencesView.name !== "" ? qsTr("No references to %1 in this profile").arg(referencesView.name)
-                                         : qsTr("Select a variable or block and choose Find references to list where it is used")
+        text: panel.referenceName !== ""
+              ? (panel.functionReferences !== null ? qsTr("No references to %1").arg(panel.referenceName)
+                                                   : qsTr("No references to %1 in this profile").arg(panel.referenceName))
+              : qsTr("Select a variable or block and choose Find references to list where it is used")
         color: Theme.colors.textTertiary
         font: Theme.type.small.font
     }

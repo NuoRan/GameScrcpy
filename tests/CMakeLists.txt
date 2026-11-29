@@ -1266,7 +1266,8 @@ if(GS_BUILD_APP)
                                    ui/app/tst_volume_panel.qml ui/app/tst_batch_bar.qml
                                    ui/app/tst_global_search_field.qml ui/app/tst_ai_corner.qml
                                    ui/app/tst_copy_to_mine.qml ui/app/tst_extension_compatibility.qml
-                                   ui/app/tst_settings_task_records.qml ui/app/tst_settings_shortcuts.qml)
+                                   ui/app/tst_settings_task_records.qml ui/app/tst_settings_shortcuts.qml
+                                   ui/app/tst_R12_blueprint_function_references.qml)
     target_link_libraries(gs_app_ui_tests PRIVATE
         Qt6::QuickTest
         gs_ui_themeplugin
