@@ -167,6 +167,10 @@ TEST_CASE("R12: a retention that keeps a number of runs is no longer accepted, a
     REQUIRE(root.isValid());
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     TaskRecords records(pathOf(root));
+    TaskRetention generous;
+    generous.mode = QStringLiteral("days");
+    generous.days = 3650;
+    records.setRetention(generous, now);
     const QString old = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
                                       QStringLiteral("A"), now - 40 * kDay);
     REQUIRE_FALSE(old.isEmpty());
@@ -191,6 +195,9 @@ TEST_CASE("R12: keeping records forever removes nothing, not even runs older tha
     REQUIRE(root.isValid());
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     TaskRecords records(pathOf(root));
+    TaskRetention keep;
+    keep.mode = QStringLiteral("forever");
+    records.setRetention(keep, now);
     const QString old = records.begin(QStringLiteral("farm"), QStringLiteral("Farm"), QStringLiteral("a"),
                                       QStringLiteral("A"), now - 4000 * kDay);
     REQUIRE_FALSE(old.isEmpty());
@@ -199,8 +206,6 @@ TEST_CASE("R12: keeping records forever removes nothing, not even runs older tha
                                         QStringLiteral("A"), now - kDay);
     REQUIRE_FALSE(fresh.isEmpty());
     records.end(fresh, QStringLiteral("done"), {}, {}, {}, {});
-    TaskRetention keep;
-    keep.mode = QStringLiteral("forever");
     records.setRetention(keep, now);
     CHECK(records.summariesOf(QStringLiteral("farm")).size() == 2);
 }
