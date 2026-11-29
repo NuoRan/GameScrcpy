@@ -101,10 +101,9 @@ TEST_CASE("vision benchmark: a 96x96 template on a 1920x1080 screen, whole frame
         CHECK(found->rect == target);
 
         const Image calibrationPixels = crop(screen, nearby);
-        const Template calibration = prepared(calibrationPixels.view());
-        const Timing same = measure([&] {
-            static_cast<void>(findBest(calibrationPixels.view(), calibration, {.simd = simd}));
-        });
+        const Timing same = measure([&] { found = findBest(calibrationPixels.view(), pattern, {.simd = simd}); });
+        REQUIRE(found);
+        CHECK(found->rect == Rect{target.x - nearby.x, target.y - nearby.y, target.width, target.height});
 
         const Timing wide = measure([&] { found = findBest(screen.view(), pattern, {.roi = quarter, .simd = simd}); });
         REQUIRE(found);
