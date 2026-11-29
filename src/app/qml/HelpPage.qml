@@ -120,11 +120,15 @@ Item {
     }
 
     function settleAnchor() {
+        if (!page.visible)
+            return
         if (page.pendingAnchor !== "") {
-            const item = articleView.target(page.pendingAnchor)
+            const anchor = page.pendingAnchor
+            const item = articleView.target(anchor)
+            if (item !== null || articleView.located(anchor))
+                page.section = anchor
             if (item === null)
                 return
-            page.section = page.pendingAnchor
             page.pendingTarget = item
             page.pendingAnchor = ""
         }

@@ -25,10 +25,17 @@ ListView {
     readonly property var nextEntry: article.shown.next ?? ({})
     readonly property var entries: article.faq ? [] : (article.shown.blocks ?? [])
     readonly property var blank: [({ kind: "spacer" })]
-    readonly property var blocks: article.entries.length > 0 ? article.entries : article.blank
+    property var kept: ({ slug: "", blocks: [] })
+    readonly property bool hasArticle: (article.shown.slug ?? "") !== ""
+    readonly property var blocks: {
+        if (!article.hasArticle)
+            return article.kept.blocks.length > 0 ? article.kept.blocks : article.blank
+        return article.entries.length > 0 ? article.entries : article.blank
+    }
+    readonly property string blocksKey: article.hasArticle ? (article.shown.slug ?? "") : article.kept.slug
     readonly property real pad: Theme.size.helpPadH
     readonly property real proseWidth: Math.max(0, Math.min(article.width - 2 * article.pad, article.readable))
-    readonly property var anchorMap: article.mapAnchors(article.entries)
+    readonly property var anchorMap: article.mapAnchors(article.blocks)
     readonly property real headerHeight: article.headerItem === null ? 0 : article.headerItem.height
 
     signal linkActivated(string link)
@@ -38,6 +45,11 @@ ListView {
     boundsBehavior: Flickable.StopAtBounds
     cacheBuffer: Theme.space.x4 * 2
     model: body.blockModel
+
+    onEntriesChanged: {
+        if (article.entries.length > 0)
+            article.kept = ({ slug: article.shown.slug ?? "", blocks: article.entries })
+    }
 
     T.ScrollBar.vertical: ScrollBar {}
 
@@ -70,6 +82,10 @@ ListView {
         return known === undefined ? -1 : known.block
     }
 
+    function located(anchor: string): bool {
+        return !article.faq && article.anchorMap.has(anchor)
+    }
+
     function target(anchor: string): Item {
         if (article.faq)
             return article.faqView === null ? null : article.faqView.target(anchor)
@@ -77,7 +93,7 @@ ListView {
         if (known === undefined)
             return body.find(anchor)
         if (known.tab >= 0)
-            body.rememberTab(article.entries[known.block].tabs, known.tab)
+            body.rememberTab(article.blocks[known.block].tabs, known.tab)
         article.positionViewAtIndex(known.block, ListView.Beginning)
         const item = body.target(anchor)
         if (item !== null)
@@ -260,7 +276,7 @@ ListView {
         width: article.proseWidth
         virtualized: true
         blockX: article.pad
-        content: ({ key: article.shown.slug ?? "", blocks: article.blocks })
+        content: ({ key: article.blocksKey, blocks: article.blocks })
         baseUrl: article.shown.baseUrl ?? ""
         onLinkActivated: link => article.linkActivated(link)
     }
