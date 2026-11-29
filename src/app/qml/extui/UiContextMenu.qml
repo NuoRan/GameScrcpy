@@ -33,7 +33,7 @@ Item {
     function openAt(across: real, down: real) {
         area.fill()
         if (menu.count > 0)
-            menu.openAt(menu.parentItem, across, down)
+            menu.openAt(menu.parent, across, down)
     }
 
     objectName: "extensionMenuArea"

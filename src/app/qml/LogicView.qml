@@ -481,7 +481,7 @@ Item {
             return
         blueprintSidebar.currentItem = item
         view.fillMenu(sidebarMenu, actions)
-        sidebarMenu.openAt(sidebarMenu.parentItem, at.x, at.y)
+        sidebarMenu.openAt(sidebarMenu.parent, at.x, at.y)
     }
 
     function bookmarkId(key: string): string {
