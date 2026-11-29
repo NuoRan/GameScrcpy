@@ -378,9 +378,9 @@ Item {
                     acceptedButtons: Qt.RightButton
                     onTapped: eventPoint => {
                         PhoneFiles.clearSelection()
-                        const at = list.mapToItem(folderMenu.parentItem, eventPoint.position.x,
+                        const at = list.mapToItem(folderMenu.parent, eventPoint.position.x,
                                                   eventPoint.position.y)
-                        folderMenu.openAt(folderMenu.parentItem, at.x, at.y)
+                        folderMenu.openAt(folderMenu.parent, at.x, at.y)
                     }
                 }
 
@@ -441,8 +441,8 @@ Item {
                             if (mouse.button === Qt.RightButton) {
                                 if (!row.selected)
                                     PhoneFiles.select(row.index, Qt.NoModifier)
-                                const at = rowMouse.mapToItem(fileMenu.parentItem, mouse.x, mouse.y)
-                                fileMenu.openAt(fileMenu.parentItem, at.x, at.y)
+                                const at = rowMouse.mapToItem(fileMenu.parent, mouse.x, mouse.y)
+                                fileMenu.openAt(fileMenu.parent, at.x, at.y)
                                 return
                             }
                             PhoneFiles.select(row.index, mouse.modifiers)
