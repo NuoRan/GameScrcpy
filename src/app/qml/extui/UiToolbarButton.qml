@@ -9,8 +9,12 @@ ToolbarButton {
     id: button
 
     property var entry: null
+    property real windowWidth: 0
     readonly property var look: button.entry !== null ? button.entry.toolbar ?? ({}) : ({})
     readonly property bool ownIcon: (button.look.icon ?? "") !== "" || (button.look.iconPath ?? "") !== ""
+    readonly property MappedRect anchorSpot: MappedRect {
+        item: button
+    }
 
     objectName: "extensionToolbarButton"
     text: (button.look.title ?? "") !== "" ? button.look.title : button.entry !== null ? button.entry.title : ""
@@ -34,8 +38,10 @@ ToolbarButton {
     UiToolbarPanel {
         id: popup
 
-        x: (button.width - width) / 2
+        x: popup.placedLeft - button.anchorSpot.rect.x
         y: button.height + Theme.space.xs
+        windowWidth: button.windowWidth
+        wantedLeft: button.anchorSpot.rect.x + (button.width - popup.width) / 2
         entry: button.entry
     }
 }

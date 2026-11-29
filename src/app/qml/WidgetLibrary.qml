@@ -29,8 +29,18 @@ T.Popup {
     property bool pinned: false
     property string capsuleMode: "auto"
     property string dragged
-    readonly property real tileWidth: (library.availableWidth - (Theme.size.widgetColumns - 1) * Theme.space.sm)
-                                      / Theme.size.widgetColumns
+    property real windowWidth: 0
+    property real wantedLeft: 0
+    readonly property real room: library.windowWidth > 0 ? Math.max(0, library.windowWidth - 2 * Theme.space.lg)
+                                                         : Theme.size.widgetLibrary
+    readonly property real placedLeft: library.windowWidth > 0
+                                       ? Math.max(0, Math.min(library.wantedLeft,
+                                                              library.windowWidth - library.width - Theme.space.lg))
+                                       : library.wantedLeft
+    readonly property int columns: Math.max(1, Math.min(Theme.size.widgetColumns,
+        Math.floor((library.availableWidth + Theme.space.sm) / (Theme.size.widgetTile + Theme.space.sm))))
+    readonly property real tileWidth: (library.availableWidth - (library.columns - 1) * Theme.space.sm)
+                                      / Math.max(1, library.columns)
     property real most: T.Overlay.overlay ? T.Overlay.overlay.height - 2 * Theme.space.xxl : 0
     readonly property var capsuleModes: ["auto", "always", "hidden"]
 
@@ -59,6 +69,7 @@ T.Popup {
 
     objectName: "widgetLibrary"
     implicitWidth: Theme.size.widgetLibrary
+    width: Math.min(Theme.size.widgetLibrary, library.room)
     implicitHeight: Math.min(implicitContentHeight + topPadding + bottomPadding,
                              library.most > 0 ? library.most : implicitContentHeight + topPadding + bottomPadding)
     topPadding: Theme.space.lg
@@ -231,11 +242,19 @@ T.Popup {
                 }
 
                 Item {
+                    id: searchRow
+
                     width: parent.width
-                    height: search.height
+                    readonly property bool stacked: width < searchLabel.implicitWidth + Theme.space.md + Theme.size.widgetSearch
+                    height: stacked ? searchLabel.implicitHeight + Theme.space.xs + search.height
+                                    : Math.max(searchLabel.implicitHeight, search.height)
 
                     Text {
-                        anchors.verticalCenter: parent.verticalCenter
+                        id: searchLabel
+
+                        width: Math.min(implicitWidth, searchRow.width)
+                        y: searchRow.stacked ? 0 : (searchRow.height - height) / 2
+                        elide: Text.ElideRight
                         textFormat: Text.PlainText
                         text: qsTr("All widgets")
                         color: Theme.colors.textPrimary
@@ -246,8 +265,9 @@ T.Popup {
                         id: search
 
                         objectName: "widgetSearch"
-                        anchors.right: parent.right
-                        width: Theme.size.widgetSearch
+                        x: searchRow.stacked ? 0 : searchRow.width - width
+                        y: searchRow.stacked ? searchLabel.implicitHeight + Theme.space.xs : (searchRow.height - height) / 2
+                        width: searchRow.stacked ? searchRow.width : Theme.size.widgetSearch
                         dense: true
                         placeholderText: qsTr("Search widgets")
                     }
@@ -278,7 +298,7 @@ T.Popup {
 
                         Grid {
                             width: parent.width
-                            columns: Theme.size.widgetColumns
+                            columns: library.columns
                             spacing: Theme.space.sm
 
                             Repeater {
@@ -410,10 +430,11 @@ T.Popup {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
+            spacing: Theme.space.sm
 
             Item {
                 width: parent.width
-                height: Theme.space.md + Theme.space.xxs + Theme.size.stroke + Theme.space.sm + Theme.space.xxs
+                height: Theme.space.md + Theme.space.xxs + Theme.size.stroke
 
                 Rectangle {
                     x: -library.leftPadding
@@ -425,55 +446,80 @@ T.Popup {
             }
 
             Item {
+                id: controlsLine
+
                 width: parent.width
-                height: Math.max(footRow.implicitHeight, footEnd.implicitHeight)
+                readonly property bool stacked: width < pinSwitch.implicitWidth + Theme.space.md + statusBlock.natural
+                height: stacked ? pinSwitch.implicitHeight + Theme.space.sm + statusBlock.height
+                                : Math.max(pinSwitch.implicitHeight, statusBlock.height)
 
-                Row {
-                    id: footRow
+                Switch {
+                    id: pinSwitch
 
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Theme.space.md + Theme.space.xxs
-
-                    Switch {
-                        objectName: "pinToolbar"
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: qsTr("Pin the toolbar")
-                        checked: library.pinned
-                        onToggled: on => library.pinWanted(on)
-                    }
-
-                    Row {
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: Theme.space.sm
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            textFormat: Text.PlainText
-                            text: qsTr("Status capsule")
-                            color: Theme.colors.textSecondary
-                            font: Theme.type.cap.font
-                        }
-
-                        SegmentedControl {
-                            objectName: "capsuleMode"
-                            anchors.verticalCenter: parent.verticalCenter
-                            small: true
-                            model: [qsTr("Automatic"), qsTr("Always shown"), qsTr("Hidden")]
-                            currentIndex: library.capsuleModes.indexOf(library.capsuleMode)
-                            Accessible.name: qsTr("Status capsule")
-                            onActivated: index => library.capsuleWanted(library.capsuleModes[index])
-                        }
-                    }
+                    objectName: "pinToolbar"
+                    y: controlsLine.stacked ? 0 : (controlsLine.height - height) / 2
+                    text: qsTr("Pin the toolbar")
+                    checked: library.pinned
+                    onToggled: on => library.pinWanted(on)
                 }
 
-                Row {
+                Flow {
+                    id: statusBlock
+
+                    readonly property real natural: capsuleModeLabel.implicitWidth + Theme.space.sm + capsuleMode.implicitWidth
+                    readonly property bool inline: width >= natural
+
+                    x: controlsLine.stacked ? 0 : pinSwitch.implicitWidth + Theme.space.md
+                    y: controlsLine.stacked ? pinSwitch.implicitHeight + Theme.space.sm : (controlsLine.height - height) / 2
+                    width: controlsLine.stacked ? controlsLine.width
+                                                : Math.min(natural, controlsLine.width - pinSwitch.implicitWidth - Theme.space.md)
+                    spacing: Theme.space.sm
+
+                    Text {
+                        id: capsuleModeLabel
+
+                        width: Math.min(implicitWidth, statusBlock.width)
+                        height: statusBlock.inline ? capsuleMode.implicitHeight : implicitHeight
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                        text: qsTr("Status capsule")
+                        color: Theme.colors.textSecondary
+                        font: Theme.type.cap.font
+                    }
+
+                    SegmentedControl {
+                        id: capsuleMode
+
+                        objectName: "capsuleMode"
+                        width: statusBlock.inline ? implicitWidth : statusBlock.width
+                        small: true
+                        model: [qsTr("Automatic"), qsTr("Always shown"), qsTr("Hidden")]
+                        currentIndex: library.capsuleModes.indexOf(library.capsuleMode)
+                        Accessible.name: qsTr("Status capsule")
+                        onActivated: index => library.capsuleWanted(library.capsuleModes[index])
+                    }
+                }
+            }
+
+            Item {
+                readonly property real natural: moreActions.implicitWidth + Theme.space.xxs + resetWidgets.implicitWidth
+                readonly property bool wrapped: width < natural
+
+                width: parent.width
+                height: wrapped ? moreActions.implicitHeight + Theme.space.xxs + resetWidgets.implicitHeight
+                                : Math.max(moreActions.implicitHeight, resetWidgets.implicitHeight)
+
+                Flow {
                     id: footEnd
 
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
+                    x: parent.width - width
+                    width: Math.min(parent.width, parent.natural)
                     spacing: Theme.space.xxs
 
                     Button {
+                        id: moreActions
+
                         objectName: "moreActions"
                         small: true
                         tone: "ghost"
@@ -486,6 +532,8 @@ T.Popup {
                     }
 
                     Button {
+                        id: resetWidgets
+
                         objectName: "resetWidgets"
                         small: true
                         tone: "ghost"

@@ -1905,6 +1905,7 @@ Item {
                 tier: "tight"
                 visible: overlay.shownAt("panels", floatingToolbar.compact, floatingToolbar.tight)
                 entry: overlay.toolbarButtons[extensionButton.index] ?? null
+                windowWidth: overlay.width
             }
         }
 
@@ -1972,8 +1973,10 @@ Item {
                     to: floatingToolbar
                 }
 
-                x: Theme.size.capsulePadding - widgetLibrary.anchorSpot.rect.x
+                x: widgetLibrary.placedLeft - floatingToolbar.x - widgetLibrary.anchorSpot.rect.x
                 y: moreButton.height + overlay.capsuleDrop
+                windowWidth: overlay.width
+                wantedLeft: floatingToolbar.x + Theme.size.capsulePadding
                 most: overlay.height - floatingToolbar.y - widgetLibrary.anchorSpot.rect.y - moreButton.height
                       - overlay.capsuleDrop - Theme.space.lg
                 catalog: overlay.widgetCatalog
@@ -1996,8 +1999,14 @@ Item {
             UiToolbarPanel {
                 id: toolbarPanel
 
-                x: moreButton.width - width
+                readonly property MappedRect anchorSpot: MappedRect {
+                    item: moreButton
+                }
+
+                x: toolbarPanel.placedLeft - toolbarPanel.anchorSpot.rect.x
                 y: moreButton.height + Theme.space.xs
+                windowWidth: overlay.width
+                wantedLeft: toolbarPanel.anchorSpot.rect.x + moreButton.width - toolbarPanel.width
             }
 
             Menu {
