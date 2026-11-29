@@ -387,10 +387,6 @@ Item {
 
         function init() {
             failOnWarning(/.?/)
-            for (const spy of [activations, adds, emptyAdds, drops, chosenPages, chosenCrumbs, edits, savedVariables,
-                               chosenResults, chosenFinds, closedFinds, newFiles, renamedPages, switchedRenames,
-                               sidebarDeletes, itemContexts])
-                spy.clear()
             root.deletedPageKeys = []
             sidebar.collapsed = {}
             sidebar.expanded = {}
@@ -410,6 +406,7 @@ Item {
             switchingTabs.shownPage = "s1"
             switchingTabs.shownPages = [{ key: "s1", title: "Events", icon: "workflow", kind: "events" },
                                         { key: "s2", title: "Battle", icon: "workflow", kind: "events" }]
+            mock.page = ""
             mock.selection = ["fHold"]
             mock.results = []
             mock.compileState = "ok"
@@ -426,6 +423,10 @@ Item {
             findBarWithExit.close()
             tryVerify(() => !findBarWithExit.visible, 2000)
             results.close()
+            for (const spy of [activations, adds, emptyAdds, drops, chosenPages, chosenCrumbs, edits, savedVariables,
+                               chosenResults, chosenFinds, closedFinds, newFiles, renamedPages, switchedRenames,
+                               sidebarDeletes, itemContexts])
+                spy.clear()
             waitForPolish(sidebar)
         }
 
@@ -726,6 +727,7 @@ Item {
             compare(notice.text, "Deleted the page “Events”")
             const undo = findChild(notice, "action")
             verify(undo !== null)
+            waitForPolish(notice.contentItem)
             mouseClick(undo, undo.width / 2, undo.height / 2)
             compare(undos, 1)
             tryVerify(() => !notice.visible)
@@ -1401,6 +1403,7 @@ Item {
                   text: "“位置”不一定每次都会算出" }
             ]
             results.results = mock.results
+            mouseMove(root, 1, 1)
             results.open()
             tryVerify(() => results.opened)
             const first = findChild(results.contentItem, "bpResult_0")
@@ -1438,8 +1441,10 @@ Item {
             field.text = "find"
             tryVerify(() => findBar.results.length > 0)
             compare(findChild(findBar, "bpFindEmpty").visible, false)
-            const row = findChild(findBar, "bpFindResult_0")
+            tryVerify(() => findChild(findBar.contentItem, "bpFindResult_0") !== null)
+            const row = findChild(findBar.contentItem, "bpFindResult_0")
             verify(row !== null)
+            verify(row.visible)
             keyClick(Qt.Key_Return)
             compare(chosenFinds.count, 1)
             compare(chosenFinds.signalArguments[0][0], "find")
