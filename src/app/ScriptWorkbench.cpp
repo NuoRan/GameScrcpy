@@ -3001,7 +3001,8 @@ QVariantMap ScriptDocument::blueprintReferences() const
     if (!script() || m_recorded) {
         return {};
     }
-    const BlueprintUseSearch search = findBlueprintUses(toPath(m_folder), m_path.toStdString());
+    const BlueprintFunctionSearch search =
+        findBlueprintFunctionReferences(toPath(m_folder), m_text.toStdString(), m_path);
     QStringList files;
     QVariantList uses;
     for (const BlueprintUse& use : search.found) {
@@ -3010,16 +3011,47 @@ QVariantMap ScriptDocument::blueprintReferences() const
         }
         if (uses.size() < kMostShownReferences) {
             uses.append(QVariantMap{{QStringLiteral("file"), use.file},
+                                    {QStringLiteral("target"), use.target},
+                                    {QStringLiteral("page"), use.graph},
+                                    {QStringLiteral("pageTitle"), use.graphTitle},
+                                    {QStringLiteral("node"), use.node},
                                     {QStringLiteral("line"), use.line},
                                     {QStringLiteral("type"), use.type},
                                     {QStringLiteral("name"), use.name}});
         }
     }
+    QVariantList functions;
+    int functionCount = 0;
+    for (const BlueprintFunctionReferences& function : search.functions) {
+        if (function.uses.empty()) {
+            continue;
+        }
+        QVariantList rows;
+        for (const BlueprintUse& use : function.uses) {
+            if (rows.size() >= kMostShownReferences) {
+                break;
+            }
+            rows.append(QVariantMap{{QStringLiteral("file"), use.file},
+                                    {QStringLiteral("page"), use.graph},
+                                    {QStringLiteral("pageTitle"), use.graphTitle},
+                                    {QStringLiteral("node"), use.node},
+                                    {QStringLiteral("line"), use.line},
+                                    {QStringLiteral("type"), use.type},
+                                    {QStringLiteral("name"), use.name}});
+        }
+        functionCount += static_cast<int>(function.uses.size());
+        functions.append(QVariantMap{{QStringLiteral("name"), function.name},
+                                     {QStringLiteral("line"), function.line},
+                                     {QStringLiteral("count"), static_cast<int>(function.uses.size())},
+                                     {QStringLiteral("rows"), rows}});
+    }
     const auto count = static_cast<int>(search.found.size());
     return {{QStringLiteral("count"), count},
+            {QStringLiteral("functionCount"), functionCount},
             {QStringLiteral("files"), files},
             {QStringLiteral("unread"), search.unread},
             {QStringLiteral("uses"), uses},
+            {QStringLiteral("functions"), functions},
             {QStringLiteral("more"), count - static_cast<int>(uses.size())}};
 }
 

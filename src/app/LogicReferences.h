@@ -77,6 +77,10 @@ struct ControlRewrite {
 
 struct BlueprintUse {
     QString file;
+    QString target;
+    QString graph;
+    QString graphTitle;
+    QString node;
     QString type;
     QString name;
     int line = 0;
@@ -86,6 +90,23 @@ struct BlueprintUse {
 
 struct BlueprintUseSearch {
     std::vector<BlueprintUse> found;
+    QStringList unread;
+};
+
+struct ExportedFunction {
+    QString name;
+    int line = 0;
+};
+
+struct BlueprintFunctionReferences {
+    QString name;
+    int line = 0;
+    std::vector<BlueprintUse> uses;
+};
+
+struct BlueprintFunctionSearch {
+    std::vector<BlueprintUse> found;
+    std::vector<BlueprintFunctionReferences> functions;
     QStringList unread;
 };
 
@@ -110,6 +131,10 @@ using OpenTexts = std::map<QString, QByteArray>;
                                                 const OpenTexts& open = {});
 [[nodiscard]] std::optional<std::vector<BlueprintUse>> blueprintUsesIn(std::string_view json, const QString& file,
                                                                         std::string_view target);
+[[nodiscard]] std::vector<ExportedFunction> exportedFunctionsIn(std::string_view source);
+[[nodiscard]] BlueprintFunctionSearch findBlueprintFunctionReferences(const std::filesystem::path& folder,
+                                                                      std::string_view source, const QString& file,
+                                                                      const OpenTexts& open = {});
 [[nodiscard]] BlueprintUseSearch findBlueprintUses(const std::filesystem::path& folder, std::string_view target,
                                                    const OpenTexts& open = {});
 [[nodiscard]] ControlRewrite renameControlUses(std::string_view source, std::string_view from, std::string_view to);
