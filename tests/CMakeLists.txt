@@ -1091,6 +1091,7 @@ if(GS_BUILD_APP)
         "${PROJECT_SOURCE_DIR}/src/app"
         "${CMAKE_CURRENT_SOURCE_DIR}"
         "${PROJECT_SOURCE_DIR}/src/exthost/src"
+        "${PROJECT_SOURCE_DIR}/src/render/src"
     )
     target_compile_definitions(gs_app_tests PRIVATE
         GS_APP_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/unit/app"
