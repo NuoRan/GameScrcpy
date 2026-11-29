@@ -364,7 +364,7 @@ Item {
             verify(!shape.layer.enabled, "the hidden glass enables its mask layer")
             glass.visible = true
             tryVerify(() => blur.blurEnabled, 5000)
-            verify(shape.layer.enabled, "the shown glass keeps its mask layer off")
+            verify(shape.layer.enabled, "the shown glass does not enable its mask layer")
         }
 
         function test_R12_aFrostedWithoutAVisibleSourceBuildsNoBlur() {
@@ -378,7 +378,7 @@ Item {
             verify(!shape.layer.enabled, "the glass without a source enables its mask layer")
             backdrop.frostSource = true
             tryVerify(() => blur.blurEnabled, 5000)
-            verify(shape.layer.enabled, "the glass with a source keeps its mask layer off")
+            verify(shape.layer.enabled, "the glass with a source does not enable its mask layer")
         }
 
         function test_R12_onlyAThickPanelBuildsTheFrosted() {
