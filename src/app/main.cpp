@@ -1091,11 +1091,11 @@ int main(int argc, char* argv[])
         app.installEventFilter(new gs::app::ItemDump(parser.value(dumpItems), &app));
     }
     QObject::connect(&languagePacks, &gs::app::LanguagePacks::translationsChanged, &app, [&] {
-        engine.retranslate();
         commands.retranslate();
         devices.retranslate();
         wireless.retranslate();
         if (!engine.rootObjects().isEmpty()) {
+            engine.retranslate();
             if (auto* catalog =
                     engine.singletonInstance<gs::app::SettingsCatalog*>("GameScrcpy.App", "SettingsCatalog")) {
                 catalog->retranslate();
