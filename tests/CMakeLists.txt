@@ -780,6 +780,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/ConnectionFlow.h"
             "${PROJECT_SOURCE_DIR}/src/app/ControlChannel.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ControlChannel.h"
+            "${PROJECT_SOURCE_DIR}/src/app/PlainTextDocumentLayout.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/PlainTextDocumentLayout.h"
             "${PROJECT_SOURCE_DIR}/src/app/PointerMerge.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/PointerMerge.h"
             "${PROJECT_SOURCE_DIR}/src/app/PopupWatch.cpp"
@@ -1264,6 +1266,7 @@ if(GS_BUILD_APP)
                                    ui/app/tst_global_search_field.qml ui/app/tst_ai_corner.qml
                                    ui/app/tst_copy_to_mine.qml ui/app/tst_extension_compatibility.qml
                                    ui/app/tst_settings_task_records.qml ui/app/tst_settings_shortcuts.qml
+                                   ui/app/tst_R12_blueprint_function_references.qml
                                    ui/app/tst_widget_library.qml ui/app/tst_extension_toolbar_panel.qml
                                    ui/app/tst_files_page.qml)
     target_link_libraries(gs_app_ui_tests PRIVATE
@@ -1311,6 +1314,20 @@ if(GS_BUILD_APP)
     gs_apply_compiler_policy(gs_shortcut_tests)
     add_test(NAME gs_shortcut_tests COMMAND gs_shortcut_tests)
     set_tests_properties(gs_shortcut_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
+
+    add_executable(gs_plain_text_layout_tests
+        unit/app/PlainTextDocumentLayoutTests.cpp
+        unit/app/PlainTextLayoutTests.cpp
+        "${PROJECT_SOURCE_DIR}/src/app/PlainTextDocumentLayout.cpp"
+        "${PROJECT_SOURCE_DIR}/src/app/PlainTextDocumentLayout.h"
+    )
+    target_include_directories(gs_plain_text_layout_tests PRIVATE "${PROJECT_SOURCE_DIR}/src/app")
+    target_link_libraries(gs_plain_text_layout_tests PRIVATE gs::doctest Qt6::Gui Qt6::Qml Qt6::Quick Qt6::Test)
+    target_compile_definitions(gs_plain_text_layout_tests PRIVATE
+        GS_QML_IMPORT_DIR="${QT6_INSTALL_PREFIX}/${QT6_INSTALL_QML}")
+    gs_apply_compiler_policy(gs_plain_text_layout_tests)
+    add_test(NAME gs_plain_text_layout_tests COMMAND gs_plain_text_layout_tests)
+    set_tests_properties(gs_plain_text_layout_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
     add_executable(gs_mirror_input_tests
         unit/app/FrameSlotRouteTests.cpp

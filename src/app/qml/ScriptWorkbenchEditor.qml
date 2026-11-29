@@ -13,22 +13,25 @@ Item {
 
     required property ScriptDocument document
     property bool typing: false
-    readonly property real lineHeight: edit.lineCount > 0 && edit.contentHeight > 0 ? edit.contentHeight / edit.lineCount
-                                                                                      : metrics.height
+    readonly property var lineGeometry: editor.document.lineGeometry
+    readonly property var blueprintFunctions: {
+        const found = editor.blueprintReferences.functions ?? []
+        return found.filter(item => Number(item.count ?? 0) > 0 && Number(item.line ?? 0) > 1)
+    }
+    readonly property real referenceGap: editor.blueprintFunctions.length > 0 ? Theme.size.codeLine : 0
+    readonly property real textContentWidth: Number(editor.document.contentWidth ?? 0)
+    readonly property real lineHeight: editor.lineGeometry.length > 0 ? Number(editor.lineGeometry[0].height)
+                                                                     : metrics.height
     readonly property real gutterWidth: numbers.advanceWidth + 2 * Theme.space.lg
     readonly property real wave: Theme.space.xxs
-    readonly property int currentLine: Math.round(edit.cursorRectangle.y / editor.lineHeight) + 1
-    readonly property string lineNumbers: {
-        let text = "1"
-        for (let line = 2; line <= edit.lineCount; ++line)
-            text += "\n" + line
-        return text
-    }
+    readonly property int currentLine: editor.document.lineOf(edit.cursorPosition)
     readonly property bool profile: editor.document.path.toLowerCase() === "profile.json"
     readonly property bool canUndo: edit.canUndo
     readonly property bool canRedo: edit.canRedo
     property var blueprintReferences: ({})
     readonly property int blueprintReferenceCount: Number(editor.blueprintReferences.count ?? 0)
+
+    signal functionReferencesRequested(var entry)
 
     Binding {
         target: editor.document
@@ -36,10 +39,76 @@ Item {
         value: Theme.size.codeLine
     }
 
+    function lineTop(line: int): real {
+        if (editor.lineGeometry.length === 0)
+            return (Math.max(line, 1) - 1) * editor.lineHeight
+        const at = Math.min(Math.max(line, 1), editor.lineGeometry.length) - 1
+        return Number(editor.lineGeometry[at].top)
+    }
+
+    function lineHeightAt(line: int): real {
+        if (editor.lineGeometry.length === 0)
+            return editor.lineHeight
+        const at = Math.min(Math.max(line, 1), editor.lineGeometry.length) - 1
+        return Number(editor.lineGeometry[at].height)
+    }
+
+    function lineGroups(): var {
+        const rows = editor.lineGeometry
+        const groups = []
+        let group = null
+        for (let index = 0; index < rows.length; ++index) {
+            const top = Number(rows[index].top)
+            const height = Number(rows[index].height)
+            if (group !== null && Math.abs(top - (group.top + group.height)) < 0.01) {
+                group.height += height
+                group.lines += 1
+                group.text += "\n" + (index + 1)
+            } else {
+                group = { top: top, height: height, lines: 1, text: String(index + 1) }
+                groups.push(group)
+            }
+        }
+        return groups
+    }
+
     function refreshBlueprintReferences() {
+        editor.referencesQueued = false
         if (editor.document === null)
             return
         editor.blueprintReferences = editor.document.blueprintReferences()
+        editor.queueBlueprintGaps()
+    }
+
+    property bool referencesQueued: false
+
+    function queueBlueprintReferences() {
+        if (editor.referencesQueued)
+            return
+        editor.referencesQueued = true
+        Qt.callLater(editor.refreshBlueprintReferences)
+    }
+
+    property bool blueprintGapsQueued: false
+
+    function queueBlueprintGaps() {
+        if (editor.blueprintGapsQueued)
+            return
+        editor.blueprintGapsQueued = true
+        Qt.callLater(editor.applyBlueprintGaps)
+    }
+
+    function applyBlueprintGaps() {
+        editor.blueprintGapsQueued = false
+        if (editor.document === null)
+            return
+        const gaps = {}
+        for (const item of editor.blueprintFunctions) {
+            const line = Number(item.line ?? 0)
+            if (line > 1)
+                gaps[String(line - 1)] = editor.referenceGap
+        }
+        editor.document.setLineGaps(gaps)
     }
 
     Connections {
@@ -325,7 +394,7 @@ Item {
         anchors.topMargin: diskBar.height + readOnlyBar.height + referenceBar.height
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        contentWidth: Math.max(width, edit.x + edit.contentWidth + Theme.space.x3)
+        contentWidth: Math.max(width, edit.x + edit.width + Theme.space.x3)
         contentHeight: Math.max(height, edit.contentHeight + 2 * Theme.space.lg)
 
         T.ScrollBar.vertical: ScrollBar {}
@@ -334,9 +403,9 @@ Item {
         Rectangle {
             objectName: "currentLine"
             visible: edit.activeFocus
-            y: edit.y + edit.cursorRectangle.y
+            y: edit.y + editor.lineTop(editor.currentLine)
             width: view.contentWidth
-            height: editor.lineHeight
+            height: editor.lineHeightAt(editor.currentLine)
             color: Theme.colors.stateHover
         }
 
@@ -346,7 +415,7 @@ Item {
             objectName: "code"
             x: editor.gutterWidth
             y: Theme.space.lg
-            width: Math.max(implicitWidth, view.width - x)
+            width: Math.max(view.width - x, editor.textContentWidth)
             height: Math.max(implicitHeight, view.height - 2 * Theme.space.lg)
             textFormat: TextEdit.PlainText
             wrapMode: TextEdit.NoWrap
@@ -362,6 +431,7 @@ Item {
 
             Component.onCompleted: editor.document.attach(edit.textDocument)
             onCursorRectangleChanged: view.reveal(edit.cursorRectangle)
+            onLineCountChanged: editor.queueBlueprintReferences()
             onCursorPositionChanged: {
                 if (!editor.typing)
                     completion.items = []
@@ -423,6 +493,60 @@ Item {
                 acceptedButtons: Qt.RightButton
                 gesturePolicy: TapHandler.ReleaseWithinBounds
                 onTapped: (eventPoint, button) => editor.openMenu(eventPoint.position)
+            }
+        }
+
+        Repeater {
+            model: editor.blueprintFunctions
+
+            delegate: Item {
+                id: hint
+
+                required property var modelData
+
+                objectName: "blueprintReferenceHint"
+                x: edit.x + Theme.space.xs
+                y: edit.y + editor.lineTop(Number(hint.modelData.line)) - editor.referenceGap
+                width: hintRow.implicitWidth
+                height: editor.referenceGap
+
+                Accessible.role: Accessible.Button
+                Accessible.name: hintText.text
+
+                Row {
+                    id: hintRow
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.space.sm
+
+                    Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "workflow"
+                        size: Theme.size.iconSmall
+                        color: Theme.colors.accentText
+                    }
+
+                    Text {
+                        id: hintText
+
+                        objectName: "blueprintReferenceHintLabel"
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: qsTr("%n blueprint reference(s)", "", Number(hint.modelData.count))
+                        color: Theme.colors.accentText
+                        font: Theme.type.monoSmall.font
+                    }
+                }
+
+                HoverHandler {
+                    id: hintHover
+
+                    cursorShape: Qt.PointingHandCursor
+                }
+
+                TapHandler {
+                    onTapped: editor.functionReferencesRequested(hint.modelData)
+                }
             }
         }
 
@@ -492,31 +616,42 @@ Item {
 
             Rectangle {
                 visible: edit.activeFocus
-                y: edit.y + edit.cursorRectangle.y
+                y: edit.y + editor.lineTop(editor.currentLine)
                 width: parent.width
-                height: editor.lineHeight
+                height: editor.lineHeightAt(editor.currentLine)
                 color: Theme.colors.stateHover
             }
 
-            Text {
-                x: Theme.space.lg
-                y: edit.y
-                width: numbers.advanceWidth
-                horizontalAlignment: Text.AlignRight
-                textFormat: Text.PlainText
-                text: editor.lineNumbers
-                color: Theme.colors.textDisabled
-                font: edit.font
-                lineHeightMode: Text.FixedHeight
-                lineHeight: editor.lineHeight
+            Repeater {
+                model: editor.lineGroups()
+
+                delegate: Text {
+                    required property var modelData
+
+                    objectName: "lineNumberGroup"
+                    x: Theme.space.lg
+                    y: edit.y + modelData.top
+                    width: numbers.advanceWidth
+                    height: modelData.height
+                    horizontalAlignment: Text.AlignRight
+                    verticalAlignment: Text.AlignTop
+                    textFormat: Text.PlainText
+                    text: modelData.text
+                    color: Theme.colors.textDisabled
+                    font: edit.font
+                    lineHeightMode: Text.FixedHeight
+                    lineHeight: modelData.height / modelData.lines
+                }
             }
 
             Text {
                 visible: edit.activeFocus
                 x: Theme.space.lg
-                y: edit.y + edit.cursorRectangle.y
+                y: edit.y + editor.lineTop(editor.currentLine)
                 width: numbers.advanceWidth
+                height: editor.lineHeightAt(editor.currentLine)
                 horizontalAlignment: Text.AlignRight
+                verticalAlignment: Text.AlignVCenter
                 textFormat: Text.PlainText
                 text: String(editor.currentLine)
                 color: Theme.colors.textPrimary

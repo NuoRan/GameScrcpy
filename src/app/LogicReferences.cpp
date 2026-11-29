@@ -615,12 +615,8 @@ std::vector<ControlUse> blueprintControlUsesIn(std::string_view json, const QStr
     return found;
 }
 
-std::optional<std::vector<BlueprintUse>> blueprintUsesIn(std::string_view json, const QString& file,
-                                                          std::string_view target)
+std::optional<std::vector<BlueprintUse>> allBlueprintUsesIn(std::string_view json, const QString& file)
 {
-    if (target.empty()) {
-        return std::vector<BlueprintUse>{};
-    }
     if (json.empty()) {
         return std::nullopt;
     }
@@ -633,12 +629,21 @@ std::optional<std::vector<BlueprintUse>> blueprintUsesIn(std::string_view json, 
         return std::nullopt;
     }
     std::vector<BlueprintUse> found;
-    const std::string wanted(target);
     std::optional<LineIndex> lines;
     for (const nlohmann::json& graph : *graphs) {
         const auto list = graph.find("nodes");
         if (list == graph.end() || !list->is_array()) {
             continue;
+        }
+        QString graphId;
+        QString graphTitle;
+        const auto graphName = graph.find("name");
+        if (graphName != graph.end() && graphName->is_string()) {
+            graphTitle = QString::fromStdString(graphName->get<std::string>());
+        }
+        const auto graphKey = graph.find("id");
+        if (graphKey != graph.end() && graphKey->is_string()) {
+            graphId = QString::fromStdString(graphKey->get<std::string>());
         }
         for (const nlohmann::json& node : *list) {
             const auto type = node.find("type");
@@ -648,23 +653,26 @@ std::optional<std::vector<BlueprintUse>> blueprintUsesIn(std::string_view json, 
             const std::string kind = type->get<std::string>();
             const auto data = node.find("data");
             const bool shaped = data != node.end() && data->is_object();
-            bool hit = false;
+            QString target;
             bool named = false;
             if (shaped) {
                 const auto entry = data->find("file");
                 if (entry != data->end() && entry->is_string()) {
-                    hit = entry->get<std::string>() == wanted;
+                    target = QString::fromStdString(entry->get<std::string>());
                     named = true;
                 }
             }
-            if (!named && wanted == std::string(bp::kCodeLibrary) && defaultLibraryNode(kind)) {
-                hit = true;
+            if (!named && defaultLibraryNode(kind)) {
+                target = QString::fromStdString(std::string(bp::kCodeLibrary));
             }
-            if (!hit) {
+            if (target.isEmpty()) {
                 continue;
             }
             BlueprintUse made;
             made.file = file;
+            made.target = target;
+            made.graph = graphId;
+            made.graphTitle = graphTitle;
             made.type = QString::fromStdString(kind);
             if (shaped) {
                 const auto name = data->find("name");
@@ -675,6 +683,7 @@ std::optional<std::vector<BlueprintUse>> blueprintUsesIn(std::string_view json, 
             const auto id = node.find("id");
             if (id != node.end() && id->is_string()) {
                 const QString nodeId = QString::fromStdString(id->get<std::string>());
+                made.node = nodeId;
                 const QByteArray needle = QStringLiteral("\"%1\"").arg(nodeId).toUtf8();
                 const std::size_t at =
                     json.find(std::string_view(needle.constData(), static_cast<std::size_t>(needle.size())));
@@ -693,6 +702,131 @@ std::optional<std::vector<BlueprintUse>> blueprintUsesIn(std::string_view json, 
         }
     }
     return found;
+}
+
+std::optional<std::vector<BlueprintUse>> blueprintUsesIn(std::string_view json, const QString& file,
+                                                          std::string_view target)
+{
+    if (target.empty()) {
+        return std::vector<BlueprintUse>{};
+    }
+    std::optional<std::vector<BlueprintUse>> found = allBlueprintUsesIn(json, file);
+    if (!found) {
+        return std::nullopt;
+    }
+    const QString wanted = QString::fromStdString(std::string(target));
+    std::erase_if(*found, [&wanted](const BlueprintUse& use) { return use.target != wanted; });
+    return found;
+}
+
+std::vector<ExportedFunction> exportedFunctionsIn(std::string_view source)
+{
+    std::vector<ExportedFunction> found;
+    const std::vector<tsstrip::CodeToken> tokens = tsstrip::tokenize(source);
+    int depth = 0;
+    for (std::size_t index = 0; index < tokens.size(); ++index) {
+        const tsstrip::CodeToken& token = tokens[index];
+        if (depth == 0 && token.kind == tsstrip::TokenKind::Name && token.text == "export") {
+            std::size_t at = index + 1;
+            if (at < tokens.size() && tokens[at].kind == tsstrip::TokenKind::Name && tokens[at].text == "async") {
+                ++at;
+            }
+            if (at + 1 < tokens.size() && tokens[at].kind == tsstrip::TokenKind::Name && tokens[at].text == "function"
+                && tokens[at + 1].kind == tsstrip::TokenKind::Name) {
+                const tsstrip::CodeToken& name = tokens[at + 1];
+                std::size_t open = at + 2;
+                if (open < tokens.size() && tokens[open].text == "<") {
+                    int angles = 0;
+                    while (open < tokens.size()) {
+                        if (tokens[open].text == "<") {
+                            ++angles;
+                        } else if (tokens[open].text == ">") {
+                            --angles;
+                            if (angles == 0) {
+                                ++open;
+                                break;
+                            }
+                        }
+                        ++open;
+                    }
+                }
+                const QString declared = QString::fromUtf8(name.text.data(), static_cast<qsizetype>(name.text.size()));
+                const bool duplicate = std::ranges::any_of(found, [&declared](const ExportedFunction& function) {
+                    return function.name == declared;
+                });
+                if (open < tokens.size() && tokens[open].text == "(" && !duplicate) {
+                    found.push_back({.name = declared, .line = static_cast<int>(name.line)});
+                }
+            }
+        }
+        if (opening(token)) {
+            ++depth;
+        } else if (closing(token) && depth > 0) {
+            --depth;
+        }
+    }
+    return found;
+}
+
+BlueprintUseScan scanBlueprintUses(const std::filesystem::path& folder, const OpenTexts& open)
+{
+    BlueprintUseScan scan;
+    std::size_t searched = 0;
+    const QStringList files = blueprintFilesIn(folder);
+    for (const QString& blueprint : files) {
+        const auto given =
+            std::ranges::find_if(open, [&blueprint](const auto& entry) { return samePath(entry.first, blueprint); });
+        std::string contents;
+        if (given != open.end()) {
+            contents.assign(given->second.constData(), static_cast<std::size_t>(given->second.size()));
+        } else if (searched >= kMostSearchedBytes ||
+                   platform::readFile(folder / blueprint.toStdWString(), kMostLogicFileBytes, contents,
+                                      platform::WhenBusy::GiveUp)) {
+            scan.unread.append(blueprint);
+            continue;
+        }
+        searched += contents.size();
+        std::optional<std::vector<BlueprintUse>> found = allBlueprintUsesIn(contents, blueprint);
+        if (!found) {
+            scan.unread.append(blueprint);
+            continue;
+        }
+        scan.found.insert(scan.found.end(), std::make_move_iterator(found->begin()),
+                          std::make_move_iterator(found->end()));
+    }
+    return scan;
+}
+
+BlueprintFunctionSearch groupBlueprintFunctionReferences(const BlueprintUseScan& scan, std::string_view source,
+                                                         const QString& file)
+{
+    BlueprintFunctionSearch search;
+    const std::vector<ExportedFunction> functions = exportedFunctionsIn(source);
+    std::map<QString, std::size_t> byName;
+    for (const ExportedFunction& function : functions) {
+        byName.emplace(function.name, search.functions.size());
+        search.functions.push_back({.name = function.name, .line = function.line, .uses = {}});
+    }
+    for (const BlueprintUse& use : scan.found) {
+        if (use.target != file) {
+            continue;
+        }
+        const auto function = byName.find(use.name);
+        if (function != byName.end()) {
+            search.functions[function->second].uses.push_back(use);
+        }
+        search.found.push_back(use);
+    }
+    search.unread = scan.unread;
+    std::erase_if(search.functions,
+                  [](const BlueprintFunctionReferences& function) { return function.uses.empty(); });
+    return search;
+}
+
+BlueprintFunctionSearch findBlueprintFunctionReferences(const std::filesystem::path& folder, std::string_view source,
+                                                         const QString& file, const OpenTexts& open)
+{
+    return groupBlueprintFunctionReferences(scanBlueprintUses(folder, open), source, file);
 }
 
 BlueprintUseSearch findBlueprintUses(const std::filesystem::path& folder, std::string_view target,

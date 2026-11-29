@@ -476,6 +476,8 @@ qt_add_qml_module(GameScrcpy
         PictureTouch.h
         PictureZoom.cpp
         PictureZoom.h
+        PlainTextDocumentLayout.cpp
+        PlainTextDocumentLayout.h
         PointerMerge.cpp
         PointerMerge.h
         PopupWatch.cpp

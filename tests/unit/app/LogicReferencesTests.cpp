@@ -414,6 +414,10 @@ TEST_CASE("R12: a code file lists the blueprints whose nodes name it, with the d
     REQUIRE(alone.has_value());
     REQUIRE(alone->size() == 3);
     CHECK((*alone)[0].file == QStringLiteral("按键/F 开火.gsbp"));
+    CHECK((*alone)[0].target == QStringLiteral("library.ts"));
+    CHECK((*alone)[0].graph == QStringLiteral("g1"));
+    CHECK((*alone)[0].graphTitle == QStringLiteral("按下"));
+    CHECK((*alone)[0].node == QStringLiteral("n1"));
     CHECK((*alone)[0].type == QStringLiteral("call.library"));
     CHECK((*alone)[0].name == QStringLiteral("greet"));
     CHECK((*alone)[0].lineText.contains(QStringLiteral("\"n1\"")));
@@ -456,4 +460,103 @@ TEST_CASE("R12: a code file lists the blueprints whose nodes name it, with the d
     REQUIRE(away.found.size() == 1);
     CHECK(away.found[0].name == QStringLiteral("away"));
     CHECK(away.unread == QStringList{QStringLiteral("broken.gsbp")});
+}
+
+TEST_CASE("R12: blueprint references are grouped under the exported function that names them")
+{
+    const std::string source = "// heading\n"
+                               "export function first() {}\n"
+                               "export function unused() {}\n"
+                               "export async function second<T>(value: T) { return value; }\n"
+                               "export const notAFunction = 1;\n";
+    const std::string caller = R"({"format":"gamescrcpy.blueprint","version":2,"kind":"control",
+        "graphs":[{"id":"g1","kind":"event","name":"按下","nodes":[
+          {"id":"n1","type":"call.library","x":0,"y":0,"data":{"name":"first"}},
+          {"id":"n2","type":"call.library","x":100,"y":0,"data":{"file":"library.ts","name":"first"}},
+          {"id":"n3","type":"call.codeDispatcher","x":200,"y":0,"data":{"file":"library.ts","name":"second"}},
+          {"id":"n4","type":"call.library","x":300,"y":0,"data":{"file":"other.ts","name":"first"}}],
+         "wires":[]}],"variables":[]})";
+    const std::string other = R"({"format":"gamescrcpy.blueprint","version":2,"kind":"profile",
+        "graphs":[{"id":"g2","kind":"event","name":"启动","nodes":[
+          {"id":"n5","type":"event.codeDispatcher","x":0,"y":0,"data":{"name":"first"}},
+          {"id":"n6","type":"bind.codeDispatcher","x":100,"y":0,"data":{"file":"library.ts","name":"first"}},
+          {"id":"n7","type":"call.library","x":200,"y":0,"data":{"file":"library.ts","name":"missing"}}],
+         "wires":[]}],"variables":[]})";
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    write(dir, QStringLiteral("a.gsbp"), QByteArray::fromStdString(caller));
+    write(dir, QStringLiteral("b.gsbp"), QByteArray::fromStdString(other));
+    write(dir, QStringLiteral("broken.gsbp"), QByteArrayLiteral("{not json"));
+    const std::filesystem::path folder = dir.path().toStdWString();
+
+    const std::vector<ExportedFunction> exported = exportedFunctionsIn(source);
+    REQUIRE(exported.size() == 3);
+    CHECK(exported[0].name == QStringLiteral("first"));
+    CHECK(exported[0].line == 2);
+    CHECK(exported[1].name == QStringLiteral("unused"));
+    CHECK(exported[1].line == 3);
+    CHECK(exported[2].name == QStringLiteral("second"));
+    CHECK(exported[2].line == 4);
+    CHECK(exportedFunctionsIn("const o = { export function nested() {} };\n").empty());
+
+    const BlueprintFunctionSearch search =
+        findBlueprintFunctionReferences(folder, source, QStringLiteral("library.ts"));
+    CHECK(search.unread == QStringList{QStringLiteral("broken.gsbp")});
+    REQUIRE(search.functions.size() == 2);
+    CHECK(search.functions[0].name == QStringLiteral("first"));
+    CHECK(search.functions[0].line == 2);
+    REQUIRE(search.functions[0].uses.size() == 4);
+    CHECK(search.functions[0].uses[0].node == QStringLiteral("n1"));
+    CHECK(search.functions[0].uses[0].graph == QStringLiteral("g1"));
+    CHECK(search.functions[0].uses[0].graphTitle == QStringLiteral("按下"));
+    CHECK(search.functions[0].uses[0].file == QStringLiteral("a.gsbp"));
+    CHECK(search.functions[0].uses[0].target == QStringLiteral("library.ts"));
+    CHECK(search.functions[0].uses[1].node == QStringLiteral("n2"));
+    CHECK(search.functions[0].uses[2].node == QStringLiteral("n5"));
+    CHECK(search.functions[0].uses[2].graph == QStringLiteral("g2"));
+    CHECK(search.functions[0].uses[2].graphTitle == QStringLiteral("启动"));
+    CHECK(search.functions[0].uses[3].node == QStringLiteral("n6"));
+    CHECK(search.functions[1].name == QStringLiteral("second"));
+    CHECK(search.functions[1].line == 4);
+    REQUIRE(search.functions[1].uses.size() == 1);
+    CHECK(search.functions[1].uses[0].node == QStringLiteral("n3"));
+    CHECK(search.found.size() == 6);
+    CHECK(std::ranges::none_of(search.found,
+                               [](const BlueprintUse& use) { return use.node == QStringLiteral("n4"); }));
+    CHECK(std::ranges::none_of(search.functions, [](const BlueprintFunctionReferences& function) {
+        return function.name == QStringLiteral("missing") || function.name == QStringLiteral("unused");
+    }));
+
+    std::string renamed = source;
+    renamed.replace(renamed.find("first"), 5, "renamed");
+    std::string renamedCaller = caller;
+    std::string renamedOther = other;
+    for (std::string* text : {&renamedCaller, &renamedOther}) {
+        std::size_t at = text->find("first");
+        while (at != std::string::npos) {
+            text->replace(at, 5, "renamed");
+            at = text->find("first", at + 7);
+        }
+    }
+    OpenTexts changed;
+    changed[QStringLiteral("a.gsbp")] = QByteArray::fromStdString(renamedCaller);
+    changed[QStringLiteral("b.gsbp")] = QByteArray::fromStdString(renamedOther);
+    const BlueprintFunctionSearch updated =
+        findBlueprintFunctionReferences(folder, renamed, QStringLiteral("library.ts"), changed);
+    REQUIRE(updated.functions.size() == 2);
+    CHECK(updated.functions[0].name == QStringLiteral("renamed"));
+    REQUIRE(updated.functions[0].uses.size() == 4);
+    CHECK(updated.functions[0].uses[0].node == QStringLiteral("n1"));
+    CHECK(updated.functions[1].name == QStringLiteral("second"));
+    CHECK(updated.found.size() == 6);
+    CHECK(std::ranges::none_of(updated.functions, [](const BlueprintFunctionReferences& function) {
+        return function.name == QStringLiteral("first");
+    }));
+
+    const std::string shifted = "// one\n// two\n" + source;
+    const BlueprintFunctionSearch moved =
+        findBlueprintFunctionReferences(folder, shifted, QStringLiteral("library.ts"));
+    REQUIRE(moved.functions.size() == 2);
+    CHECK(moved.functions[0].line == 4);
+    CHECK(moved.functions[1].line == 6);
 }
