@@ -12,6 +12,7 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -239,7 +240,7 @@ class Ui(val context: Context, val palette: Palette) {
             override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(info)
                 info.isCheckable = true
-                info.isChecked = toggle.isChecked()
+                checkedState(info, toggle.isChecked())
             }
 
             override fun onInitializeAccessibilityEvent(event: AccessibilityEvent) {
@@ -256,6 +257,20 @@ class Ui(val context: Context, val palette: Palette) {
         line.background = pressable(null, 0f)
         line.setOnClickListener { toggle.toggle() }
         return line
+    }
+
+    private fun checkedState(info: AccessibilityNodeInfo, on: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            val state = if (on) AccessibilityNodeInfo.CHECKED_STATE_TRUE else AccessibilityNodeInfo.CHECKED_STATE_FALSE
+            info.setChecked(state)
+        } else {
+            legacyCheckedState(info, on)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun legacyCheckedState(info: AccessibilityNodeInfo, on: Boolean) {
+        info.isChecked = on
     }
 
     fun switchRow(iconRes: Int, label: Int, checked: Boolean, onToggle: (Boolean) -> Unit): Pair<LinearLayout, ToggleView> {
