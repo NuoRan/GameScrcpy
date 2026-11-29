@@ -780,6 +780,8 @@ if(GS_BUILD_APP)
             "${PROJECT_SOURCE_DIR}/src/app/ConnectionFlow.h"
             "${PROJECT_SOURCE_DIR}/src/app/ControlChannel.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/ControlChannel.h"
+            "${PROJECT_SOURCE_DIR}/src/app/PlainTextDocumentLayout.cpp"
+            "${PROJECT_SOURCE_DIR}/src/app/PlainTextDocumentLayout.h"
             "${PROJECT_SOURCE_DIR}/src/app/PointerMerge.cpp"
             "${PROJECT_SOURCE_DIR}/src/app/PointerMerge.h"
             "${PROJECT_SOURCE_DIR}/src/app/PopupWatch.cpp"
@@ -1138,6 +1140,7 @@ if(GS_BUILD_APP)
         fakes/FakeDeviceServer.h
         stability/FakePhone.h
         unit/app/PictureTouchTests.cpp
+        unit/app/PlainTextDocumentLayoutTests.cpp
         unit/app/SessionControllerTests.cpp
         unit/app/UhidMouseTests.cpp
         "${PROJECT_SOURCE_DIR}/src/app/PictureTouch.cpp"

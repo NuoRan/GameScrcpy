@@ -1,0 +1,131 @@
+#include "PlainTextDocumentLayout.h"
+
+#include <doctest/doctest.h>
+
+#include <QPointF>
+#include <QSizeF>
+#include <QString>
+#include <QTextBlock>
+#include <QTextBlockFormat>
+#include <QTextCursor>
+#include <QTextDocument>
+#include <QTextLayout>
+#include <QTextLine>
+
+using gs::app::PlainTextDocumentLayout;
+
+namespace {
+
+void fill(QTextDocument& document)
+{
+    document.setDocumentMargin(4);
+    document.setPlainText(QStringLiteral("alpha beta\ngamma delta\nepsilon"));
+}
+
+QPointF linePoint(QTextDocument& document, int blockNumber)
+{
+    const QTextBlock block = document.findBlockByNumber(blockNumber);
+    const QTextLayout* layout = block.layout();
+    const QTextLine line = layout->lineAt(0);
+    const QRectF rect = line.naturalTextRect();
+    const QPointF top = document.documentLayout()->blockBoundingRect(block).topLeft();
+    return top + QPointF(rect.left() + 1, rect.center().y());
+}
+
+}
+
+TEST_CASE("R12: a top gap moves the block and the document by the same amount")
+{
+    QTextDocument document;
+    fill(document);
+    const QAbstractTextDocumentLayout* plain = document.documentLayout();
+    const qreal plainTop = plain->blockBoundingRect(document.findBlockByNumber(1)).top();
+    const QSizeF plainSize = plain->documentSize();
+
+    auto* layout = new PlainTextDocumentLayout(&document);
+    document.setDocumentLayout(layout);
+    layout->setTopGaps({{1, 20}});
+
+    CHECK(layout->blockTop(1) == doctest::Approx(plainTop + 20));
+    CHECK(layout->documentSize().height() == doctest::Approx(plainSize.height() + 20));
+}
+
+TEST_CASE("R12: without gaps hit testing matches the plain layout")
+{
+    QTextDocument plain;
+    fill(plain);
+    QTextDocument subject;
+    fill(subject);
+    auto* layout = new PlainTextDocumentLayout(&subject);
+    subject.setDocumentLayout(layout);
+    layout->setTopGaps({});
+
+    for (int block = 0; block < 2; ++block) {
+        const QPointF point = linePoint(subject, block);
+        CHECK(layout->hitTest(point, Qt::ExactHit) == plain.documentLayout()->hitTest(point, Qt::ExactHit));
+    }
+}
+
+TEST_CASE("R12: changing the gap table leaves the document revision and undo stack alone")
+{
+    QTextDocument document;
+    fill(document);
+    auto* layout = new PlainTextDocumentLayout(&document);
+    document.setDocumentLayout(layout);
+    document.setModified(false);
+    document.clearUndoRedoStacks();
+    const int revision = document.revision();
+
+    layout->setTopGaps({{1, 12}, {2, 8}});
+
+    CHECK(document.revision() == revision);
+    CHECK_FALSE(document.isModified());
+    CHECK_FALSE(document.isUndoAvailable());
+    CHECK_FALSE(document.isRedoAvailable());
+}
+
+TEST_CASE("R12: a fixed line height block keeps its height with the plain layout")
+{
+    QTextDocument document;
+    fill(document);
+    QTextCursor cursor(document.findBlockByNumber(0));
+    QTextBlockFormat format;
+    format.setLineHeight(30, QTextBlockFormat::FixedHeight);
+    cursor.setBlockFormat(format);
+
+    auto* layout = new PlainTextDocumentLayout(&document);
+    document.setDocumentLayout(layout);
+
+    CHECK(layout->blockHeight(0) == doctest::Approx(30));
+    CHECK(layout->blockHeight(1) > 0);
+    CHECK(layout->blockHeight(1) < 30);
+}
+
+TEST_CASE("R12: a click in the gap lands at the start of the next block")
+{
+    QTextDocument document;
+    fill(document);
+    auto* layout = new PlainTextDocumentLayout(&document);
+    document.setDocumentLayout(layout);
+    layout->setTopGaps({{1, 20}});
+
+    const QPointF point(10, layout->blockTop(1) - 10);
+    CHECK(layout->hitTest(point, Qt::ExactHit) == document.findBlockByNumber(1).position());
+}
+
+TEST_CASE("R12: inserting a line reflows the blocks below it")
+{
+    QTextDocument document;
+    fill(document);
+    auto* layout = new PlainTextDocumentLayout(&document);
+    document.setDocumentLayout(layout);
+    const qreal plainSecondTop = layout->blockTop(1);
+
+    QTextCursor cursor(&document);
+    cursor.movePosition(QTextCursor::Start);
+    cursor.insertText(QStringLiteral("zero\n"));
+
+    CHECK(layout->blockTop(1) > plainSecondTop);
+    CHECK(layout->blockTop(1) == doctest::Approx(layout->blockTop(0) + layout->blockHeight(0)));
+    CHECK(layout->blockTop(2) > layout->blockTop(1));
+}
