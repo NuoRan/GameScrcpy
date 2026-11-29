@@ -28,7 +28,11 @@ Item {
     property bool bare: false
     property bool clipped: false
     property bool solid: Theme.reducedTransparency
+    property bool reached: false
     default property alias content: inner.data
+
+    onVisibleChanged: if (visible) panel.reached = true
+    Component.onCompleted: if (visible) panel.reached = true
 
     readonly property color tint: {
         if (panel.tintOverride.a > 0)
@@ -69,7 +73,7 @@ Item {
 
     Loader {
         anchors.fill: parent
-        active: panel.frosted && !panel.bare && !panel.solid
+        active: panel.reached && panel.frosted && !panel.bare && !panel.solid
         sourceComponent: Frosted {
             anchors.fill: parent
             radius: panel.radius
