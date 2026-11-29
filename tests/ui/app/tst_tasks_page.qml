@@ -106,6 +106,7 @@ Item {
             keyClick(Qt.Key_Menu)
             tryVerify(() => menu.opened)
             menu.close()
+            tryVerify(() => !menu.visible)
             keyClick(Qt.Key_F10, Qt.ShiftModifier)
             tryVerify(() => menu.opened)
         }
