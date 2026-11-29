@@ -25,6 +25,20 @@ class Commands;
 [[nodiscard]] std::optional<std::uint32_t> hotkeyVirtualKey(Qt::Key key, Qt::KeyboardModifiers modifiers);
 [[nodiscard]] bool hotkeyMouseButton(Qt::Key key) noexcept;
 
+class HotkeyRegistrar
+{
+public:
+    enum class Result { Registered, Taken, Refused };
+
+    HotkeyRegistrar() = default;
+    virtual ~HotkeyRegistrar() = default;
+    HotkeyRegistrar(const HotkeyRegistrar&) = delete;
+    HotkeyRegistrar& operator=(const HotkeyRegistrar&) = delete;
+
+    [[nodiscard]] virtual Result registerHotkey(int id, Qt::KeyboardModifiers modifiers, std::uint32_t key) = 0;
+    virtual void unregisterHotkey(int id) = 0;
+};
+
 class GlobalHotkeys : public QObject, private QAbstractNativeEventFilter
 {
     Q_OBJECT
@@ -47,6 +61,7 @@ public:
     static bool mayBeGlobal(const QString& command);
 
     void setCommands(Commands* commands);
+    void setRegistrar(HotkeyRegistrar* registrar);
     void reload();
 
     Q_INVOKABLE [[nodiscard]] bool isGlobal(const QString& command) const;
@@ -80,10 +95,12 @@ private:
     void unregisterAll();
     [[nodiscard]] bool registerOne(int id, const QString& command, std::uint32_t key);
     void noteProblem(const QString& command, const QString& problem);
+    [[nodiscard]] HotkeyRegistrar* registrar();
 
     static inline GlobalHotkeys* s_instance = nullptr;
 
     Commands* m_commands = nullptr;
+    HotkeyRegistrar* m_registrar = nullptr;
     QMetaObject::Connection m_shortcutsChanged;
     std::map<int, Registered, std::less<>> m_registered;
     QHash<QString, QString> m_problems;
