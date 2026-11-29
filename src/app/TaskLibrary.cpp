@@ -1363,6 +1363,12 @@ void TaskLibrary::reload()
     watch();
 }
 
+void TaskLibrary::retranslate()
+{
+    setExamplesFolder(m_examplesDirectory);
+    reload();
+}
+
 void TaskLibrary::setScanProblem(QString text)
 {
     if (m_scanProblem == text) {

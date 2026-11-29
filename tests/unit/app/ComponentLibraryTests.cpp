@@ -18,12 +18,16 @@
 #include <QString>
 #include <QStringList>
 #include <QTemporaryDir>
+#include <QTranslator>
 
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 using gs::app::chordForKey;
@@ -73,6 +77,46 @@ std::string readLines(const std::filesystem::path& file)
     }
     return lines;
 }
+
+class Application
+{
+public:
+    Application()
+    {
+        if (QCoreApplication::instance() == nullptr) {
+            m_app = std::make_unique<QCoreApplication>(m_argc, m_argv.data());
+        }
+    }
+
+private:
+    int m_argc = 1;
+    char m_name[6] = "tests";
+    std::array<char*, 2> m_argv{m_name, nullptr};
+    std::unique_ptr<QCoreApplication> m_app;
+};
+
+class MarkingTranslator final : public QTranslator
+{
+public:
+    explicit MarkingTranslator(QString prefix) : m_prefix(std::move(prefix))
+    {
+        QCoreApplication::installTranslator(this);
+    }
+    ~MarkingTranslator() override { QCoreApplication::removeTranslator(this); }
+
+    [[nodiscard]] bool isEmpty() const override { return false; }
+
+    [[nodiscard]] QString translate(const char* context, const char* sourceText, const char*, int) const override
+    {
+        if (std::string_view(context) != "ComponentLibrary") {
+            return {};
+        }
+        return m_prefix + QString::fromUtf8(sourceText);
+    }
+
+private:
+    QString m_prefix;
+};
 
 }
 
@@ -774,4 +818,52 @@ TEST_CASE("R10: the component details map has every component and keeps pace wit
     REQUIRE_FALSE(made.isEmpty());
     CHECK(library.details().contains(made));
     CHECK(library.details().value(made).toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Pace"));
+}
+
+TEST_CASE("R12: the component shelf follows the interface language when it changes")
+{
+    Application application;
+    QTemporaryDir mine;
+    REQUIRE(mine.isValid());
+    std::unique_ptr<ComponentLibrary> library;
+    {
+        const MarkingTranslator first(QStringLiteral("A:"));
+        library = std::make_unique<ComponentLibrary>(examplesFolder(), pathOf(mine));
+        const QVariantList shelf = library->examples();
+        REQUIRE(shelf.size() == 5);
+        for (const QVariant& each : shelf) {
+            const QVariantMap shown = each.toMap();
+            CAPTURE(shown.value(QStringLiteral("ref")).toString().toStdString());
+            CHECK(shown.value(QStringLiteral("name")).toString().startsWith(QStringLiteral("A:")));
+            CHECK(shown.value(QStringLiteral("description")).toString().startsWith(QStringLiteral("A:")));
+            for (const QVariant& prop : shown.value(QStringLiteral("props")).toList()) {
+                CAPTURE(prop.toMap().value(QStringLiteral("name")).toString().toStdString());
+                CHECK(prop.toMap().value(QStringLiteral("label")).toString().startsWith(QStringLiteral("A:")));
+            }
+        }
+        REQUIRE(library->find(QStringLiteral("examples/burst")) != nullptr);
+        CHECK(library->find(QStringLiteral("examples/burst"))->name.startsWith(QStringLiteral("A:")));
+    }
+    {
+        const MarkingTranslator second(QStringLiteral("B:"));
+        int changed = 0;
+        QObject::connect(library.get(), &ComponentLibrary::componentsChanged, [&changed] { ++changed; });
+        library->retranslate();
+        CHECK(changed == 1);
+        const QVariantList shelf = library->examples();
+        REQUIRE(shelf.size() == 5);
+        for (const QVariant& each : shelf) {
+            const QVariantMap shown = each.toMap();
+            CAPTURE(shown.value(QStringLiteral("ref")).toString().toStdString());
+            CHECK(shown.value(QStringLiteral("name")).toString().startsWith(QStringLiteral("B:")));
+            CHECK(shown.value(QStringLiteral("description")).toString().startsWith(QStringLiteral("B:")));
+            for (const QVariant& prop : shown.value(QStringLiteral("props")).toList()) {
+                CAPTURE(prop.toMap().value(QStringLiteral("name")).toString().toStdString());
+                CHECK(prop.toMap().value(QStringLiteral("label")).toString().startsWith(QStringLiteral("B:")));
+            }
+        }
+        REQUIRE(library->find(QStringLiteral("examples/burst")) != nullptr);
+        CHECK(library->find(QStringLiteral("examples/burst"))->name.startsWith(QStringLiteral("B:")));
+    }
+    library.reset();
 }
