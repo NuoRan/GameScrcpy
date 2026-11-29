@@ -142,7 +142,7 @@ Item {
             verify(!dialog.opened)
             row.forceActiveFocus()
             keyClick(Qt.Key_Return)
-            verify(dialog.opened)
+            tryVerify(() => dialog.opened)
             compare(dialog.taskId, "demo")
         }
 
