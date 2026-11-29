@@ -17,6 +17,10 @@ Column {
     property var tabTargets: new Map()
 
     property var tabMemory: ({})
+    property bool virtualized: false
+    property real blockX: 0
+
+    readonly property alias blockModel: blocksModel
 
     signal linkActivated(string link)
     signal anchorRegistered(string anchor)
@@ -1422,7 +1426,9 @@ Column {
         }
     }
 
-    Repeater {
+    DelegateModel {
+        id: blocksModel
+
         model: blocks.content.blocks
 
         delegate: DelegateChooser {
@@ -1434,6 +1440,7 @@ Column {
                 Heading {
                     id: headingBlock
 
+                    transform: Translate { x: blocks.blockX }
                     width: blocks.width
                     onLinkActivated: link => blocks.linkActivated(link)
                     Component.onCompleted: blocks.register(headingBlock.modelData.anchor ?? "", headingBlock)
@@ -1444,6 +1451,7 @@ Column {
                 roleValue: "paragraph"
 
                 Paragraph {
+                    transform: Translate { x: blocks.blockX }
                     width: Math.min(blocks.width, Theme.size.helpProse)
                     onLinkActivated: link => blocks.linkActivated(link)
                 }
@@ -1452,6 +1460,7 @@ Column {
                 roleValue: "link"
 
                 LinkCard {
+                    transform: Translate { x: blocks.blockX }
                     width: blocks.width
                     onLinkActivated: link => blocks.linkActivated(link)
                 }
@@ -1460,6 +1469,7 @@ Column {
                 roleValue: "steps"
 
                 Steps {
+                    transform: Translate { x: blocks.blockX }
                     width: blocks.width
                     onLinkActivated: link => blocks.linkActivated(link)
                 }
@@ -1468,6 +1478,7 @@ Column {
                 roleValue: "bullets"
 
                 Bullets {
+                    transform: Translate { x: blocks.blockX }
                     width: Math.min(blocks.width, Theme.size.helpProse)
                     onLinkActivated: link => blocks.linkActivated(link)
                 }
@@ -1476,6 +1487,7 @@ Column {
                 roleValue: "choices"
 
                 Choices {
+                    transform: Translate { x: blocks.blockX }
                     width: blocks.width
                     onLinkActivated: link => blocks.linkActivated(link)
                 }
@@ -1484,6 +1496,7 @@ Column {
                 roleValue: "callout"
 
                 Callout {
+                    transform: Translate { x: blocks.blockX }
                     width: blocks.width
                     onLinkActivated: link => blocks.linkActivated(link)
                 }
@@ -1492,6 +1505,7 @@ Column {
                 roleValue: "table"
 
                 Table {
+                    transform: Translate { x: blocks.blockX }
                     width: blocks.width
                     onLinkActivated: link => blocks.linkActivated(link)
                 }
@@ -1500,6 +1514,7 @@ Column {
                 roleValue: "keys"
 
                 Keys {
+                    transform: Translate { x: blocks.blockX }
                     width: blocks.width
                     onLinkActivated: link => blocks.linkActivated(link)
                 }
@@ -1508,6 +1523,7 @@ Column {
                 roleValue: "code"
 
                 Code {
+                    transform: Translate { x: blocks.blockX }
                     width: blocks.width
                     onCopyRequested: text => blocks.copy(text)
                 }
@@ -1516,6 +1532,7 @@ Column {
                 roleValue: "figure"
 
                 Figure {
+                    transform: Translate { x: blocks.blockX }
                     width: blocks.width
                 }
             }
@@ -1523,6 +1540,7 @@ Column {
                 roleValue: "setup"
 
                 Setup {
+                    transform: Translate { x: blocks.blockX }
                     width: blocks.width
                     onLinkActivated: link => blocks.linkActivated(link)
                 }
@@ -1531,6 +1549,7 @@ Column {
                 roleValue: "image"
 
                 Picture {
+                    transform: Translate { x: blocks.blockX }
                     width: blocks.width
                     baseUrl: blocks.baseUrl
                 }
@@ -1541,6 +1560,7 @@ Column {
                 Tabs {
                     id: tabsBlock
 
+                    transform: Translate { x: blocks.blockX }
                     width: blocks.width
                     onLinkActivated: link => blocks.linkActivated(link)
                     onCopyRequested: text => blocks.copy(text)
@@ -1558,6 +1578,7 @@ Column {
                 FunctionCard {
                     id: functionBlock
 
+                    transform: Translate { x: blocks.blockX }
                     width: blocks.width
                     onLinkActivated: link => blocks.linkActivated(link)
                     onCopyRequested: text => blocks.copy(text)
@@ -1566,5 +1587,9 @@ Column {
                 }
             }
         }
+    }
+
+    Repeater {
+        model: blocks.virtualized ? null : blocksModel
     }
 }
