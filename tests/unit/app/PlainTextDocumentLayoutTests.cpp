@@ -181,6 +181,8 @@ TEST_CASE("R12: inserting a line reflows the blocks below it")
     auto* layout = new PlainTextDocumentLayout(&document);
     document.setDocumentLayout(layout);
     const qreal originalSecondTop = layout->blockTop(1);
+    const qreal plainOriginalSecondTop =
+        plain.documentLayout()->blockBoundingRect(plain.findBlockByNumber(1)).top();
 
     QTextCursor plainCursor(&plain);
     plainCursor.movePosition(QTextCursor::Start);
@@ -192,9 +194,10 @@ TEST_CASE("R12: inserting a line reflows the blocks below it")
     REQUIRE(document.blockCount() == 4);
     REQUIRE(plain.blockCount() == 4);
     CHECK(document.findBlockByNumber(2).text() == QStringLiteral("gamma delta"));
-    const QRectF plainInsertedLine =
-        plain.documentLayout()->blockBoundingRect(plain.findBlockByNumber(1));
-    CHECK(layout->blockTop(2) - originalSecondTop == doctest::Approx(plainInsertedLine.height()));
+    const qreal plainReflowedSecondTop =
+        plain.documentLayout()->blockBoundingRect(plain.findBlockByNumber(2)).top();
+    CHECK(layout->blockTop(2) - originalSecondTop
+          == doctest::Approx(plainReflowedSecondTop - plainOriginalSecondTop));
     checkBlocksMatch(plain, *layout, document);
 }
 
