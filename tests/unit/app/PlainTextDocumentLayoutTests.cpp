@@ -22,13 +22,13 @@ void fill(QTextDocument& document)
     document.setPlainText(QStringLiteral("alpha beta\ngamma delta\nepsilon"));
 }
 
-QPointF linePoint(QTextDocument& document, int blockNumber)
+QPointF linePoint(QTextDocument& geometry, int blockNumber)
 {
-    const QTextBlock block = document.findBlockByNumber(blockNumber);
+    const QTextBlock block = geometry.findBlockByNumber(blockNumber);
     const QTextLayout* layout = block.layout();
     const QTextLine line = layout->lineAt(0);
     const QRectF rect = line.naturalTextRect();
-    const QPointF top = document.documentLayout()->blockBoundingRect(block).topLeft();
+    const QPointF top = geometry.documentLayout()->blockBoundingRect(block).topLeft();
     return top + QPointF(rect.left() + 1, rect.center().y());
 }
 
@@ -50,6 +50,36 @@ TEST_CASE("R12: a top gap moves the block and the document by the same amount")
     CHECK(layout->documentSize().height() == doctest::Approx(plainSize.height() + 20));
 }
 
+TEST_CASE("R12: without gaps block and line geometry matches the plain layout")
+{
+    QTextDocument plain;
+    fill(plain);
+    QTextDocument subject;
+    fill(subject);
+    auto* layout = new PlainTextDocumentLayout(&subject);
+    subject.setDocumentLayout(layout);
+    layout->setTopGaps({});
+
+    REQUIRE(plain.blockCount() == 3);
+    REQUIRE(subject.blockCount() == 3);
+    for (int number = 0; number < 3; ++number) {
+        const QTextBlock plainBlock = plain.findBlockByNumber(number);
+        const QTextBlock subjectBlock = subject.findBlockByNumber(number);
+        const QRectF plainRect = plain.documentLayout()->blockBoundingRect(plainBlock);
+        const QRectF subjectRect = layout->blockBoundingRect(subjectBlock);
+        CHECK(subjectRect.top() == doctest::Approx(plainRect.top()));
+        CHECK(subjectRect.height() == doctest::Approx(plainRect.height()));
+
+        REQUIRE(plainBlock.layout()->lineCount() == subjectBlock.layout()->lineCount());
+        for (int line = 0; line < plainBlock.layout()->lineCount(); ++line) {
+            const QPointF plainPosition = plainBlock.layout()->lineAt(line).position();
+            const QPointF subjectPosition = subjectBlock.layout()->lineAt(line).position();
+            CHECK(subjectPosition.x() == doctest::Approx(plainPosition.x()));
+            CHECK(subjectPosition.y() == doctest::Approx(plainPosition.y()));
+        }
+    }
+}
+
 TEST_CASE("R12: without gaps hit testing matches the plain layout")
 {
     QTextDocument plain;
@@ -60,8 +90,8 @@ TEST_CASE("R12: without gaps hit testing matches the plain layout")
     subject.setDocumentLayout(layout);
     layout->setTopGaps({});
 
-    for (int block = 0; block < 2; ++block) {
-        const QPointF point = linePoint(subject, block);
+    for (int block = 0; block < 3; ++block) {
+        const QPointF point = linePoint(plain, block);
         CHECK(layout->hitTest(point, Qt::ExactHit) == plain.documentLayout()->hitTest(point, Qt::ExactHit));
     }
 }

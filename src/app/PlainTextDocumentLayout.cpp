@@ -186,7 +186,7 @@ void PlainTextDocumentLayout::relayout() const
                 break;
             }
 
-            line.setPosition(QPointF(lineLeft - leftEdge, blockTop + (y - blockTop) - lineAdjustment));
+            line.setPosition(QPointF(lineLeft - leftEdge, (y - blockTop) - lineAdjustment));
             blockBottom = std::max(blockBottom, y + lineBottom);
             blockWidest = std::max(blockWidest, line.x() + line.naturalTextWidth() + totalRight);
             widest = std::max(widest, blockWidest);
