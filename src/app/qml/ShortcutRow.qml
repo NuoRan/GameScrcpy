@@ -98,7 +98,7 @@ Item {
             Commands.setShortcut(row.commandId, "")
         }
         onActiveFocusChanged: {
-            if (!activeFocus && row.pending === "")
+            if (!activeFocus && row.pending === "" && !escapeHint.activeFocus)
                 row.capturing = false
         }
     }
@@ -241,8 +241,15 @@ Item {
                 implicitWidth: escapeText.implicitWidth
                 implicitHeight: Theme.size.buttonTiny
                 text: qsTr("Cancel")
+                Accessible.role: Accessible.Button
                 Accessible.name: text
                 onClicked: row.finish()
+                onActiveFocusChanged: {
+                    if (!activeFocus && row.capturing && row.pending === "" && !capture.activeFocus)
+                        row.capturing = false
+                }
+                Keys.onReturnPressed: escapeHint.click()
+                Keys.onEnterPressed: escapeHint.click()
 
                 contentItem: Item {
                     Text {

@@ -129,9 +129,8 @@ Item {
 
         function test_R12_aFailedCardKeepsTheMirrorButtonAndRetriesFromIt() {
             test.card.failed = true
-            const mirror = findChild(test.card, "deviceMirror")
+            const mirror = shownChild(test.card, "deviceMirror")
             verify(mirror !== null)
-            verify(mirror.visible)
             const state = findChild(test.card, "device.mirror")
             verify(state !== null)
             state.calls = []
@@ -139,9 +138,7 @@ Item {
             compare(state.calls.length, 1)
             compare(state.calls[0].call, "device.mirror")
             compare(state.calls[0].target, "A")
-            const detail = findChild(test.card, "deviceProblemDetail")
-            verify(detail !== null)
-            verify(!detail.visible)
+            verify(shownChild(test.card, "deviceProblemDetail") === null)
             test.card.failed = false
         }
 

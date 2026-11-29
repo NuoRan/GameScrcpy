@@ -261,7 +261,7 @@ Item {
                 ++steps
             }
             verify(output.activeFocus)
-            keyClick(Qt.Key_Right, Qt.ShiftModifier)
+            keyClick(Qt.Key_Left, Qt.ShiftModifier)
             verify(output.selectedText.length > 0)
         }
 
