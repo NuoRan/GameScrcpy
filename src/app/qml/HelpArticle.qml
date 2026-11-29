@@ -26,13 +26,13 @@ ListView {
     readonly property var entries: article.faq ? [] : (article.shown.blocks ?? [])
     readonly property var blank: [({ kind: "spacer" })]
     property var kept: ({ slug: "", blocks: [] })
-    readonly property bool hasArticle: (article.shown.slug ?? "") !== ""
+    readonly property bool showing: article.visible && (article.shown.slug ?? "") !== ""
     readonly property var blocks: {
-        if (!article.hasArticle)
+        if (!article.showing)
             return article.kept.blocks.length > 0 ? article.kept.blocks : article.blank
         return article.entries.length > 0 ? article.entries : article.blank
     }
-    readonly property string blocksKey: article.hasArticle ? (article.shown.slug ?? "") : article.kept.slug
+    readonly property string blocksKey: article.showing ? (article.shown.slug ?? "") : article.kept.slug
     readonly property real pad: Theme.size.helpPadH
     readonly property real proseWidth: Math.max(0, Math.min(article.width - 2 * article.pad, article.readable))
     readonly property var anchorMap: article.mapAnchors(article.blocks)
@@ -83,7 +83,7 @@ ListView {
     }
 
     function located(anchor: string): bool {
-        return !article.faq && article.anchorMap.has(anchor)
+        return article.showing && !article.faq && article.anchorMap.has(anchor)
     }
 
     function target(anchor: string): Item {
