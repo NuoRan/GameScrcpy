@@ -34,6 +34,18 @@ QPointF linePoint(QTextDocument& geometry, int blockNumber)
     return blockRect.topLeft() + QPointF(rect.left() + 1, rect.center().y());
 }
 
+void checkBlocksMatch(const QTextDocument& plain, const PlainTextDocumentLayout& layout,
+                      const QTextDocument& subject)
+{
+    REQUIRE(plain.blockCount() == subject.blockCount());
+    for (int number = 0; number < plain.blockCount(); ++number) {
+        const QTextBlock plainBlock = plain.findBlockByNumber(number);
+        const QRectF plainRect = plain.documentLayout()->blockBoundingRect(plainBlock);
+        CHECK(layout.blockTop(number) == doctest::Approx(plainRect.top()));
+        CHECK(layout.blockHeight(number) == doctest::Approx(plainRect.height()));
+    }
+}
+
 }
 
 TEST_CASE("R12: a top gap moves the block and the document by the same amount")
@@ -131,6 +143,8 @@ TEST_CASE("R12: changing the gap table leaves the document revision and undo sta
 
 TEST_CASE("R12: a fixed line height block keeps its height with the plain layout")
 {
+    QTextDocument plain;
+    fill(plain);
     QTextDocument document;
     fill(document);
     QTextCursor cursor(document.findBlockByNumber(0));
@@ -141,9 +155,9 @@ TEST_CASE("R12: a fixed line height block keeps its height with the plain layout
     auto* layout = new PlainTextDocumentLayout(&document);
     document.setDocumentLayout(layout);
 
+    const QRectF plainSecond = plain.documentLayout()->blockBoundingRect(plain.findBlockByNumber(1));
     CHECK(layout->blockHeight(0) == doctest::Approx(30));
-    CHECK(layout->blockHeight(1) > 0);
-    CHECK(layout->blockHeight(1) < 30);
+    CHECK(layout->blockHeight(1) == doctest::Approx(plainSecond.height()));
 }
 
 TEST_CASE("R12: a click in the gap lands at the start of the next block")
@@ -160,17 +174,49 @@ TEST_CASE("R12: a click in the gap lands at the start of the next block")
 
 TEST_CASE("R12: inserting a line reflows the blocks below it")
 {
+    QTextDocument plain;
+    fill(plain);
     QTextDocument document;
     fill(document);
     auto* layout = new PlainTextDocumentLayout(&document);
     document.setDocumentLayout(layout);
-    const qreal plainSecondTop = layout->blockTop(1);
+    const qreal originalSecondTop = layout->blockTop(1);
 
+    QTextCursor plainCursor(&plain);
+    plainCursor.movePosition(QTextCursor::Start);
+    plainCursor.insertText(QStringLiteral("zero\n"));
     QTextCursor cursor(&document);
     cursor.movePosition(QTextCursor::Start);
     cursor.insertText(QStringLiteral("zero\n"));
 
-    CHECK(layout->blockTop(1) > plainSecondTop);
-    CHECK(layout->blockTop(1) == doctest::Approx(layout->blockTop(0) + layout->blockHeight(0)));
-    CHECK(layout->blockTop(2) > layout->blockTop(1));
+    REQUIRE(document.blockCount() == 4);
+    REQUIRE(plain.blockCount() == 4);
+    CHECK(document.findBlockByNumber(2).text() == QStringLiteral("gamma delta"));
+    const QRectF plainInsertedLine =
+        plain.documentLayout()->blockBoundingRect(plain.findBlockByNumber(1));
+    CHECK(layout->blockTop(2) - originalSecondTop == doctest::Approx(plainInsertedLine.height()));
+    checkBlocksMatch(plain, *layout, document);
+}
+
+TEST_CASE("R12: inserting a line break in the middle keeps the following blocks with the plain layout")
+{
+    QTextDocument plain;
+    fill(plain);
+    QTextDocument document;
+    fill(document);
+    auto* layout = new PlainTextDocumentLayout(&document);
+    document.setDocumentLayout(layout);
+
+    const int middle = plain.findBlockByNumber(1).position() + 6;
+    QTextCursor plainCursor(&plain);
+    plainCursor.setPosition(middle);
+    plainCursor.insertText(QStringLiteral("\n"));
+    QTextCursor cursor(&document);
+    cursor.setPosition(middle);
+    cursor.insertText(QStringLiteral("\n"));
+
+    REQUIRE(document.blockCount() == 4);
+    REQUIRE(plain.blockCount() == 4);
+    CHECK(document.findBlockByNumber(2).text() == QStringLiteral("delta"));
+    checkBlocksMatch(plain, *layout, document);
 }
