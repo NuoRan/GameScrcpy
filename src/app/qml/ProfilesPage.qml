@@ -1056,11 +1056,6 @@ Item {
                                 page.revealFresh(card)
                         }
 
-                        FocusRing {
-                            visible: card.activeFocus
-                            baseRadius: Theme.radius.lg
-                        }
-
                         TapHandler {
                             objectName: "profileCardPick"
                             gesturePolicy: TapHandler.ReleaseWithinBounds
