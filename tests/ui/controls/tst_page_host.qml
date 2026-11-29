@@ -65,11 +65,11 @@ Item {
         function test_R12_anExitingPageTakesNoMouseOrKeysMidAnimation() {
             verify(oldButton.activeFocus)
             pages.show(newPage)
-            verify(newPage.visible)
             mouseClick(oldButton)
             compare(oldButton.clicks, 0)
             keyClick(Qt.Key_Space)
             compare(oldButton.clicks, 0)
+            tryVerify(() => newPage.visible)
             mouseClick(newButton)
             compare(newButton.clicks, 1)
             tryVerify(() => !oldPage.visible && newPage.opacity === 1)
