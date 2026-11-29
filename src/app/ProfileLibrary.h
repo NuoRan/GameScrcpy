@@ -131,7 +131,7 @@ public:
     Q_INVOKABLE QString exportName(const QString& id) const;
     Q_INVOKABLE QString nameOf(const QString& id) const;
     Q_INVOKABLE void reveal(const QString& id) const;
-    Q_INVOKABLE void openFolder() const;
+    Q_INVOKABLE QString openFolder() const;
     Q_INVOKABLE bool lastWriteBusy() const { return m_busy; }
     Q_INVOKABLE QString lastRenameProblem() const { return m_renameProblem; }
     Q_INVOKABLE QVariantMap migrationState(const QString& id) const;

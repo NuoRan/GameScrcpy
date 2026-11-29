@@ -45,6 +45,8 @@ Item {
             bench.notices = []
             bench.openFolderProblem = ""
             bench.openExternalProblem = ""
+            bench.revealedFiles = []
+            bench.revealFileProblem = ""
             root.tree.renaming = ""
             root.tree.renameProblem = ""
             const list = findChild(root.tree, "fileTree")
@@ -105,6 +107,28 @@ Item {
             bench.openExternalProblem = ""
             external.triggered()
             compare(bench.notices.length, 2)
+        }
+
+        function test_R12_aFileThatCannotBeShownInTheFolderSaysSo() {
+            bench.revealFileProblem = "The file library.ts is no longer there"
+            const list = findChild(root.tree, "fileTree")
+            const fileMenu = findChild(root.tree, "fileMenu")
+            mouseClick(list.itemAtIndex(0), 24, 10, Qt.RightButton)
+            tryCompare(fileMenu, "visible", true)
+            const reveal = findChild(fileMenu.contentItem, "fileMenuReveal")
+            verify(reveal !== null)
+            reveal.triggered()
+            tryVerify(() => bench.notices.length === 1)
+            compare(bench.notices[0].message, "The file library.ts is no longer there")
+            compare(bench.notices[0].tone, "bad")
+            compare(bench.revealedFiles, ["library.ts"])
+
+            tryCompare(fileMenu, "visible", false)
+            bench.revealFileProblem = ""
+            mouseClick(list.itemAtIndex(0), 24, 10, Qt.RightButton)
+            tryCompare(fileMenu, "visible", true)
+            findChild(fileMenu.contentItem, "fileMenuReveal").triggered()
+            compare(bench.notices.length, 1)
         }
 
         function test_R10_aRightClickOnAFileOpensOnlyItsMenu() {

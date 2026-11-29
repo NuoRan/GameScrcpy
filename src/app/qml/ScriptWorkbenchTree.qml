@@ -443,7 +443,11 @@ Item {
             iconName: "folder"
             text: qsTr("Show in folder")
             enabled: fileMenu.onDisk
-            onTriggered: tree.bench.revealFile(fileMenu.path)
+            onTriggered: {
+                const problem = tree.bench.revealFile(fileMenu.path)
+                if (problem !== "")
+                    tree.bench.notify(problem, "bad")
+            }
         }
 
         MenuItem {

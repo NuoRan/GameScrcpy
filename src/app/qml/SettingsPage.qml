@@ -1386,6 +1386,8 @@ Item {
                 }
 
                 ShortcutCard {
+                    id: shortcutAnyWindow
+
                     objectName: "shortcutAnyWindow"
                     title: qsTr("Any window")
                     iconName: "globe"
@@ -1396,6 +1398,8 @@ Item {
                 }
 
                 ShortcutCard {
+                    id: shortcutMirror
+
                     objectName: "shortcutMirror"
                     title: qsTr("Mirror window")
                     iconName: "monplay"

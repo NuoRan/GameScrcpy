@@ -11,6 +11,7 @@ QtObject {
     property var usage: ({})
     property var stats: ({})
     property string renameProblem: ""
+    property string openFolderProblem: ""
     property bool removeWorks: true
 
     function lastWriteBusy() {
@@ -68,5 +69,10 @@ QtObject {
 
     function setApp(id, app) {
         calls = calls.concat([{ call: "setApp", id: id, app: app }])
+    }
+
+    function openFolder() {
+        calls = calls.concat([{ call: "openFolder" }])
+        return openFolderProblem
     }
 }

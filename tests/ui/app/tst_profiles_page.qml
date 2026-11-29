@@ -40,6 +40,7 @@ Item {
             DeviceManager.mirrors = []
             ProfileLibrary.removeWorks = true
             ProfileLibrary.names = ({})
+            ProfileLibrary.openFolderProblem = ""
             Trash.lastProblem = ""
             Trash.lastProblemDetail = ""
             AppSettings.toursQuiet = false
@@ -137,6 +138,32 @@ Item {
             tryVerify(() => menu.opened)
             keyClick(Qt.Key_Escape)
             tryVerify(() => !menu.visible)
+        }
+
+        function test_R12_aProfilesFolderThatCannotBeOpenedSaysSo() {
+            const puzzle = test.twoCards()
+            ProfileLibrary.openFolderProblem = "The profiles folder could not be opened"
+            ProfileLibrary.calls = []
+            const told = []
+            test.page.notify.connect((message, tone) => told.push({ message: message, tone: tone }))
+            const menu = findChild(test.page, "profileMenu")
+            verify(menu !== null)
+            test.page.openMenu(puzzle.modelData, puzzle, Qt.point(8, 8))
+            tryVerify(() => menu.opened)
+            const item = findChild(menu.contentItem, "openProfilesFolder")
+            verify(item !== null)
+            item.triggered()
+            compare(ProfileLibrary.calls.filter(call => call.call === "openFolder").length, 1)
+            compare(told.length, 1)
+            compare(told[0].message, "The profiles folder could not be opened")
+            compare(told[0].tone, "warn")
+
+            tryVerify(() => !menu.opened)
+            ProfileLibrary.openFolderProblem = ""
+            test.page.openMenu(puzzle.modelData, puzzle, Qt.point(8, 8))
+            tryVerify(() => menu.opened)
+            item.triggered()
+            compare(told.length, 1)
         }
 
         function test_R12_searchingForNoProfileSaysSoAndClearsInOneClick() {
