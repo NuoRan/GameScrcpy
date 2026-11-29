@@ -70,7 +70,7 @@ Item {
                    "bottom edge " + (at.y + menu.height + menu.margins) + " of " + win.height)
         }
 
-        function test_R12_theFileRowMenuAskedToOpenWhileItClosesOpensAtTheNewSpot() {
+        function test_R12_theFileRowMenuAskedToOpenRightAfterItClosesOpensAtTheNewSpot() {
             test.addRows()
             const list = test.rows()
             const menu = findChild(test.page, "fileMenu")
@@ -84,7 +84,7 @@ Item {
             fuzzyCompare(menu.x, firstSpot.x, 0.5)
             fuzzyCompare(menu.y, firstSpot.y, 0.5)
             menu.close()
-            verify(menu.visible)
+            verify(!menu.visible)
             verify(!menu.opened)
             const secondSpot = second.mapToItem(test.page, 200, 10)
             mouseClick(second, 200, 10, Qt.RightButton)
@@ -93,7 +93,7 @@ Item {
             fuzzyCompare(menu.x, secondSpot.x, 0.5)
             fuzzyCompare(menu.y, secondSpot.y, 0.5)
             menu.close()
-            tryCompare(menu, "visible", false)
+            verify(!menu.visible)
         }
 
         function test_R12_pressingTheEmptyListOpensTheFolderMenuAtThePress() {

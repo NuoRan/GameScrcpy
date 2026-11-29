@@ -838,7 +838,7 @@ Item {
             tryVerify(() => !outer.visible)
         }
 
-        function test_R12_aMenuAskedToOpenWhileItClosesReopensAtTheNewPosition() {
+        function test_R12_aMenuAskedToOpenRightAfterItClosesOpensAtTheNewPosition() {
             const opened = createTemporaryQmlObject(
                 'import GameScrcpy.Controls\nMenu { MenuItem { text: "One" } MenuItem { text: "Two" } }', root)
             opened.openAt(root, 120, 140)
@@ -846,29 +846,29 @@ Item {
             fuzzyCompare(opened.x, 120, 0.5)
             fuzzyCompare(opened.y, 140, 0.5)
             opened.close()
-            verify(opened.visible)
+            verify(!opened.visible)
             verify(!opened.opened)
             opened.openAt(root, 300, 320)
             tryVerify(() => opened.opened)
             fuzzyCompare(opened.x, 300, 0.5)
             fuzzyCompare(opened.y, 320, 0.5)
             opened.close()
-            tryVerify(() => !opened.visible)
+            verify(!opened.visible)
         }
 
-        function test_R12_aMenuAskedToOpenAtTheCursorWhileItClosesComesBack() {
+        function test_R12_aMenuAskedToOpenAtTheCursorRightAfterItClosesComesBack() {
             const opened = createTemporaryQmlObject(
                 'import GameScrcpy.Controls\nMenu { MenuItem { text: "One" } }', root)
             opened.openAt(root, 120, 140)
             tryVerify(() => opened.opened)
             opened.close()
-            verify(opened.visible)
+            verify(!opened.visible)
             verify(!opened.opened)
             opened.openAtCursor()
             tryVerify(() => opened.opened)
             verify(opened.visible)
             opened.close()
-            tryVerify(() => !opened.visible)
+            verify(!opened.visible)
         }
 
         function test_R12_aMenuSurvivesBeingOpenedAndClosedRepeatedly() {
@@ -878,7 +878,7 @@ Item {
                 opened.openAt(root, 100 + 20 * round, 120 + 10 * round)
                 tryVerify(() => opened.opened)
                 opened.close()
-                verify(opened.visible)
+                verify(!opened.visible)
                 verify(!opened.opened)
             }
             opened.openAt(root, 200, 220)
@@ -886,10 +886,10 @@ Item {
             fuzzyCompare(opened.x, 200, 0.5)
             fuzzyCompare(opened.y, 220, 0.5)
             opened.close()
-            tryVerify(() => !opened.visible)
+            verify(!opened.visible)
         }
 
-        function test_R12_aMenuOpensFromItsOpenerWhenTheOpenerAsksWhileItCloses() {
+        function test_R12_aMenuOpensFromItsOpenerWhenTheOpenerAsksRightAfterItCloses() {
             const outer = createTemporaryQmlObject(
                 'import QtQuick\nimport GameScrcpy.Controls\n'
                 + 'Item { width: 200; height: 100; property alias opener: button; property alias popupMenu: menu; '
@@ -900,13 +900,30 @@ Item {
             keyClick(Qt.Key_F10)
             tryVerify(() => outer.popupMenu.opened)
             outer.popupMenu.close()
-            verify(outer.popupMenu.visible)
+            verify(!outer.popupMenu.visible)
             verify(!outer.popupMenu.opened)
             verify(outer.opener.activeFocus)
             keyClick(Qt.Key_F10)
             tryVerify(() => outer.popupMenu.opened)
             outer.popupMenu.close()
-            tryVerify(() => !outer.popupMenu.visible)
+            verify(!outer.popupMenu.visible)
+        }
+
+        function test_R12_aPressInsideAMenuThatHasJustClosedReachesWhatIsUnderIt() {
+            const host = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\n'
+                + 'Item { id: host; width: 300; height: 200; property alias menu: menu; property int presses: 0\n'
+                + 'TapHandler { acceptedButtons: Qt.RightButton; onTapped: host.presses += 1 }\n'
+                + 'Menu { id: menu; MenuItem { text: "One" } MenuItem { text: "Two" } } }', root)
+            host.menu.openAt(host, 40, 30)
+            tryVerify(() => host.menu.opened)
+            const inside = Qt.point(40 + host.menu.width / 2, 30 + host.menu.height / 2)
+            host.menu.close()
+            verify(!host.menu.visible)
+            mouseClick(host, inside.x, inside.y, Qt.RightButton)
+            tryCompare(host, "presses", 1)
+            verify(!host.menu.visible)
+            host.destroy()
         }
 
         function test_menuWidensToItsWidestItem() {
