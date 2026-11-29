@@ -15,6 +15,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -25,6 +26,7 @@ using gs::app::AppSettings;
 using gs::app::Commands;
 using gs::app::DeviceFacts;
 using gs::app::GlobalHotkeys;
+using gs::app::HotkeyRegistrar;
 using gs::app::hotkeyMouseButton;
 using gs::app::hotkeyVirtualKey;
 
@@ -124,6 +126,35 @@ DeviceFacts mirroringPhone()
     return facts;
 }
 
+class FakeRegistrar final : public HotkeyRegistrar
+{
+public:
+    struct Call {
+        int id = 0;
+        Qt::KeyboardModifiers modifiers;
+        std::uint32_t key = 0;
+    };
+
+    std::vector<Call> registered;
+    std::vector<int> unregistered;
+    std::vector<Call> held;
+
+    [[nodiscard]] Result registerHotkey(int id, Qt::KeyboardModifiers modifiers, std::uint32_t key) override
+    {
+        const Call call{id, modifiers, key};
+        const bool taken = std::ranges::any_of(held, [&call](const Call& other) {
+            return other.key == call.key && other.modifiers == call.modifiers;
+        });
+        if (taken) {
+            return Result::Taken;
+        }
+        registered.push_back(call);
+        return Result::Registered;
+    }
+
+    void unregisterHotkey(int id) override { unregistered.push_back(id); }
+};
+
 int callsFor(const FakeHost& host, const QString& prefix)
 {
     return static_cast<int>(std::ranges::count_if(host.calls, [&prefix](const QString& call) {
@@ -197,9 +228,12 @@ TEST_CASE("R12: a command made global is registered with its own shortcut, and u
     FakeHost host;
     host.list.push_back(mirroringPhone());
     Commands commands(host);
+    FakeRegistrar registrar;
     GlobalHotkeys hotkeys;
+    hotkeys.setRegistrar(&registrar);
     hotkeys.setCommands(&commands);
     CHECK(hotkeys.registeredCount() == 0);
+    CHECK(registrar.registered.empty());
 
     static_cast<void>(commands.setShortcut(QStringLiteral("mirror.record"), QStringLiteral("Ctrl+Alt+F9")));
     hotkeys.setGlobal(QStringLiteral("mirror.record"), true);
@@ -207,14 +241,23 @@ TEST_CASE("R12: a command made global is registered with its own shortcut, and u
     CHECK(hotkeys.registeredCount() == 1);
     CHECK(hotkeys.registeredKeyOf(QStringLiteral("mirror.record")) == VK_F9);
     CHECK(hotkeys.problemOf(QStringLiteral("mirror.record")).isEmpty());
+    REQUIRE(registrar.registered.size() == 1);
+    CHECK(registrar.registered.front().key == VK_F9);
+    CHECK(registrar.registered.front().modifiers == (Qt::ControlModifier | Qt::AltModifier));
+    const std::optional<int> id = hotkeys.registeredIdOf(QStringLiteral("mirror.record"));
+    REQUIRE(id.has_value());
+    CHECK(registrar.registered.front().id == *id);
 
     hotkeys.setGlobal(QStringLiteral("mirror.record"), false);
     CHECK_FALSE(hotkeys.isGlobal(QStringLiteral("mirror.record")));
     CHECK(hotkeys.registeredCount() == 0);
+    REQUIRE(registrar.unregistered.size() == 1);
+    CHECK(registrar.unregistered.front() == *id);
 
     hotkeys.setGlobal(QStringLiteral("device.screenshot"), true);
     CHECK_FALSE(hotkeys.isGlobal(QStringLiteral("device.screenshot")));
     CHECK(hotkeys.registeredCount() == 0);
+    CHECK(registrar.registered.size() == 1);
 }
 
 TEST_CASE("R12: changing a command's shortcut moves its global registration with it, without the settings page")
@@ -225,20 +268,60 @@ TEST_CASE("R12: changing a command's shortcut moves its global registration with
     FakeHost host;
     host.list.push_back(mirroringPhone());
     Commands commands(host);
+    FakeRegistrar registrar;
     GlobalHotkeys hotkeys;
+    hotkeys.setRegistrar(&registrar);
     hotkeys.setCommands(&commands);
 
     static_cast<void>(commands.setShortcut(QStringLiteral("device.keymap"), QStringLiteral("Ctrl+Alt+F8")));
     hotkeys.setGlobal(QStringLiteral("device.keymap"), true);
     REQUIRE(hotkeys.registeredKeyOf(QStringLiteral("device.keymap")) == VK_F8);
+    REQUIRE(registrar.registered.size() == 1);
+    CHECK(registrar.registered.front().key == VK_F8);
+    const std::optional<int> id = hotkeys.registeredIdOf(QStringLiteral("device.keymap"));
+    REQUIRE(id.has_value());
 
     static_cast<void>(commands.setShortcut(QStringLiteral("device.keymap"), QStringLiteral("Ctrl+Alt+F7")));
     CHECK(hotkeys.registeredKeyOf(QStringLiteral("device.keymap")) == VK_F7);
     CHECK(hotkeys.registeredCount() == 1);
+    REQUIRE(registrar.unregistered.size() == 1);
+    CHECK(registrar.unregistered.front() == *id);
+    REQUIRE(registrar.registered.size() == 2);
+    CHECK(registrar.registered.back().id == *id);
+    CHECK(registrar.registered.back().key == VK_F7);
 }
 
-TEST_CASE("R12: a key another program already holds is refused with that reason, and the row is clean once nothing "
-          "holds it")
+TEST_CASE("R12: a key the registrar reports as taken is shown with that reason, and the row is clean once it is free")
+{
+    const Application application;
+    const TemporaryDirectory directory;
+    AppSettings settings(directory.path());
+    FakeHost host;
+    host.list.push_back(mirroringPhone());
+    Commands commands(host);
+    FakeRegistrar registrar;
+    GlobalHotkeys hotkeys;
+    hotkeys.setRegistrar(&registrar);
+    hotkeys.setCommands(&commands);
+
+    static_cast<void>(commands.setShortcut(QStringLiteral("mirror.record"), QStringLiteral("Ctrl+Alt+F6")));
+    registrar.held.push_back({0, Qt::ControlModifier | Qt::AltModifier, VK_F6});
+    hotkeys.setGlobal(QStringLiteral("mirror.record"), true);
+    CHECK(hotkeys.registeredCount() == 0);
+    CHECK(registrar.registered.empty());
+    CHECK(hotkeys.problemOf(QStringLiteral("mirror.record")) ==
+          QStringLiteral("Another program is already using these keys"));
+
+    registrar.held.clear();
+    hotkeys.setGlobal(QStringLiteral("mirror.record"), false);
+    hotkeys.setGlobal(QStringLiteral("mirror.record"), true);
+    CHECK(hotkeys.registeredCount() == 1);
+    CHECK(hotkeys.problemOf(QStringLiteral("mirror.record")).isEmpty());
+    REQUIRE(registrar.registered.size() == 1);
+    CHECK(registrar.registered.front().key == VK_F6);
+}
+
+TEST_CASE("R12: a shortcut held by another registration is refused by the system registrar and accepted once released")
 {
     const Application application;
     const TemporaryDirectory directory;
@@ -249,17 +332,23 @@ TEST_CASE("R12: a key another program already holds is refused with that reason,
     GlobalHotkeys hotkeys;
     hotkeys.setCommands(&commands);
 
-    static_cast<void>(commands.setShortcut(QStringLiteral("mirror.record"), QStringLiteral("Ctrl+Alt+F6")));
-    REQUIRE(RegisterHotKey(nullptr, 0x7F02, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, VK_F6) != FALSE);
+    static_cast<void>(commands.setShortcut(QStringLiteral("mirror.record"), QStringLiteral("Ctrl+Alt+Shift+F13")));
+    constexpr int claimingId = 0x7F03;
+    const BOOL claimed = RegisterHotKey(nullptr, claimingId, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, VK_F13);
+    const DWORD claimError = GetLastError();
+    INFO("claiming Ctrl+Alt+Shift+F13 on this machine failed with " << claimError);
+    REQUIRE(claimed != FALSE);
+
     hotkeys.setGlobal(QStringLiteral("mirror.record"), true);
     CHECK(hotkeys.registeredCount() == 0);
     CHECK(hotkeys.problemOf(QStringLiteral("mirror.record")) ==
           QStringLiteral("Another program is already using these keys"));
 
-    UnregisterHotKey(nullptr, 0x7F02);
+    REQUIRE(UnregisterHotKey(nullptr, claimingId) != FALSE);
     hotkeys.setGlobal(QStringLiteral("mirror.record"), false);
     hotkeys.setGlobal(QStringLiteral("mirror.record"), true);
     CHECK(hotkeys.registeredCount() == 1);
+    CHECK(hotkeys.registeredKeyOf(QStringLiteral("mirror.record")) == VK_F13);
     CHECK(hotkeys.problemOf(QStringLiteral("mirror.record")).isEmpty());
     hotkeys.setGlobal(QStringLiteral("mirror.record"), false);
 }
@@ -272,15 +361,58 @@ TEST_CASE("R12: a mouse button as the command's shortcut keeps its row saying th
     FakeHost host;
     host.list.push_back(mirroringPhone());
     Commands commands(host);
+    FakeRegistrar registrar;
     GlobalHotkeys hotkeys;
+    hotkeys.setRegistrar(&registrar);
     hotkeys.setCommands(&commands);
 
     static_cast<void>(commands.setShortcut(QStringLiteral("device.profile.next"), QStringLiteral("Ctrl+MouseBack")));
     hotkeys.setGlobal(QStringLiteral("device.profile.next"), true);
     CHECK(hotkeys.registeredCount() == 0);
+    CHECK(registrar.registered.empty());
     CHECK(hotkeys.problemOf(QStringLiteral("device.profile.next")) ==
           QStringLiteral("Mouse buttons cannot be global shortcuts"));
     hotkeys.setGlobal(QStringLiteral("device.profile.next"), false);
+}
+
+TEST_CASE("R12: another registrar takes over every global command, and the previous one gives its registrations back")
+{
+    const Application application;
+    const TemporaryDirectory directory;
+    AppSettings settings(directory.path());
+    FakeHost host;
+    host.list.push_back(mirroringPhone());
+    Commands commands(host);
+    FakeRegistrar first;
+    FakeRegistrar second;
+    GlobalHotkeys hotkeys;
+    hotkeys.setRegistrar(&first);
+    hotkeys.setCommands(&commands);
+
+    static_cast<void>(commands.setShortcut(QStringLiteral("app.mainWindow"), QStringLiteral("Ctrl+Shift+F11")));
+    hotkeys.setGlobal(QStringLiteral("app.mainWindow"), true);
+    REQUIRE(first.registered.size() == 1);
+    const int id = first.registered.front().id;
+    CHECK(first.registered.front().key == VK_F11);
+    CHECK(first.registered.front().modifiers == (Qt::ControlModifier | Qt::ShiftModifier));
+    CHECK(first.unregistered.empty());
+
+    hotkeys.setRegistrar(&second);
+    CHECK(hotkeys.registeredCount() == 1);
+    REQUIRE(first.unregistered.size() == 1);
+    CHECK(first.unregistered.front() == id);
+    CHECK(first.registered.size() == 1);
+    REQUIRE(second.registered.size() == 1);
+    CHECK(second.registered.front().id == id);
+    CHECK(second.registered.front().key == VK_F11);
+    CHECK(second.registered.front().modifiers == (Qt::ControlModifier | Qt::ShiftModifier));
+    CHECK(second.unregistered.empty());
+
+    hotkeys.setGlobal(QStringLiteral("app.mainWindow"), false);
+    CHECK(hotkeys.registeredCount() == 0);
+    REQUIRE(second.unregistered.size() == 1);
+    CHECK(second.unregistered.front() == id);
+    CHECK(first.unregistered.size() == 1);
 }
 
 TEST_CASE("R12: one key press reaches the command once, and a hotkey id this program did not register is left alone")
@@ -291,7 +423,9 @@ TEST_CASE("R12: one key press reaches the command once, and a hotkey id this pro
     FakeHost host;
     host.list.push_back(mirroringPhone());
     Commands commands(host);
+    FakeRegistrar registrar;
     GlobalHotkeys hotkeys;
+    hotkeys.setRegistrar(&registrar);
     hotkeys.setCommands(&commands);
 
     static_cast<void>(commands.setShortcut(QStringLiteral("device.keymap"), QStringLiteral("Ctrl+Alt+F5")));
@@ -299,6 +433,10 @@ TEST_CASE("R12: one key press reaches the command once, and a hotkey id this pro
     REQUIRE(hotkeys.registeredCount() == 1);
     const std::optional<int> id = hotkeys.registeredIdOf(QStringLiteral("device.keymap"));
     REQUIRE(id.has_value());
+    REQUIRE(registrar.registered.size() == 1);
+    CHECK(registrar.registered.front().id == *id);
+    CHECK(registrar.registered.front().key == VK_F5);
+    CHECK(registrar.registered.front().modifiers == (Qt::ControlModifier | Qt::AltModifier));
 
     MSG press{};
     press.message = WM_HOTKEY;
