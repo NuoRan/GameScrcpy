@@ -2813,6 +2813,64 @@ Item {
             button.destroy()
         }
 
+        function test_R12_aHiddenTextButtonBuildsItsBackgroundOnlyWhenShown() {
+            const holder = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\n'
+                + 'Item { objectName: "hiddenHolder"; visible: false; width: 200; height: 80\n'
+                + '  Button { objectName: "hiddenButton"; x: 10; y: 10; text: "Apply" } }', root)
+            const button = findChild(holder, "hiddenButton")
+            const reference = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nButton { x: 10; y: 500; text: "Apply" }', root)
+            verify(button !== null)
+            compare(button.implicitWidth, reference.implicitWidth)
+            compare(button.implicitHeight, reference.implicitHeight)
+            const width = button.implicitWidth
+            const height = button.implicitHeight
+            compare(findChild(button, "face"), null)
+            compare(findChild(button, "edgeShadow"), null)
+            holder.visible = true
+            tryVerify(() => findChild(button, "face") !== null, 5000)
+            tryVerify(() => findChild(button, "edgeShadow") !== null, 5000)
+            const face = findChild(button, "face")
+            verify(face.visible)
+            compare(face.color, button.fill)
+            compare(button.implicitWidth, width)
+            compare(button.implicitHeight, height)
+            compare(button.implicitWidth, reference.implicitWidth)
+            compare(button.implicitHeight, reference.implicitHeight)
+            holder.destroy()
+            reference.destroy()
+        }
+
+        function test_R12_aHiddenIconButtonBuildsItsBackgroundOnlyWhenShown() {
+            const holder = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\n'
+                + 'Item { objectName: "hiddenHolder"; visible: false; width: 240; height: 80\n'
+                + '  Button { objectName: "hiddenButton"; x: 10; y: 10; text: "Open"; iconName: "folder" } }', root)
+            const button = findChild(holder, "hiddenButton")
+            const reference = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nButton { x: 10; y: 560; text: "Open"; iconName: "folder" }', root)
+            verify(button !== null)
+            compare(button.implicitWidth, reference.implicitWidth)
+            compare(button.implicitHeight, reference.implicitHeight)
+            const width = button.implicitWidth
+            const height = button.implicitHeight
+            compare(findChild(button, "face"), null)
+            compare(findChild(button, "edgeShadow"), null)
+            holder.visible = true
+            tryVerify(() => findChild(button, "face") !== null, 5000)
+            tryVerify(() => findChild(button, "edgeShadow") !== null, 5000)
+            const face = findChild(button, "face")
+            verify(face.visible)
+            compare(face.color, button.fill)
+            compare(button.implicitWidth, width)
+            compare(button.implicitHeight, height)
+            compare(button.implicitWidth, reference.implicitWidth)
+            compare(button.implicitHeight, reference.implicitHeight)
+            holder.destroy()
+            reference.destroy()
+        }
+
         function test_R12_anInfoButtonBuildsItsFocusRingOnlyWhenItHasFocus() {
             const info = createTemporaryQmlObject(
                 'import GameScrcpy.Controls\nInfoButton { x: 10; y: 420; title: "Info"; info: "More" }', root)

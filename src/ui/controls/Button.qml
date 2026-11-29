@@ -28,6 +28,7 @@ T.Button {
     property bool focusRingReached: false
     property bool keysReached: false
     property bool chevronReached: false
+    property bool backgroundReached: false
     readonly property bool tooltipWanted: control.toolTip !== "" && control.hovered && !control.down
     readonly property bool focusWanted: control.visualFocus || control.showFocus
     readonly property bool lit: (control.hovered || control.showHover) && control.enabled
@@ -73,6 +74,7 @@ T.Button {
     onFocusWantedChanged: if (focusWanted) control.focusRingReached = true
     onKeysChanged: if (keys.length > 0) control.keysReached = true
     onChevronChanged: if (chevron) control.chevronReached = true
+    onVisibleChanged: if (visible) control.backgroundReached = true
     Component.onCompleted: {
         if (busy)
             control.spinnerReached = true
@@ -84,6 +86,8 @@ T.Button {
             control.keysReached = true
         if (chevron)
             control.chevronReached = true
+        if (visible)
+            control.backgroundReached = true
     }
 
     implicitHeight: control.size
@@ -199,54 +203,62 @@ T.Button {
         implicitWidth: control.size
         implicitHeight: control.size
 
-        Shadows {
-            objectName: "edgeShadow"
+        Loader {
             anchors.fill: parent
-            visible: control.edged
-            radius: face.radius
-            specs: control.tone === "primary" ? Theme.glass.primaryShadow : Theme.glass.controlShadow
-        }
+            active: control.backgroundReached
+            sourceComponent: Item {
+                anchors.fill: parent
 
-        Rectangle {
-            objectName: "edgeRing"
-            anchors.fill: parent
-            anchors.margins: -Theme.size.stroke
-            visible: !Theme.dark && control.edged
-            radius: face.radius + Theme.size.stroke
-            topLeftRadius: control.joined === "end" ? 0 : radius
-            bottomLeftRadius: control.joined === "end" ? 0 : radius
-            topRightRadius: control.joined === "start" ? 0 : radius
-            bottomRightRadius: control.joined === "start" ? 0 : radius
-            color: "transparent"
-            border.width: Theme.size.stroke
-            border.color: Theme.glass.lightEdge
-        }
+                Shadows {
+                    objectName: "edgeShadow"
+                    anchors.fill: parent
+                    visible: control.edged
+                    radius: face.radius
+                    specs: control.tone === "primary" ? Theme.glass.primaryShadow : Theme.glass.controlShadow
+                }
 
-        Rectangle {
-            id: face
+                Rectangle {
+                    objectName: "edgeRing"
+                    anchors.fill: parent
+                    anchors.margins: -Theme.size.stroke
+                    visible: !Theme.dark && control.edged
+                    radius: face.radius + Theme.size.stroke
+                    topLeftRadius: control.joined === "end" ? 0 : radius
+                    bottomLeftRadius: control.joined === "end" ? 0 : radius
+                    topRightRadius: control.joined === "start" ? 0 : radius
+                    bottomRightRadius: control.joined === "start" ? 0 : radius
+                    color: "transparent"
+                    border.width: Theme.size.stroke
+                    border.color: Theme.glass.lightEdge
+                }
 
-            objectName: "face"
-            anchors.fill: parent
-            radius: control.cornerRadius
-            topLeftRadius: control.joined === "end" ? 0 : radius
-            bottomLeftRadius: control.joined === "end" ? 0 : radius
-            topRightRadius: control.joined === "start" ? 0 : radius
-            bottomRightRadius: control.joined === "start" ? 0 : radius
-            color: control.fill
+                Rectangle {
+                    id: face
 
-            Behavior on color {
-                ColorAnimation {
-                    duration: Theme.motion.fast
+                    objectName: "face"
+                    anchors.fill: parent
+                    radius: control.cornerRadius
+                    topLeftRadius: control.joined === "end" ? 0 : radius
+                    bottomLeftRadius: control.joined === "end" ? 0 : radius
+                    topRightRadius: control.joined === "start" ? 0 : radius
+                    bottomRightRadius: control.joined === "start" ? 0 : radius
+                    color: control.fill
+
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Theme.motion.fast
+                        }
+                    }
+                }
+
+                Glint {
+                    anchors.fill: parent
+                    visible: control.raised && color.a > 0
+                    radius: face.radius
+                    angleDegrees: Theme.glass.buttonGlintAngle
+                    reach: Theme.glass.buttonGlintReach
                 }
             }
-        }
-
-        Glint {
-            anchors.fill: parent
-            visible: control.raised && color.a > 0
-            radius: face.radius
-            angleDegrees: Theme.glass.buttonGlintAngle
-            reach: Theme.glass.buttonGlintReach
         }
 
         Loader {
@@ -255,7 +267,7 @@ T.Button {
             sourceComponent: FocusRing {
                 objectName: "focusRing"
                 visible: control.focusWanted
-                baseRadius: face.radius
+                baseRadius: control.cornerRadius
             }
         }
     }
