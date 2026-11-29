@@ -7,6 +7,13 @@ T.Menu {
 
     property string iconName
     property bool keyboardOpened: false
+    property bool closing: false
+    property Item focusOwner: null
+    property Item reopenParent: null
+    property point reopenPoint: Qt.point(0, 0)
+    property bool reopenPositioned: false
+    property bool reopenPending: false
+    property int reopenGeneration: 0
     readonly property bool cascaded: (control.parent as T.MenuItem)?.subMenu === control
     readonly property PopupFollower follower: PopupFollower {
         target: control
@@ -84,9 +91,78 @@ T.Menu {
         }
     }
 
+    function open() {
+        ++control.reopenGeneration
+        if (control.closing) {
+            control.reopenParent = null
+            control.reopenPositioned = false
+            control.reopenPending = true
+            return
+        }
+        control.reopenPending = false
+        control.visible = true
+    }
+
+    function openAt(parentItem, x, y) {
+        ++control.reopenGeneration
+        if (control.closing) {
+            control.reopenParent = parentItem
+            control.reopenPoint = Qt.point(x, y)
+            control.reopenPositioned = true
+            control.reopenPending = true
+            return
+        }
+        control.reopenPending = false
+        control.popup(parentItem, x, y)
+    }
+
+    function close() {
+        ++control.reopenGeneration
+        control.reopenPending = false
+        control.visible = false
+    }
+
     onAboutToShow: {
-        const focused = control.parent?.Window.activeFocusItem as T.Control
+        control.closing = false
+        const owner = control.parent ?? null
+        const ownerWindow = owner !== null ? owner.Window.window : null
+        const active = ownerWindow !== null ? ownerWindow.activeFocusItem : null
+        control.focusOwner = active
+        const focused = active as T.Control
         control.keyboardOpened = focused !== null && focused.visualFocus
+    }
+
+    onAboutToHide: {
+        control.closing = true
+        if (control.cascaded)
+            return
+        const owner = control.parent ?? null
+        const ownerWindow = owner !== null ? owner.Window.window : null
+        if (ownerWindow === null || control.focusOwner === null)
+            return
+        const active = ownerWindow.activeFocusItem
+        if (active !== null && active !== ownerWindow.contentItem)
+            return
+        control.focusOwner.forceActiveFocus(Qt.OtherFocusReason)
+    }
+
+    onClosed: {
+        control.closing = false
+        if (!control.reopenPending)
+            return
+        control.reopenPending = false
+        const positioned = control.reopenPositioned
+        const parentItem = control.reopenParent
+        const spot = control.reopenPoint
+        const generation = control.reopenGeneration
+        Qt.callLater(() => {
+            if (control === null || control.visible || generation !== control.reopenGeneration)
+                return
+            if (positioned)
+                control.popup(parentItem, spot.x, spot.y)
+            else
+                control.visible = true
+        })
     }
 
     onOpened: {
