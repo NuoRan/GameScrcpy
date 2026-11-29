@@ -66,10 +66,11 @@ Item {
     Item {
         id: shape
 
+        objectName: "frostShape"
         width: grabs.width
         height: grabs.height
         visible: false
-        layer.enabled: true
+        layer.enabled: frosted.active
 
         Rectangle {
             x: frosted.reach
@@ -91,7 +92,7 @@ Item {
         visible: frosted.active
         source: grabs
         autoPaddingEnabled: false
-        blurEnabled: true
+        blurEnabled: frosted.active
         blurMax: 64
         blur: frosted.strength
         saturation: frosted.saturation - 1

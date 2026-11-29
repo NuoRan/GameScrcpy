@@ -349,6 +349,96 @@ Item {
                                             cleanParent)
         }
 
+        function test_R12_aFrostedBuildsItsBlurOnlyWhenItIsActive() {
+            const holder = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\n'
+                                                    + 'Item { width: 120; height: 120; '
+                                                    + 'Rectangle { id: picture; objectName: "picture"; width: 120; height: 120; color: "#808080" } '
+                                                    + 'FrostSource { item: picture } '
+                                                    + 'Frosted { objectName: "glass"; visible: false; x: 10; y: 10; width: 60; height: 60 } }',
+                                                    cleanParent)
+            const glass = findChild(holder, "glass")
+            const blur = findChild(glass, "frostBlur")
+            verify(!blur.blurEnabled, "the hidden glass builds its blur")
+            const shape = findChild(glass, "frostShape")
+            verify(shape !== null, "the glass has no shape to mask with")
+            verify(!shape.layer.enabled, "the hidden glass enables its mask layer")
+            glass.visible = true
+            tryVerify(() => blur.blurEnabled, 5000)
+            verify(shape.layer.enabled, "the shown glass does not enable its mask layer")
+        }
+
+        function test_R12_aFrostedWithoutAVisibleSourceBuildsNoBlur() {
+            backdrop.frostSource = false
+            const glass = createTemporaryQmlObject('import GameScrcpy.Controls\n'
+                                                   + 'Frosted { objectName: "empty"; x: 10; y: 10; width: 60; height: 60 }',
+                                                   cleanParent)
+            const blur = findChild(glass, "frostBlur")
+            const shape = findChild(glass, "frostShape")
+            verify(!blur.blurEnabled, "the glass without a source builds its blur")
+            verify(!shape.layer.enabled, "the glass without a source enables its mask layer")
+            backdrop.frostSource = true
+            tryVerify(() => blur.blurEnabled, 5000)
+            verify(shape.layer.enabled, "the glass with a source does not enable its mask layer")
+        }
+
+        function test_R12_onlyAThickPanelBuildsTheFrosted() {
+            const card = createTemporaryQmlObject('import GameScrcpy.Controls\n'
+                                                  + 'GlassPanel { level: GlassPanel.Card; solid: false; width: 120; height: 80 }',
+                                                  cleanParent)
+            compare(findChild(card, "frostBlur"), null)
+            const island = createTemporaryQmlObject('import GameScrcpy.Controls\n'
+                                                    + 'GlassPanel { level: GlassPanel.Island; solid: false; width: 120; height: 80 }',
+                                                    cleanParent)
+            compare(findChild(island, "frostBlur"), null)
+            const thick = createTemporaryQmlObject('import GameScrcpy.Controls\n'
+                                                   + 'GlassPanel { level: GlassPanel.Thick; solid: false; width: 120; height: 80 }',
+                                                   cleanParent)
+            tryVerify(() => findChild(thick, "frostBlur") !== null, 5000, "a thick panel has no glass")
+            const bare = createTemporaryQmlObject('import GameScrcpy.Controls\n'
+                                                  + 'GlassPanel { level: GlassPanel.Thick; bare: true; solid: false; width: 120; height: 80 }',
+                                                  cleanParent)
+            compare(findChild(bare, "frostBlur"), null)
+            const solid = createTemporaryQmlObject('import GameScrcpy.Controls\n'
+                                                   + 'GlassPanel { level: GlassPanel.Thick; solid: true; width: 120; height: 80 }',
+                                                   cleanParent)
+            compare(findChild(solid, "frostBlur"), null)
+        }
+
+        function test_R12_aThickPanelInAHiddenParentKeepsTheBlurOffUntilItIsShown() {
+            const holder = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\n'
+                                                    + 'Item { objectName: "hiddenHolder"; visible: false; width: 120; height: 90; '
+                                                    + 'GlassPanel { objectName: "hiddenPanel"; anchors.fill: parent; '
+                                                    + 'level: GlassPanel.Thick; solid: false } }', cleanParent)
+            tryVerify(() => findChild(holder, "frostBlur") !== null, 5000,
+                      "a thick panel in a hidden parent has no glass")
+            const blur = findChild(holder, "frostBlur")
+            verify(!blur.blurEnabled, "the hidden panel builds its blur")
+            holder.visible = true
+            tryVerify(() => blur.blurEnabled, 5000)
+        }
+
+        function test_R12_aKeyHintBuildsGlassOnlyWhenItWantsIt() {
+            const plain = createTemporaryQmlObject('import GameScrcpy.Controls\nKeyHint { text: "W"; frosted: false }',
+                                                   cleanParent)
+            compare(findChild(plain, "frostBlur"), null)
+            const tiny = createTemporaryQmlObject('import GameScrcpy.Controls\nKeyHint { text: "W"; tiny: true }',
+                                                  cleanParent)
+            compare(findChild(tiny, "frostBlur"), null)
+            const glass = createTemporaryQmlObject('import GameScrcpy.Controls\nKeyHint { text: "W" }', cleanParent)
+            tryVerify(() => findChild(glass, "frostBlur") !== null, 5000, "a full key hint has no glass")
+        }
+
+        function test_R12_aStatusCapsuleBuildsGlassOnlyWhenItIsNotFlat() {
+            const flat = createTemporaryQmlObject('import GameScrcpy.Controls\n'
+                                                  + 'StatusCapsule { flat: true; framesPerSecond: 60; transport: "USB" }',
+                                                  cleanParent)
+            compare(findChild(flat, "frostBlur"), null)
+            const glass = createTemporaryQmlObject('import GameScrcpy.Controls\n'
+                                                   + 'StatusCapsule { framesPerSecond: 60; transport: "USB" }',
+                                                   cleanParent)
+            tryVerify(() => findChild(glass, "frostBlur") !== null, 5000, "a raised status capsule has no glass")
+        }
+
         function test_theThickTintAndTheScrimAreAtLeastAsOpaqueAsTheMockups_data() {
             return [{ tag: "dark", dark: true, thick: 0.9, scrim: 0.48 }, { tag: "light", dark: false, thick: 0.94, scrim: 0.22 }]
         }
