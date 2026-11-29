@@ -146,6 +146,7 @@ Item {
             overlay.contentsOpen = false
             loader.anchors.topMargin = 0
             loader.visible = true
+            pageField.focus = false
             test.actionDone = false
             test.placed = 0
             test.placedAtStart = -1
