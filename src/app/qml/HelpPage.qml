@@ -102,6 +102,7 @@ Item {
             page.apiOpen = true
         page.pendingTarget = null
         page.pendingAnchor = anchor
+        articleView.toTop()
         page.settleAnchor()
     }
 
@@ -130,10 +131,10 @@ Item {
         const target = page.pendingTarget
         if (target === null)
             return
-        if (target.height <= 0 || content.contentHeight <= 0 || !page.shownIn(target))
+        if (target.height <= 0 || articleView.contentHeight <= 0 || !page.shownIn(target))
             return
         page.pendingTarget = null
-        page.scrollTo(target)
+        articleView.showItem(target)
     }
 
     function shownIn(item: Item): bool {
@@ -152,12 +153,6 @@ Item {
     }
     onVisibleChanged: page.settleAnchor()
 
-    function scrollTo(item: Item) {
-        const point = item.mapToItem(column, 0, 0)
-        const room = Math.max(0, content.contentHeight - content.height)
-        content.contentY = Math.max(0, Math.min(room, column.y + point.y - Theme.space.md))
-    }
-
     function follow(link: string) {
         if (link.startsWith("help:"))
             page.open(link.slice(5))
@@ -171,18 +166,19 @@ Item {
 
     function track() {
         const sections = page.shown.sections ?? []
-        if (sections.length === 0 || articleView.faq)
+        const view = articleView
+        if (!page.reading || page.touring || view.faq || sections.length === 0)
             return
         let found = sections[0].anchor
-        const line = content.contentY + content.height * 0.3
-        for (const part of sections) {
-            const item = articleView.find(part.anchor)
-            if (item === null)
-                continue
-            if (item.mapToItem(column, 0, 0).y + column.y <= line)
-                found = part.anchor
+        const at = view.indexAt(view.pad + 1, view.contentY + view.height * 0.3)
+        if (at >= 0) {
+            for (const part of sections) {
+                const index = view.anchorIndex(part.anchor)
+                if (index >= 0 && index <= at)
+                    found = part.anchor
+            }
         }
-        if (content.contentY >= content.contentHeight - content.height - Theme.space.xs && content.contentY > 0)
+        if (view.contentY >= view.contentHeight - view.height - Theme.space.xs && view.contentY > 0)
             found = sections[sections.length - 1].anchor
         page.section = found
     }
@@ -451,6 +447,7 @@ Item {
     Flickable {
         id: content
 
+        visible: !page.reading || page.touring
         anchors.left: page.touring ? parent.left : sideNav.right
         anchors.right: parent.right
         anchors.top: parent.top
@@ -459,11 +456,6 @@ Item {
         contentHeight: column.y + column.implicitHeight + (page.touring ? Theme.size.pagePaddingV : Theme.space.x4)
         boundsBehavior: Flickable.StopAtBounds
         clip: true
-        onContentYChanged: page.track()
-        onContentHeightChanged: {
-            page.track()
-            page.settleAnchor()
-        }
 
         T.ScrollBar.vertical: ScrollBar {}
 
@@ -478,7 +470,7 @@ Item {
 
             Text {
                 objectName: "helpProblem"
-                visible: page.problem !== ""
+                visible: page.problem !== "" && (!page.reading || page.touring)
                 width: parent.width
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
@@ -500,17 +492,6 @@ Item {
                 onTourWanted: key => page.tourRequested(key)
             }
 
-            HelpArticle {
-                id: articleView
-
-                objectName: "helpArticleView"
-                visible: page.reading && page.current !== "tours"
-                width: parent.width
-                shown: page.shown
-                onLinkActivated: link => page.follow(link)
-                onAnchorRegistered: anchor => page.settleAnchor()
-            }
-
             HelpTours {
                 objectName: "helpToursView"
                 visible: page.current === "tours"
@@ -520,5 +501,27 @@ Item {
                 onHomeWanted: page.open("")
             }
         }
+    }
+
+    HelpArticle {
+        id: articleView
+
+        objectName: "helpArticleView"
+        anchors.left: sideNav.right
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        visible: page.reading && !page.touring
+        shown: page.shown
+        readable: page.readable
+        problem: page.problem
+        onLinkActivated: link => page.follow(link)
+        onAnchorRegistered: anchor => page.settleAnchor()
+        onContentYChanged: page.track()
+        onContentHeightChanged: {
+            page.track()
+            page.settleAnchor()
+        }
+        onHeightChanged: page.settleAnchor()
     }
 }

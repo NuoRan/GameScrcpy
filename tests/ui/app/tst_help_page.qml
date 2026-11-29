@@ -64,16 +64,27 @@ Item {
             }
         }
 
+        function view() {
+            return findChild(page, "helpArticleView")
+        }
+
         function heading(anchor) {
             const blocks = findChild(page, "helpBlocks")
             return blocks === null ? null : blocks.find(anchor)
         }
 
-        function scroller() {
-            let at = findChild(page, "helpArticleView")
-            while (at !== null && at.contentY === undefined)
-                at = at.parent
-            return at
+        function headerText(name) {
+            const list = view()
+            if (list === null || list.headerItem === null)
+                return null
+            return findChild(list.headerItem, name)
+        }
+
+        function nearTop(item) {
+            if (item === null || item === undefined)
+                return false
+            const y = item.mapToItem(page, 0, 0).y
+            return y >= 0 && y < page.height / 2
         }
 
         function init() {
@@ -116,61 +127,56 @@ Item {
             page.visible = false
             page.open("guide#late")
             page.visible = true
-            tryVerify(() => heading("late") !== null)
-            const late = heading("late")
-            tryVerify(() => {
-                const y = late.mapToItem(page, 0, 0).y
-                return y >= 0 && y < page.height / 2
-            })
+            tryVerify(() => nearTop(heading("late")))
             compare(page.section, "late")
         }
 
         function test_R12_aSectionOfTheShownArticleOpenedWhileHiddenIsScrolledToOnReturn() {
             page.open("guide")
-            tryVerify(() => heading("late") !== null)
-            const late = heading("late")
+            tryVerify(() => heading("first") !== null)
             waitForRendering(page)
             page.visible = false
             page.open("guide#late")
             wait(0)
             page.visible = true
-            tryVerify(() => {
-                const y = late.mapToItem(page, 0, 0).y
-                return y >= 0 && y < page.height / 2
-            })
+            tryVerify(() => nearTop(heading("late")))
             compare(page.section, "late")
         }
 
         function test_R12_returningToTheHelpPageKeepsWhereTheReaderWas() {
             page.open("guide")
-            tryVerify(() => heading("late") !== null)
+            tryVerify(() => heading("first") !== null)
             waitForRendering(page)
-            const view = scroller()
-            verify(view !== null)
-            view.contentY = view.contentHeight - view.height
-            const end = view.contentY
+            const list = view()
+            verify(list !== null)
+            list.contentY = list.contentHeight - list.height
+            const end = list.contentY
             verify(end > 0)
             page.visible = false
             wait(0)
             page.visible = true
             waitForRendering(page)
-            compare(view.contentY, end)
+            compare(list.contentY, end)
         }
 
         function test_R12_openingAnotherArticleWhileAnchorPendingKeepsPageQuiet() {
+            page.visible = false
             page.open("a#k")
             verify(page.pendingTarget !== null)
             page.open("b")
             verify(page.pendingTarget === null)
-            tryVerify(() => findChild(page, "helpTitle") !== null)
+            page.visible = true
+            tryVerify(() => headerText("helpTitle") !== null)
             compare(page.current, "b")
+            compare(view().shown.slug, "b")
         }
 
         function test_R12_switchingLanguageWhileAnchorPendingKeepsPageQuiet() {
+            page.visible = false
             page.open("a#k")
             verify(page.pendingTarget !== null)
             HelpLibrary.language = "xx"
-            tryVerify(() => findChild(page, "helpHeading") !== null && page.pendingTarget === null)
+            tryVerify(() => heading("j") !== null && page.pendingTarget === null)
             compare(page.current, "a")
         }
 
@@ -185,6 +191,45 @@ Item {
             HelpLibrary.query = "bee"
             const hits = page.nav.filter(entry => entry.kind === "article").map(entry => entry.slug)
             compare(hits.join(" "), "b")
+        }
+
+        function test_R12_aLongArticleBuildsOnlyTheBlocksNearTheViewport() {
+            HelpLibrary.articles = { guide: article(400), a: tabbed("en"), "a.xx": tabbed("xx"), b: plain() }
+            page.open("guide")
+            tryVerify(() => heading("first") !== null)
+            waitForRendering(page)
+            const list = view()
+            compare(list.count, 802)
+            let built = 0
+            for (let index = 0; index < list.count; ++index) {
+                if (list.itemAtIndex(index) !== null)
+                    built += 1
+            }
+            verify(built > 0, "nothing was built")
+            verify(built <= 60, "the article built " + built + " of 802 blocks")
+            verify(list.itemAtIndex(200) === null, "a block two screens down was built")
+        }
+
+        function test_R12_aSectionBeyondTheViewportCanBeReachedFromTheDirectory() {
+            HelpLibrary.articles = { guide: article(400), a: tabbed("en"), "a.xx": tabbed("xx"), b: plain() }
+            page.open("guide")
+            tryVerify(() => heading("first") !== null)
+            waitForRendering(page)
+            verify(page.nav.some(entry => entry.kind === "toc" && entry.anchor === "late"))
+            page.reveal("late")
+            tryVerify(() => nearTop(heading("late")))
+            compare(page.section, "late")
+        }
+
+        function test_R12_aSearchHitBeyondTheViewportOpensAtItsSection() {
+            HelpLibrary.articles = { guide: article(400), a: tabbed("en"), "a.xx": tabbed("xx"), b: plain() }
+            HelpLibrary.query = "late"
+            HelpLibrary.contents = [{ kind: "section", of: "guide", anchor: "late", title: "Late" }]
+            const hit = page.nav.find(entry => entry.kind === "section")
+            verify(hit !== undefined)
+            page.open(hit.of + "#" + hit.anchor)
+            tryVerify(() => nearTop(heading("late")))
+            compare(page.section, "late")
         }
     }
 }
