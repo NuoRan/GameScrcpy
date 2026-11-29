@@ -100,8 +100,8 @@ class Preview(private val ui: Ui) {
     }
 
     private companion object {
-        const val ART_WIDTH = 1600f
-        const val ART_HEIGHT = 720f
+        const val ART_WIDTH = 200f
+        const val ART_HEIGHT = 90f
         const val CURSOR_LEFT = 0.46f
         const val CURSOR_TOP = 0.34f
         const val FULL = 65535
@@ -109,12 +109,12 @@ class Preview(private val ui: Ui) {
         fun at(value: Float, size: Float): Int = (value / size * FULL).roundToInt()
 
         fun sampleHints(leftButton: String): List<HintItem> = listOf(
-            HintItem(KeyHintShape.RING, at(232f, ART_WIDTH), at(556f, ART_HEIGHT), at(196f, ART_WIDTH),
-                at(196f, ART_HEIGHT), ""),
-            HintItem(KeyHintShape.KEY, at(232f, ART_WIDTH), at(556f, ART_HEIGHT), 0, 0, "WASD"),
-            HintItem(KeyHintShape.TAP, at(1428f, ART_WIDTH), at(556f, ART_HEIGHT), 0, 0, leftButton),
-            HintItem(KeyHintShape.TAP, at(1322f, ART_WIDTH), at(462f, ART_HEIGHT), 0, 0, "F"),
-            HintItem(KeyHintShape.TAP, at(1292f, ART_WIDTH), at(628f, ART_HEIGHT), 0, 0, "R"),
+            HintItem(KeyHintShape.RING, at(29f, ART_WIDTH), at(69.5f, ART_HEIGHT), at(24.5f, ART_WIDTH),
+                at(24.5f, ART_HEIGHT), ""),
+            HintItem(KeyHintShape.KEY, at(29f, ART_WIDTH), at(69.5f, ART_HEIGHT), 0, 0, "WASD"),
+            HintItem(KeyHintShape.TAP, at(178.5f, ART_WIDTH), at(69.5f, ART_HEIGHT), 0, 0, leftButton),
+            HintItem(KeyHintShape.TAP, at(165.25f, ART_WIDTH), at(57.75f, ART_HEIGHT), 0, 0, "F"),
+            HintItem(KeyHintShape.TAP, at(161.5f, ART_WIDTH), at(78.5f, ART_HEIGHT), 0, 0, "R"),
         )
     }
 }
