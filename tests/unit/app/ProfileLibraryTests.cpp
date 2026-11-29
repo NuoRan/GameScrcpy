@@ -197,6 +197,29 @@ TEST_CASE("the profile library lists the profile files with their name and game 
     CHECK_FALSE(library.isProfileFile(QUrl(QStringLiteral("https://example.com/x.json"))));
 }
 
+TEST_CASE("a thumbnail marker carries what the hint needs to draw its control")
+{
+    const Application app;
+    QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    write(dir.filePath(QStringLiteral("wheel.json")), R"({"format":"gamescrcpy.profile","version":3,
+        "meta":{"name":"Wheel"},
+        "controls":[{"id":"wheel","type":"dial","radius":0.2,"cells":6,"firstDeg":30,
+                     "inputs":{"press":"KeyQ","look":"Mouse.Move"}}]})");
+    QStringList discarded;
+    const ProfileLibrary library(dir.path().toStdWString(), deleting(discarded));
+
+    const QVariantList entries = library.entries();
+    REQUIRE(entries.size() == 1);
+    const QVariantList markers = entries[0].toMap()[QStringLiteral("markers")].toList();
+    REQUIRE(markers.size() == 1);
+    const QVariantMap dial = markers[0].toMap();
+    CHECK(dial[QStringLiteral("type")].toString() == QStringLiteral("dial"));
+    CHECK(dial[QStringLiteral("cells")].toInt() == 6);
+    CHECK(dial[QStringLiteral("firstDeg")].toDouble() == 30.0);
+    CHECK(dial[QStringLiteral("rx")].toDouble() > 0.0);
+}
+
 TEST_CASE("R11: a profile file over the size limit is listed as too large, however far over it is")
 {
     const Application app;

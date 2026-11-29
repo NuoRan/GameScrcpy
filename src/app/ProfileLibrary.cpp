@@ -305,7 +305,9 @@ QVariantList markersOf(const input::Profile& profile, bool portrait)
                                    {QStringLiteral("x"), hint.center.x},
                                    {QStringLiteral("y"), hint.center.y},
                                    {QStringLiteral("rx"), hint.extent.x},
-                                   {QStringLiteral("ry"), hint.extent.y}});
+                                   {QStringLiteral("ry"), hint.extent.y},
+                                   {QStringLiteral("cells"), hint.cells},
+                                   {QStringLiteral("firstDeg"), hint.firstDeg}});
     }
     return markers;
 }

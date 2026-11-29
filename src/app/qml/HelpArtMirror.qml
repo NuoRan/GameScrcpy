@@ -230,26 +230,20 @@ Item {
                 scale: 0.84
             }
 
-            Rectangle {
+            ControlHint {
                 id: ring
 
-                x: 46
-                y: 150
-                width: 86
-                height: width
-                radius: width / 2
-                color: Theme.colors.keyHintRingFill
-                border.width: Theme.size.keyHintRing
-                border.color: Theme.colors.keyHintRing
-
-                KeyHint { square: true; text: "W"; anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.top }
-                KeyHint { square: true; text: "S"; anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.bottom }
-                KeyHint { square: true; text: "A"; anchors.horizontalCenter: parent.left; anchors.verticalCenter: parent.verticalCenter }
-                KeyHint { square: true; text: "D"; anchors.horizontalCenter: parent.right; anchors.verticalCenter: parent.verticalCenter }
+                x: 89
+                y: 193
+                type: "wasd"
+                rx: 43
+                ry: 43
+                keys: [{ slot: "up", text: "W" }, { slot: "left", text: "A" }, { slot: "down", text: "S" },
+                       { slot: "right", text: "D" }]
             }
 
-            KeyHint { x: 520; y: 150; shape: "tap"; text: "F" }
-            KeyHint { x: 466; y: 196; shape: "tap"; text: "R" }
+            ControlHint { x: 537; y: 167; type: "tap"; keys: [{ slot: "press", text: "F" }] }
+            ControlHint { x: 483; y: 213; type: "tap"; keys: [{ slot: "press", text: "R" }] }
 
             Crosshair {
                 x: (parent.width - width) / 2
@@ -277,8 +271,8 @@ Item {
 
         HelpMarker {
             number: 2
-            x: overviewWindow.x + ring.x - width - Theme.space.xs
-            y: overviewWindow.y + ring.y - height
+            x: overviewWindow.x + ring.x + ring.bounds.x - width - Theme.space.xs
+            y: overviewWindow.y + ring.y + ring.bounds.y - height
         }
 
         HelpMarker {

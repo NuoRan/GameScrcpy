@@ -60,9 +60,6 @@ QtObject {
     final readonly property color keyCap: "#9E12141A"
     final readonly property color keyCapEdge: "#38FFFFFF"
     final readonly property color joyEdge: "#47FFFFFF"
-    final readonly property color joyFill: "#0FFFFFFF"
-    final readonly property color joyFillEdge: "#05FFFFFF"
-    final readonly property color camZone: "#59FFFFFF"
     final readonly property color select: Qt.rgba(accent.r, accent.g, accent.b, 0.75)
     final readonly property color focusGlow: Qt.rgba(accent.r, accent.g, accent.b, 0.22)
     final readonly property color spinnerTrack: Qt.rgba(accent.r, accent.g, accent.b, 0.25)
@@ -167,7 +164,6 @@ QtObject {
     final readonly property var keyCapShadow: [shadow("#99000000", 0, 4, 10, -4)]
     final readonly property var hintShadow: shadow("#99000000", 0, 1, 3, 0)
     final readonly property var keyCapSelectedGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.7), 0, 0, 18, -2)]
-    final readonly property var joySelectedGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.6), 0, 0, 22, -4)]
     final readonly property var aiBubbleGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.55), 0, 0, 24, -6)]
     final readonly property var aiBubbleHoverGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.75), 0, 0, 34, -4)]
     final readonly property color previewDim: "#66000000"

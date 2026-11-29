@@ -104,61 +104,61 @@ Item {
                 color: Theme.colors.canvasDim
             }
 
-            Rectangle {
+            ControlHint {
                 id: ring
 
-                x: 28
-                y: 132
-                width: 82
-                height: width
-                radius: width / 2
-                color: Theme.colors.keyHintRingFill
-                border.width: Theme.size.keyHintRing
-                border.color: Theme.colors.keyHintRing
-
-                KeyHint { small: true; square: true; text: "W"; anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.top }
-                KeyHint { small: true; square: true; text: "S"; anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.bottom }
-                KeyHint { small: true; square: true; text: "A"; anchors.horizontalCenter: parent.left; anchors.verticalCenter: parent.verticalCenter }
-                KeyHint { small: true; square: true; text: "D"; anchors.horizontalCenter: parent.right; anchors.verticalCenter: parent.verticalCenter }
+                x: 69
+                y: 173
+                type: "wasd"
+                rx: 41
+                ry: 41
+                keys: [{ slot: "up", text: "W" }, { slot: "left", text: "A" }, { slot: "down", text: "S" },
+                       { slot: "right", text: "D" }]
             }
 
-            KeyHint {
+            ControlHint {
                 id: skillQ
 
-                x: 330
-                y: 178
-                shape: "aim"
-                text: "Q"
+                x: 347
+                y: 195
+                type: "skill"
+                rx: 30
+                ry: 30
+                keys: [{ slot: "press", text: "Q" }]
+                conflict: art.stage === "conflict"
             }
 
-            KeyHint {
-                x: 384
-                y: 150
-                shape: "aim"
-                text: "E"
+            ControlHint {
+                x: 404
+                y: 163
+                type: "skill"
+                rx: 30
+                ry: 30
+                keys: [{ slot: "press", text: "E" }]
             }
 
-            KeyHint {
+            ControlHint {
                 id: skillR
 
-                x: 392
-                y: 202
-                shape: "tap"
-                text: art.stage === "conflict" ? "Q" : "R"
+                x: 420
+                y: 222
+                type: "tap"
+                keys: [{ slot: "press", text: art.stage === "conflict" ? "Q" : "R" }]
+                conflict: art.stage === "conflict"
             }
 
             Repeater {
                 model: art.stage === "conflict" ? [skillQ, skillR] : []
 
                 delegate: Rectangle {
-                    required property Item modelData
+                    required property ControlHint modelData
 
-                    x: modelData.x - Theme.space.xs
-                    y: modelData.y - Theme.space.xs
-                    width: modelData.width + 2 * Theme.space.xs
-                    height: modelData.height + 2 * Theme.space.xs
-                    radius: height / 2
-                    color: "transparent"
+                    x: modelData.x + modelData.bounds.x - Theme.space.xs
+                    y: modelData.y + modelData.bounds.y - Theme.space.xs
+                    width: modelData.bounds.width + 2 * Theme.space.xs
+                    height: modelData.bounds.height + 2 * Theme.space.xs
+                    radius: Math.min(width, height) / 2
+                    color: Theme.alpha(Theme.colors.danger, 0.18)
                     border.width: Theme.size.focusRing
                     border.color: Theme.colors.danger
                 }
@@ -176,15 +176,15 @@ Item {
                 border.color: Theme.colors.accentLine
             }
 
-            KeyHint {
+            ControlHint {
                 id: placed
 
-                x: art.drop.x - width / 2
-                y: art.drop.y - height / 2
+                x: art.drop.x
+                y: art.drop.y
                 visible: art.stage === "capture" || art.stage === "overview" || art.stage === "try"
-                shape: "tap"
-                text: art.stage === "capture" ? "" : "J"
-                iconName: art.stage === "capture" ? "keyboard" : ""
+                type: "tap"
+                keys: [{ slot: "press", text: art.stage === "capture" ? "?" : "J" }]
+                keyless: art.stage === "capture"
                 selected: art.stage === "capture"
             }
 
@@ -193,7 +193,7 @@ Item {
 
                 visible: art.stage === "capture"
                 x: art.drop.x - width / 2
-                y: placed.y + placed.height + Theme.space.sm
+                y: placed.y + placed.bounds.y + placed.bounds.height + Theme.space.sm
                 width: captureColumn.implicitWidth + 2 * Theme.space.md
                 height: captureColumn.implicitHeight + 2 * Theme.space.sm + Theme.space.xxs
                 radius: Theme.radius.lg
@@ -517,8 +517,8 @@ Item {
     HelpMarker {
         visible: art.stage === "overview"
         number: 2
-        x: window.x + ring.x + ring.width
-        y: window.y + art.barHeight + ring.y - height
+        x: window.x + ring.x + ring.bounds.x + ring.bounds.width
+        y: window.y + art.barHeight + ring.y + ring.bounds.y - height
     }
 
     HelpMarker {

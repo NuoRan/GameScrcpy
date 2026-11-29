@@ -30,7 +30,6 @@ qt_add_qml_module(gs_ui_controls
         Ambience.js
         Badge.qml
         Button.qml
-        CameraZone.qml
         Card.qml
         Checkbox.qml
         ChoiceCard.qml
@@ -54,7 +53,6 @@ qt_add_qml_module(gs_ui_controls
         HintPaths.js
         InfoButton.qml
         InlineAlert.qml
-        JoystickRing.qml
         Keycap.qml
         KeyCaptureField.qml
         KeyHint.qml

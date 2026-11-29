@@ -126,4 +126,6 @@ QtObject {
     final readonly property real backTop: 0.5
     final readonly property real wheelReach: 2.5
     final readonly property real wheelArrow: 2.4
+
+    final readonly property real thumbScale: 0.5
 }

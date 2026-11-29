@@ -149,35 +149,33 @@ Item {
             anchors.margins: Theme.size.stroke
             radius: Theme.radius.lg
 
-            Rectangle {
-                x: parent.width * 0.06
-                y: parent.height * 0.42
-                width: parent.height * 0.42
-                height: width
-                radius: width / 2
-                color: Theme.colors.keyHintRingFill
-                border.width: Theme.size.keyHintRing
-                border.color: Theme.colors.keyHintRing
+            ControlHint {
+                id: stick
 
-                KeyHint { small: true; square: true; text: "W"; anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.top }
-                KeyHint { small: true; square: true; text: "S"; anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.bottom }
-                KeyHint { small: true; square: true; text: "A"; anchors.horizontalCenter: parent.left; anchors.verticalCenter: parent.verticalCenter }
-                KeyHint { small: true; square: true; text: "D"; anchors.horizontalCenter: parent.right; anchors.verticalCenter: parent.verticalCenter }
+                x: parent.width * 0.06 + parent.height * 0.21
+                y: parent.height * 0.63
+                scale: 0.76
+                type: "wasd"
+                rx: parent.height * 0.21 / stick.scale
+                ry: stick.rx
+                keys: [{ slot: "up", text: "W" }, { slot: "left", text: "A" }, { slot: "down", text: "S" },
+                       { slot: "right", text: "D" }]
             }
 
-            KeyHint {
-                x: parent.width * 0.78
-                y: parent.height * 0.5
-                small: true
-                text: "J"
-                tagIcon: "plus"
+            ControlHint {
+                x: parent.width * 0.78 + Theme.size.keyCapSmall / 2
+                y: parent.height * 0.5 + Theme.size.keyCapSmall / 2
+                scale: 0.76
+                type: "tap"
+                keys: [{ slot: "press", text: "J" }]
             }
 
-            KeyHint {
-                x: parent.width * 0.62
-                y: parent.height * 0.18
-                small: true
-                iconName: "crosshair"
+            ControlHint {
+                x: parent.width * 0.62 + Theme.size.keyCapSmall / 2
+                y: parent.height * 0.18 + Theme.size.keyCapSmall / 2
+                scale: 0.76
+                type: "camera"
+                keys: [{ slot: "lockKey", text: "`" }]
             }
         }
 

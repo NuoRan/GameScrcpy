@@ -137,28 +137,23 @@ Item {
             width: 250
             height: 148
 
-            Rectangle {
-                x: 18
-                y: 66
-                width: 56
-                height: width
-                radius: width / 2
-                color: Theme.colors.keyHintRingFill
-                border.width: Theme.size.keyHintRing
-                border.color: Theme.colors.keyHintRing
-
-                KeyHint { small: true; square: true; text: "W"; anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.top }
-                KeyHint { small: true; square: true; text: "S"; anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.bottom }
-                KeyHint { small: true; square: true; text: "A"; anchors.horizontalCenter: parent.left; anchors.verticalCenter: parent.verticalCenter }
-                KeyHint { small: true; square: true; text: "D"; anchors.horizontalCenter: parent.right; anchors.verticalCenter: parent.verticalCenter }
+            ControlHint {
+                x: 46
+                y: 94
+                scale: 0.65
+                type: "wasd"
+                rx: 43
+                ry: 43
+                keys: [{ slot: "up", text: "W" }, { slot: "left", text: "A" }, { slot: "down", text: "S" },
+                       { slot: "right", text: "D" }]
             }
 
-            KeyHint {
-                x: 186
-                y: 62
-                small: true
-                shape: "tap"
-                text: "F"
+            ControlHint {
+                x: 199
+                y: 75
+                scale: 0.76
+                type: "tap"
+                keys: [{ slot: "press", text: "F" }]
             }
 
             StatusCapsule {

@@ -27,6 +27,7 @@ Item {
     property bool conflict: false
     property color conflictTone: Theme.colors.danger
     property bool logic: false
+    property bool shaded: true
 
     readonly property Drawing drawing: body.item as Drawing
     readonly property rect bounds: hint.drawing !== null ? hint.drawing.bounds : Qt.rect(0, 0, 0, 0)
@@ -286,7 +287,7 @@ Item {
         y: Math.floor(canvas.paint.y) - canvas.margin
         width: Math.ceil(canvas.paint.x + canvas.paint.width) + canvas.margin - canvas.x
         height: Math.ceil(canvas.paint.y + canvas.paint.height) + canvas.margin - canvas.y
-        layer.enabled: true
+        layer.enabled: hint.shaded
         layer.smooth: false
         layer.effect: MultiEffect {
             autoPaddingEnabled: false

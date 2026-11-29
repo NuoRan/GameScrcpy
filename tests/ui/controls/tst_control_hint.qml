@@ -60,6 +60,14 @@ Item {
             }
         }
 
+        function test_everyTypeDrawsWithoutKeysForThumbnails() {
+            for (const type of testCase.types) {
+                const hint = testCase.make({ type: type, rx: 40, ry: 40, shaded: false })
+                verify(hint.bounds.width > 0 && hint.bounds.height > 0, type)
+                compare(testCase.keyItems(hint).filter(key => key.label !== "").length, 0, type)
+            }
+        }
+
         function test_theStickLettersCarryTheirSlots() {
             const hint = testCase.make({ type: "wasd", rx: 40, ry: 40,
                                          keys: [{ slot: "up", text: "W" }, { slot: "left", text: "A" },

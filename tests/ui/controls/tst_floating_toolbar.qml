@@ -263,6 +263,14 @@ Item {
             verify(marker !== null)
             compare(marker.x, preview.width / 2)
             compare(marker.y, preview.height / 4)
+            const markers = Array.from(marker.parent.children).filter(child => child.objectName === "marker")
+            compare(markers.length, 2)
+            const stick = markers[1].children[0]
+            compare(stick.type, "wasd")
+            compare(stick.scale, Theme.hint.thumbScale)
+            verify(!stick.shaded)
+            compare(stick.rx * stick.scale, 0.1 * preview.width)
+            compare(stick.ry * stick.scale, 0.15 * preview.height)
             preview.portrait = true
             compare(preview.implicitWidth, Theme.size.previewPortrait)
         }
