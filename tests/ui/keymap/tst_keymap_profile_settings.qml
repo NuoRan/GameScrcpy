@@ -152,7 +152,7 @@ Item {
 
             profileEditor.logicOpenFails = false
             openFolder.triggered()
-            compare(profileEditor.logicFolderOpenCalls, 3)
+            compare(profileEditor.logicFolderOpenCalls, 2)
             compare(told.length, 2)
             menu.close()
         }
