@@ -5,11 +5,15 @@ import GameScrcpy.Theme
 Item {
     id: root
 
+    width: 700
+    height: 640
+
+    readonly property real wideWindowWidth: 700
+    readonly property real narrowWindowWidth: 288
+
+    property real windowWidth: root.wideWindowWidth
     property var component: null
     property var panel: null
-
-    width: 288
-    height: 640
 
     Component.onCompleted: root.component = Qt.createComponent(Qt.resolvedUrl("../../../src/app/qml/WidgetLibrary.qml"))
 
@@ -20,11 +24,11 @@ Item {
         function init() {
             failOnWarning(/.?/)
             compare(root.component.status, Component.Ready, root.component.errorString())
-            root.width = 288
+            root.windowWidth = root.wideWindowWidth
             root.panel = root.component.createObject(root, {
                 x: 0,
                 y: Theme.space.x4,
-                windowWidth: root.width,
+                windowWidth: root.windowWidth,
                 wantedLeft: 200,
                 most: root.height - Theme.space.x4 - Theme.space.lg,
                 catalog: [
@@ -64,7 +68,7 @@ Item {
         }
 
         function place() {
-            root.panel.windowWidth = root.width
+            root.panel.windowWidth = root.windowWidth
             root.panel.x = root.panel.placedLeft
         }
 
@@ -123,14 +127,16 @@ Item {
 
         function test_R12_aNarrowWindowShrinksTheLibraryIntoTheWindow() {
             const panel = root.panel
+            root.windowWidth = root.narrowWindowWidth
+            place()
             openPanel()
             tryVerify(() => Math.abs(panel.width - 256) < 0.5)
             compare(panel.availableWidth, 220)
-            compare(panel.placedLeft + panel.width + Theme.space.lg, root.width)
+            compare(panel.placedLeft + panel.width + Theme.space.lg, root.windowWidth)
             const at = panel.contentItem.mapToItem(null, 0, 0)
             const far = panel.contentItem.mapToItem(null, panel.availableWidth, panel.availableHeight)
             verify(at.x >= Theme.space.lg - 0.5)
-            verify(far.x <= root.width - Theme.space.lg + 0.5)
+            verify(far.x <= root.windowWidth - Theme.space.lg + 0.5)
             verify(at.x >= 0)
             verify(at.y >= 0)
             verify(far.y <= root.height + 0.5)
@@ -140,6 +146,8 @@ Item {
 
         function test_R12_theWidgetGridUsesOnlyTheColumnsThatFit() {
             const panel = root.panel
+            root.windowWidth = root.narrowWindowWidth
+            place()
             openPanel()
             tryVerify(() => Math.abs(panel.width - 256) < 0.5)
             compare(panel.columns, 3)
@@ -158,6 +166,8 @@ Item {
 
         function test_R12_theSearchRowStacksInsteadOfOverlapping() {
             const panel = root.panel
+            root.windowWidth = root.narrowWindowWidth
+            place()
             openPanel()
             tryVerify(() => Math.abs(panel.width - 256) < 0.5)
             const search = one("widgetSearch")
@@ -173,6 +183,8 @@ Item {
 
         function test_R12_theFooterControlsStayApartInsideTheLibrary() {
             const panel = root.panel
+            root.windowWidth = root.narrowWindowWidth
+            place()
             openPanel()
             tryVerify(() => Math.abs(panel.width - 256) < 0.5)
             const pin = one("pinToolbar")
@@ -204,13 +216,12 @@ Item {
 
         function test_R12_aWideWindowKeepsTheDesignWidthAndTheSingleLineFooter() {
             const panel = root.panel
-            root.width = 700
             place()
             openPanel()
             tryVerify(() => Math.abs(panel.width - 620) < 0.5)
             compare(panel.implicitWidth, 620)
             compare(panel.availableWidth, 584)
-            compare(panel.placedLeft + panel.width + Theme.space.lg, root.width)
+            compare(panel.placedLeft + panel.width + Theme.space.lg, root.windowWidth)
             compare(panel.columns, 7)
             fuzzyCompare(panel.tileWidth, (panel.availableWidth - 6 * Theme.space.sm) / 7, 0.01)
             const pin = one("pinToolbar")
@@ -233,21 +244,20 @@ Item {
 
         function test_R12_goingBackToTheNarrowWindowShrinksAgain() {
             const panel = root.panel
-            root.width = 700
             place()
             openPanel()
             tryVerify(() => Math.abs(panel.width - 620) < 0.5)
             panel.close()
             tryVerify(() => !panel.visible)
-            root.width = 288
+            root.windowWidth = root.narrowWindowWidth
             place()
             openPanel()
             tryVerify(() => Math.abs(panel.width - 256) < 0.5)
             compare(panel.availableWidth, 220)
             compare(panel.columns, 3)
-            compare(panel.placedLeft + panel.width + Theme.space.lg, root.width)
+            compare(panel.placedLeft + panel.width + Theme.space.lg, root.windowWidth)
             const far = panel.contentItem.mapToItem(null, panel.availableWidth, panel.availableHeight)
-            verify(far.x <= root.width - Theme.space.lg + 0.5)
+            verify(far.x <= root.windowWidth - Theme.space.lg + 0.5)
             const reset = one("resetWidgets")
             verifyInsideContent(reset)
         }
