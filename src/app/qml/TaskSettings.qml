@@ -663,6 +663,7 @@ Item {
             Menu {
                 id: moreMenu
 
+                objectName: "taskDetailMenu"
                 x: moreButton.width - width
                 y: -height - Theme.space.xs
 
