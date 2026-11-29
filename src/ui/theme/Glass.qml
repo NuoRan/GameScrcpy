@@ -165,6 +165,7 @@ QtObject {
         : [shadow("#611E243C", 0, 30, 70, -24), shadow("#331E243C", 0, 8, 24, -12)]
     final readonly property var nodeShadow: dark ? [shadow("#99000000", 0, 14, 30, -12)] : [shadow("#4D1E243C", 0, 10, 24, -14)]
     final readonly property var keyCapShadow: [shadow("#99000000", 0, 4, 10, -4)]
+    final readonly property var hintShadow: shadow("#99000000", 0, 1, 3, 0)
     final readonly property var keyCapSelectedGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.7), 0, 0, 18, -2)]
     final readonly property var joySelectedGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.6), 0, 0, 22, -4)]
     final readonly property var aiBubbleGlow: [shadow(Qt.rgba(accent.r, accent.g, accent.b, 0.55), 0, 0, 24, -6)]

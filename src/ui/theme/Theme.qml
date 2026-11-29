@@ -90,6 +90,7 @@ QtObject {
     final readonly property Size size: Size {}
     final readonly property Spacing space: Spacing {}
     final readonly property Radius radius: Radius {}
+    final readonly property HintGeometry hint: HintGeometry {}
     final readonly property Motion motion: Motion {
         reduced: theme.reducedMotion
     }

@@ -63,6 +63,23 @@ QtObject {
     final readonly property color keyHintText: overrides.keyHintText ?? "#FFFFFF"
     final readonly property color keyHintRing: overrides.keyHintRing ?? "#47FFFFFF"
     final readonly property color keyHintRingFill: overrides.keyHintRingFill ?? "#0FFFFFFF"
+    final readonly property color keyHintFace: overrides.keyHintFace ?? "#A812141A"
+    final readonly property color keyHintEdge: overrides.keyHintEdge ?? "#4DFFFFFF"
+    final readonly property color keyHintInk: overrides.keyHintInk ?? "#F2FFFFFF"
+    final readonly property color keyHintHalo: overrides.keyHintHalo ?? "#73000000"
+    final readonly property color keyHintBold: overrides.keyHintBold ?? "#E6FFFFFF"
+    final readonly property color keyHintEcho: overrides.keyHintEcho ?? "#7AFFFFFF"
+    final readonly property color keyHintRim: overrides.keyHintRim ?? "#6BFFFFFF"
+    final readonly property color keyHintGhost: overrides.keyHintGhost ?? "#5912141A"
+    final readonly property color keyHintBase: overrides.keyHintBase ?? "#4712141A"
+    final readonly property color keyHintCell: overrides.keyHintCell ?? "#6B12141A"
+    final readonly property color keyHintFaint: overrides.keyHintFaint ?? "#57FFFFFF"
+    final readonly property color keyHintLink: overrides.keyHintLink ?? "#99FFFFFF"
+    final readonly property color keyHintGleam: overrides.keyHintGleam ?? "#29FFFFFF"
+    final readonly property color keyHintPupil: overrides.keyHintPupil ?? "#EB12141A"
+    final readonly property color keyHintShade: overrides.keyHintShade ?? "#80000000"
+    final readonly property color keyHintZone: overrides.keyHintZone ?? "#0AFFFFFF"
+    final readonly property color keyHintAim: overrides.keyHintAim ?? Qt.rgba(accent.r, accent.g, accent.b, 0.07)
     final readonly property color grip: overrides.grip ?? "#59FFFFFF"
     final readonly property color bpCanvas: overrides.bpCanvas ?? (dark ? "#0D0F13" : "#EEF0F4")
     final readonly property color bpGrid: overrides.bpGrid ?? (dark ? "#0EFFFFFF" : "#14141E32")

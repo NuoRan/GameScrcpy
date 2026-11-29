@@ -37,6 +37,7 @@ qt_add_qml_module(gs_ui_controls
         Chip.qml
         CodeField.qml
         ConnectionStepper.qml
+        ControlHint.qml
         ContentPanel.qml
         Dialog.qml
         EdgeGlow.qml
@@ -47,6 +48,10 @@ qt_add_qml_module(gs_ui_controls
         Frosted.qml
         GlassPanel.qml
         Glint.qml
+        HintDisc.qml
+        HintLabel.qml
+        HintMouse.qml
+        HintPaths.js
         InfoButton.qml
         InlineAlert.qml
         JoystickRing.qml

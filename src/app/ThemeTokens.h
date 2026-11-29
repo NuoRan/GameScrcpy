@@ -5,7 +5,7 @@
 
 namespace gs::app {
 
-inline constexpr std::array<std::string_view, 101> kThemeTokenNames{
+inline constexpr std::array<std::string_view, 118> kThemeTokenNames{
     "bgBase",       "bgRaised",      "bgOverlay",     "bgElevated",    "bgSunken",     "bgFrosted",
     "bgCode",       "bgEditor",
     "strokeSubtle", "strokeDefault", "strokeStrong",  "stateHover",    "statePress",   "stateSelected",
@@ -14,7 +14,10 @@ inline constexpr std::array<std::string_view, 101> kThemeTokenNames{
     "canvasDim",    "videoBackdrop", "success",      "warning",       "danger",        "info",          "successText",  "warningText",
     "dangerText",   "infoText",      "successSubtle", "warningSubtle", "dangerSubtle", "infoSubtle",
     "dangerLine",   "warningLine",   "accentRing",    "accentEdge",    "accentHalo",   "accentClear",  "keyHintFill",
-    "keyHintStroke", "keyHintText",  "keyHintRing",   "keyHintRingFill", "grip",
+    "keyHintStroke", "keyHintText",  "keyHintRing",   "keyHintRingFill", "keyHintFace", "keyHintEdge",
+    "keyHintInk",   "keyHintHalo",   "keyHintBold",   "keyHintEcho",   "keyHintRim",   "keyHintGhost",
+    "keyHintBase",  "keyHintCell",   "keyHintFaint",  "keyHintLink",   "keyHintGleam", "keyHintPupil",
+    "keyHintShade", "keyHintZone",   "keyHintAim",    "grip",
     "bpCanvas",     "bpGrid",        "bpNode",        "bpNodeStroke",  "bpChip",
     "bpEventTint",  "bpEventInk",    "bpActionTint",  "bpActionInk",   "bpWaitTint",   "bpWaitInk",
     "bpVisionTint", "bpVisionInk",   "bpFlowTint",    "bpFlowInk",     "bpCustomTint", "bpCustomInk",

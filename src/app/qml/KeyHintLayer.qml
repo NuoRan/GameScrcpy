@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
 import GameScrcpy.Theme
-import GameScrcpy.Icons
 import GameScrcpy.Controls
 
 Item {
@@ -61,14 +60,6 @@ Item {
         return palette[Math.max(0, group) % palette.length]
     }
 
-    function textOf(key: var): string {
-        return key.glyph ? (key.prefix ?? "") : key.text
-    }
-
-    function glyphOf(key: var): string {
-        return key.glyph ?? ""
-    }
-
     function isStick(type: string): bool {
         return type === "wasd" || type === "rightWalk" || type === "padStick"
     }
@@ -116,43 +107,28 @@ Item {
         readonly property string type: modelData.type
         readonly property int flash: modelData.flash ?? 0
         readonly property bool stick: hintLayer.isStick(type)
-        readonly property bool dial: type === "dial"
         readonly property bool chosen: hintLayer.marks && hintLayer.selectedOf(modelData)
         readonly property bool clashing: hintLayer.marks && modelData.conflict === true
-        readonly property var keys: modelData.keys
-        readonly property var directions: keys.filter(key => ["up", "down", "left", "right"].indexOf(key.slot) >= 0)
-        readonly property var extras: keys.filter(key => ["up", "down", "left", "right"].indexOf(key.slot) < 0)
-        readonly property bool custom: (modelData.component ?? "") !== ""
-        readonly property string customIcon: custom ? (modelData.missing === true ? "alert" : modelData.icon ?? "")
-                                                    : type === "tempCursor" ? "pointer"
-                                                    : type === "actionWheel" ? "wheel"
-                                                    : type === "camera" || type === "padCamera" || type === "freeLook" ? "eye"
-                                                    : ""
-        readonly property var places: custom || type === "multiPress" || (type === "actionWheel" && hintLayer.marks)
-                                      ? (modelData.points ?? []).map(point => Qt.point(point.x - modelData.x,
-                                                                                         point.y - modelData.y))
-                                      : []
-        readonly property Item frame: stick || dial ? ring : type === "pinch" ? pinchKeys : keycap
-        readonly property bool roundFrame: frame === ring || !keycap.square
-        readonly property var track: {
-            if (type !== "swipe")
-                return []
-            const points = modelData.path ?? []
-            if (points.length >= 2)
-                return points.map(point => Qt.point(point.x - modelData.x, point.y - modelData.y))
-            return [Qt.point(0, 0), Qt.point(keycap.width / 2 + Theme.size.keyHintReach, 0)]
+        readonly property bool module: type === "component" || type === "behavior"
+        readonly property var places: {
+            const points = spot.modelData.points ?? []
+            const placed = (point, label) => ({ x: point.x - spot.modelData.x, y: point.y - spot.modelData.y, label })
+            if (spot.module)
+                return points.map(point => placed(point, ""))
+            if (spot.type === "multiPress")
+                return points.map((point, index) => placed(point, String(index + 1)))
+            if (spot.type === "actionWheel" && hintLayer.marks)
+                return points.map(point => {
+                    const name = point.name ?? ""
+                    return placed(point, name.startsWith("cells.") ? String(Number(name.slice(6)) + 1) : "")
+                })
+            return []
         }
-        readonly property var arrow: {
-            if (track.length < 2)
-                return []
-            const end = track[track.length - 1]
-            const from = track[track.length - 2]
-            const angle = Math.atan2(end.y - from.y, end.x - from.x)
-            const size = Theme.size.keyHintArrow
-            const open = Math.PI * 0.8
-            return [Qt.point(end.x + size * Math.cos(angle + open), end.y + size * Math.sin(angle + open)), end,
-                    Qt.point(end.x + size * Math.cos(angle - open), end.y + size * Math.sin(angle - open))]
-        }
+        readonly property var track: type === "swipe"
+                                     ? (modelData.path ?? []).map(point => Qt.point(point.x - modelData.x,
+                                                                                    point.y - modelData.y))
+                                     : []
+        readonly property rect frame: control.bounds
 
         x: hintLayer.picture.x + modelData.x
         y: hintLayer.picture.y + modelData.y
@@ -163,15 +139,6 @@ Item {
         Item {
             opacity: spot.modelData.ghost === true ? Theme.disabledOpacity
                      : spot.modelData.dim === true ? hintLayer.dimmedOpacity : 1
-
-            CameraZone {
-                objectName: "cameraZone"
-                visible: (spot.type === "camera" || spot.type === "freeLook") && (spot.modelData.rx ?? 0) > 0
-                x: -(spot.modelData.rx ?? 0)
-                y: -(spot.modelData.ry ?? 0)
-                width: 2 * (spot.modelData.rx ?? 0)
-                height: 2 * (spot.modelData.ry ?? 0)
-            }
 
             Item {
                 objectName: "castRange"
@@ -200,134 +167,25 @@ Item {
                 }
             }
 
-            Shape {
-                objectName: "swipeTrack"
-                visible: spot.type === "swipe" && !spot.chosen
-                preferredRendererType: Shape.CurveRenderer
+            ControlHint {
+                id: control
 
-                ShapePath {
-                    fillColor: "transparent"
-                    strokeColor: Theme.colors.keyHintText
-                    strokeWidth: Theme.size.strokeBold
-                    strokeStyle: ShapePath.DashLine
-                    dashPattern: Theme.size.camZoneDash
-
-                    PathPolyline {
-                        path: spot.track
-                    }
-                }
-
-                ShapePath {
-                    fillColor: "transparent"
-                    strokeColor: Theme.colors.keyHintText
-                    strokeWidth: Theme.size.strokeBold
-                    capStyle: ShapePath.RoundCap
-                    joinStyle: ShapePath.RoundJoin
-
-                    PathPolyline {
-                        path: spot.arrow
-                    }
-                }
-            }
-
-            Shape {
-                objectName: "placeTrack"
-                visible: spot.places.length > 0
-                preferredRendererType: Shape.CurveRenderer
-
-                ShapePath {
-                    fillColor: "transparent"
-                    strokeColor: Theme.colors.keyHintRing
-                    strokeWidth: Theme.size.strokeBold
-                    strokeStyle: ShapePath.DashLine
-                    dashPattern: Theme.size.camZoneDash
-
-                    PathMultiline {
-                        paths: spot.type === "multiPress" || spot.type === "actionWheel"
-                               ? spot.places.map(place => [Qt.point(0, 0), place])
-                               : [[Qt.point(0, 0)].concat(spot.places)]
-                    }
-                }
-            }
-
-            Repeater {
-                model: spot.places
-
-                delegate: Rectangle {
-                    required property point modelData
-                    required property int index
-
-                    objectName: "placeDot"
-                    x: modelData.x - width / 2
-                    y: modelData.y - height / 2
-                    width: Theme.size.keyHintDot
-                    height: width
-                    radius: width / 2
-                    color: Theme.colors.keyHintFill
-                    border.width: Theme.size.strokeBold
-                    border.color: Theme.colors.keyHintText
-
-                    Text {
-                        visible: spot.type === "actionWheel"
-                        x: parent.width + Theme.space.xxs
-                        anchors.verticalCenter: parent.verticalCenter
-                        textFormat: Text.PlainText
-                        text: {
-                            const name = (spot.modelData.points ?? [])[parent.index]?.name ?? ""
-                            return name.startsWith("cells.") ? String(Number(name.slice(6)) + 1) : ""
-                        }
-                        color: Theme.colors.keyHintText
-                        font: Theme.type.capStrong.font
-                    }
-                }
-            }
-
-            KeyHint {
-                id: keycap
-
-                readonly property var lead: spot.keys.length > 0 ? spot.keys[0] : ({ slot: "", text: "" })
-                readonly property string slot: lead.slot
-                readonly property string label: lead.text
-                readonly property bool keyless: spot.modelData.unbound === true
-
-                objectName: "hintKey"
-                visible: !spot.stick && !spot.dial && spot.type !== "pinch"
-                x: -width / 2
-                y: -height / 2
                 type: spot.type
-                text: keyless && (spot.modelData.name ?? "") !== "" ? spot.modelData.name : hintLayer.textOf(lead)
-                iconName: spot.customIcon
-                mouseButton: keyless ? "" : hintLayer.glyphOf(lead)
-                large: mouseButton !== ""
+                keys: spot.modelData.keys ?? []
+                rx: spot.modelData.rx ?? 0
+                ry: spot.modelData.ry ?? 0
+                cells: spot.modelData.cells ?? 0
+                firstDeg: spot.modelData.firstDeg ?? 0
+                path: spot.track
+                trackShown: !spot.chosen
+                places: spot.places
+                missing: spot.modelData.missing === true
+                keyless: spot.modelData.unbound === true
+                name: spot.modelData.name ?? ""
                 selected: spot.chosen
                 conflict: spot.clashing
-                tagIcon: hintLayer.marks && spot.modelData.logicKey === true ? "workflow" : ""
-                opacity: keyless ? Theme.fadedOpacity : 1
-            }
-
-            Row {
-                id: pinchKeys
-
-                visible: spot.type === "pinch"
-                x: -width / 2
-                y: -height / 2
-                spacing: Theme.size.keyHintReach
-
-                Repeater {
-                    model: spot.type === "pinch" ? spot.keys.filter(key => key.slot === "zoomIn" || key.slot === "zoomOut")
-                                                 : []
-
-                    delegate: KeyHint {
-                        required property var modelData
-                        readonly property string slot: modelData.slot
-                        readonly property string label: modelData.text
-
-                        objectName: "hintKey"
-                        text: hintLayer.textOf(modelData)
-                        mouseButton: hintLayer.glyphOf(modelData)
-                        selected: spot.chosen
-                    }
-                }
+                conflictTone: hintLayer.conflictColor(spot.modelData.conflictGroup ?? 0)
+                logic: hintLayer.marks && spot.modelData.logicKey === true
             }
 
             Shape {
@@ -354,92 +212,6 @@ Item {
                     }
                 }
             }
-
-            JoystickRing {
-                id: ring
-
-                visible: spot.stick || spot.dial
-                x: -spot.modelData.rx
-                y: -spot.modelData.ry
-                width: 2 * spot.modelData.rx
-                height: 2 * spot.modelData.ry
-                selected: spot.chosen
-            }
-
-            Repeater {
-                model: spot.dial ? Math.max(0, spot.modelData.cells ?? 0) : 0
-
-                delegate: Rectangle {
-                    required property int index
-
-                    readonly property real angle: ((spot.modelData.firstDeg ?? 0) + index * 360 / spot.modelData.cells)
-                                                  * Math.PI / 180
-
-                    objectName: "dialCell"
-                    x: spot.modelData.rx * Math.sin(angle) - width / 2
-                    y: -spot.modelData.ry * Math.cos(angle) - height / 2
-                    width: Theme.size.keyHintDot
-                    height: width
-                    radius: width / 2
-                    color: index === 0 ? Theme.colors.keyHintText : Theme.colors.keyHintFill
-                    border.width: Theme.size.strokeBold
-                    border.color: Theme.colors.keyHintText
-                }
-            }
-
-            Icon {
-                objectName: "ringIcon"
-                visible: (spot.stick || spot.dial) && spot.customIcon !== ""
-                x: -width / 2
-                y: -height / 2
-                name: spot.customIcon
-                color: Theme.colors.keyHintText
-            }
-
-            Repeater {
-                model: spot.stick ? spot.directions : []
-
-                delegate: KeyHint {
-                    required property var modelData
-                    readonly property string slot: modelData.slot
-
-                    readonly property real dx: modelData.slot === "left" ? -spot.modelData.rx
-                                             : modelData.slot === "right" ? spot.modelData.rx : 0
-                    readonly property real dy: modelData.slot === "up" ? -spot.modelData.ry
-                                             : modelData.slot === "down" ? spot.modelData.ry : 0
-
-                    readonly property string label: modelData.text
-
-                    objectName: "hintKey"
-                    square: true
-                    x: dx - width / 2
-                    y: dy - height / 2
-                    text: hintLayer.textOf(modelData)
-                    mouseButton: hintLayer.glyphOf(modelData)
-                }
-            }
-
-            Row {
-                visible: spot.stick && spot.extras.length > 0
-                x: -width / 2
-                y: spot.modelData.ry + Theme.size.keyCap / 2 + Theme.space.xs
-                spacing: Theme.space.xs
-
-                Repeater {
-                    model: spot.stick ? spot.extras : []
-
-                    delegate: KeyHint {
-                        required property var modelData
-                        readonly property string slot: modelData.slot
-                        readonly property string label: modelData.text
-
-                        objectName: "hintKey"
-                        small: true
-                        text: hintLayer.textOf(modelData)
-                        mouseButton: hintLayer.glyphOf(modelData)
-                    }
-                }
-            }
         }
 
         Rectangle {
@@ -452,21 +224,10 @@ Item {
             y: spot.frame.y - Theme.space.xs
             width: spot.frame.width + 2 * Theme.space.xs
             height: spot.frame.height + 2 * Theme.space.xs
-            radius: spot.roundFrame ? Math.min(width, height) / 2 : Theme.size.keyCapSquareRadius + Theme.space.xs
+            radius: Math.min(width, height) / 2
             color: Theme.alpha(tone, 0.18)
             border.width: Theme.size.focusRing
             border.color: tone
-        }
-
-        Rectangle {
-            objectName: "conflict"
-            visible: spot.clashing && (spot.stick || spot.dial)
-            x: -spot.modelData.rx * Math.SQRT1_2 - width / 2
-            y: -spot.modelData.ry * Math.SQRT1_2 - height / 2
-            width: Theme.size.conflictDot
-            height: width
-            radius: width / 2
-            color: hintLayer.conflictColor(spot.modelData.conflictGroup ?? 0)
         }
 
         Rectangle {
@@ -478,7 +239,7 @@ Item {
             y: spot.frame.y - Theme.space.xs
             width: spot.frame.width + 2 * Theme.space.xs
             height: spot.frame.height + 2 * Theme.space.xs
-            radius: spot.roundFrame ? Math.min(width, height) / 2 : Theme.size.keyCapSquareRadius + Theme.space.xs
+            radius: Math.min(width, height) / 2
             color: "transparent"
             border.width: diffMark === "removed" ? Theme.size.stroke : Theme.size.focusRing
             border.color: diffMark === "added" ? Theme.colors.success
@@ -492,7 +253,6 @@ Item {
                      && (spot.modelData.name ?? "") !== ""
             x: -width / 2
             y: spot.frame.y + spot.frame.height + Theme.space.xxs
-               + (spot.stick && spot.extras.length > 0 ? Theme.size.keyCapSmall + Theme.space.xs : 0)
             width: Math.min(implicitWidth, Theme.size.fieldWidth)
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
@@ -516,7 +276,7 @@ Item {
             y: spot.frame.y - pad
             width: spot.frame.width + 2 * pad
             height: spot.frame.height + 2 * pad
-            radius: spot.roundFrame ? Math.min(width, height) / 2 : Theme.size.keyCapSquareRadius + pad
+            radius: Math.min(width, height) / 2
             color: "transparent"
             border.width: Theme.size.focusRing
             border.color: Theme.colors.accent

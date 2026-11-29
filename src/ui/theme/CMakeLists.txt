@@ -15,6 +15,7 @@ qt_add_qml_module(gs_ui_theme
         Theme.qml
         ColorTokens.qml
         Glass.qml
+        HintGeometry.qml
         Motion.qml
         Radius.qml
         Size.qml

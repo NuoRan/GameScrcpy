@@ -80,6 +80,10 @@ QtObject {
     final readonly property TextStyle monoDisplay: TextStyle { stack: type.monoStack; size: 28; lineHeight: 34; weight: Font.DemiBold }
     final readonly property TextStyle kbd: TextStyle { stack: type.monoStack; size: 10.5; lineHeight: 10.5; weight: Font.DemiBold }
     final readonly property TextStyle keyMini: TextStyle { stack: type.monoStack; size: 8.5; lineHeight: 8.5; weight: Font.DemiBold }
+    final readonly property TextStyle hintTall: TextStyle { stack: type.monoStack; size: 17; lineHeight: 17; weight: Font.DemiBold }
+    final readonly property TextStyle hintCompact: TextStyle { stack: type.monoStack; size: 11; lineHeight: 11; weight: Font.DemiBold }
+    final readonly property TextStyle hintNarrow: TextStyle { stack: type.monoStack; size: 10; lineHeight: 10; weight: Font.DemiBold }
+    final readonly property TextStyle hintIndex: TextStyle { stack: type.monoStack; size: 9.5; lineHeight: 9.5; weight: Font.DemiBold }
     final readonly property TextStyle code: TextStyle { stack: type.monoStack; size: 12.5; lineHeight: 21 }
     final readonly property TextStyle system: TextStyle { stack: type.systemStack; size: 13; lineHeight: 18 }
     final readonly property TextStyle systemSmall: TextStyle { stack: type.systemStack; size: 12; lineHeight: 16 }
