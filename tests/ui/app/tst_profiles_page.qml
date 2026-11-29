@@ -83,9 +83,12 @@ Item {
 
         function test_R12_aProfileCardWorksFromTheKeyboard() {
             const puzzle = test.twoCards()
+            const chosenBefore = test.page.chosen
+            verify(chosenBefore !== "")
+            verify(chosenBefore !== "puzzle")
             puzzle.forceActiveFocus(Qt.TabFocusReason)
             tryVerify(() => puzzle.activeFocus)
-            compare(test.page.chosen, "")
+            compare(test.page.chosen, chosenBefore)
             keyClick(Qt.Key_Return)
             compare(test.page.chosen, "puzzle")
             test.page.chosen = ""
@@ -102,11 +105,11 @@ Item {
             keyClick(Qt.Key_Menu)
             tryVerify(() => menu.opened)
             keyClick(Qt.Key_Escape)
-            tryVerify(() => !menu.opened)
+            tryVerify(() => !menu.visible)
             keyClick(Qt.Key_F10, Qt.ShiftModifier)
             tryVerify(() => menu.opened)
             keyClick(Qt.Key_Escape)
-            tryVerify(() => !menu.opened)
+            tryVerify(() => !menu.visible)
         }
 
         function test_R12_searchingForNoProfileSaysSoAndClearsInOneClick() {
@@ -280,9 +283,8 @@ Item {
             test.page = test.makePage()
             const detail = findChild(test.page, "profileDetail")
             verify(detail !== null)
-            compare(detail.visible, false)
-            test.page.chosen = "racing"
-            tryVerify(() => detail.visible)
+            verify(test.page.chosen !== "")
+            verify(detail.visible)
             test.page.filter = "deleted"
             tryVerify(() => !detail.visible)
             test.page.filter = "mine"

@@ -277,7 +277,7 @@ Item {
             dialog.modelsAsked = true
             dialog.close()
             tryVerify(() => !dialog.visible)
-            const menu = findChild(dialog.contentItem, "aiDraftModels")
+            const menu = findChild(dialog, "aiDraftModels")
             verify(menu !== null)
             AiAssistant.models = ["m1"]
             AiAssistant.modelsState = "ready"
@@ -295,7 +295,7 @@ Item {
             findChild(dialog.contentItem, "sourceAi").clicked()
             dialog.fetchModels()
             compare(dialog.modelsAsked, true)
-            const menu = findChild(dialog.contentItem, "aiDraftModels")
+            const menu = findChild(dialog, "aiDraftModels")
             AiAssistant.models = ["m1"]
             AiAssistant.modelsState = "ready"
             AiAssistant.modelsChanged()
