@@ -38,6 +38,7 @@ QRectF positionToRectangle(QObject* edit, int position)
 TEST_CASE("R12: a real TextEdit follows gaps, keeps undo and stays unmodified")
 {
     QQmlEngine engine;
+    engine.addImportPath(QString::fromUtf8(GS_QML_IMPORT_DIR));
     QQmlComponent component(&engine);
     component.setData(QByteArrayLiteral("import QtQuick\n"
                                        "TextEdit {\n"
@@ -87,7 +88,6 @@ int main(int argc, char** argv)
 {
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QGuiApplication app(argc, argv);
-    QQmlEngine::addImportPath(QString::fromUtf8(GS_QML_IMPORT_DIR));
     doctest::Context context(argc, argv);
     return context.run();
 }

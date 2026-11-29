@@ -1140,7 +1140,6 @@ if(GS_BUILD_APP)
         fakes/FakeDeviceServer.h
         stability/FakePhone.h
         unit/app/PictureTouchTests.cpp
-        unit/app/PlainTextDocumentLayoutTests.cpp
         unit/app/SessionControllerTests.cpp
         unit/app/UhidMouseTests.cpp
         "${PROJECT_SOURCE_DIR}/src/app/PictureTouch.cpp"
@@ -1317,6 +1316,7 @@ if(GS_BUILD_APP)
     set_tests_properties(gs_shortcut_tests PROPERTIES ENVIRONMENT_MODIFICATION "${GS_QT_TEST_ENVIRONMENT}")
 
     add_executable(gs_plain_text_layout_tests
+        unit/app/PlainTextDocumentLayoutTests.cpp
         unit/app/PlainTextLayoutTests.cpp
         "${PROJECT_SOURCE_DIR}/src/app/PlainTextDocumentLayout.cpp"
         "${PROJECT_SOURCE_DIR}/src/app/PlainTextDocumentLayout.h"
