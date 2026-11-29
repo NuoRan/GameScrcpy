@@ -81,6 +81,7 @@ Item {
 
             const bar = findChild(test.sheet, "phoneAoaConfirm")
             tryVerify(() => bar.visible)
+            verify(waitForRendering(bar))
             const use = findChild(bar, "action")
             verify(use !== null)
             mouseClick(use)
@@ -96,6 +97,7 @@ Item {
 
             const bar = findChild(test.sheet, "phoneAoaConfirm")
             tryVerify(() => bar.visible)
+            verify(waitForRendering(bar))
             const keep = findChild(test.sheet, "phoneAoaCancel")
             verify(keep !== null)
             mouseClick(keep)
