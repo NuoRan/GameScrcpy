@@ -18,6 +18,8 @@ QtObject {
     property var createdFiles: []
     property var deletedFiles: []
     property var notices: []
+    property string openFolderProblem: ""
+    property string openExternalProblem: ""
     property bool recording: false
     property bool canRecord: false
     property string recordWhy: ""
@@ -94,7 +96,12 @@ QtObject {
     function revealFile(path) {
     }
 
+    function openFolder() {
+        return bench.openFolderProblem
+    }
+
     function openExternal() {
+        return bench.openExternalProblem
     }
 
     function toggleFolder(path) {

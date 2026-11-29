@@ -1201,11 +1201,16 @@ QVariantMap TaskLibrary::importTask(const QString& fileOrUrl)
     return result;
 }
 
-void TaskLibrary::reveal(const QString& id) const
+QString TaskLibrary::reveal(const QString& id) const
 {
-    if (const TaskEntry* entry = find(id)) {
-        QDesktopServices::openUrl(QUrl::fromLocalFile(entry->folder));
+    const TaskEntry* entry = find(id);
+    if (entry == nullptr) {
+        return tr("The task no longer exists");
     }
+    if (!QDesktopServices::openUrl(QUrl::fromLocalFile(entry->folder))) {
+        return tr("The folder of %1 cannot be opened").arg(entry->name);
+    }
+    return {};
 }
 
 bool TaskLibrary::markScheduled(const QString& id, const QString& day)

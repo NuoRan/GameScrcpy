@@ -667,9 +667,14 @@ Item {
                 y: -height - Theme.space.xs
 
                 MenuItem {
+                    objectName: "openTaskFolder"
                     iconName: "folder"
                     text: qsTr("Open folder")
-                    onTriggered: TaskLibrary.reveal(settings.task.id)
+                    onTriggered: {
+                        const problem = TaskLibrary.reveal(settings.task.id)
+                        if (problem !== "")
+                            settings.notify(problem, "bad")
+                    }
                 }
 
                 MenuItem {

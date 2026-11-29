@@ -53,6 +53,7 @@ Item {
             ProfileLibrary.renameProblem = ""
             profileEditor.portrait = false
             profileEditor.logicFolderReady = false
+            profileEditor.logicOpenFails = false
             profileEditor.logicFolderOpenCalls = 0
             profileEditor.logicExternalOpenCalls = 0
         }
@@ -123,6 +124,37 @@ Item {
             test.keyClick(Qt.Key_Escape)
             compare(field.text, "")
             compare(ProfileLibrary.calls.length, 0)
+        }
+
+        function test_R12_aLogicFolderThatCannotBeOpenedSaysSo() {
+            profileEditor.logicFolderReady = true
+            profileEditor.logicOpenFails = true
+            let told = []
+            test.editor.notify.connect((message, icon) => told.push({ message: message, icon: icon }))
+            const more = findChild(test.editor, "editorMore")
+            verify(more !== null)
+            more.clicked()
+            const menu = findChild(test.editor, "editorMenu")
+            tryVerify(() => menu.visible)
+            const openFolder = findChild(menu, "openFolder")
+            verify(openFolder !== null)
+            openFolder.triggered()
+            tryVerify(() => told.length === 1)
+            compare(told[0].message, "The logic folder could not be opened")
+            compare(told[0].icon, "triangle-alert")
+
+            const openExternal = findChild(menu, "openExternal")
+            verify(openExternal !== null)
+            openExternal.triggered()
+            tryVerify(() => told.length === 2)
+            compare(told[1].message, "The logic could not be opened in an external editor")
+            compare(told[1].icon, "triangle-alert")
+
+            profileEditor.logicOpenFails = false
+            openFolder.triggered()
+            compare(profileEditor.logicFolderOpenCalls, 3)
+            compare(told.length, 2)
+            menu.close()
         }
 
         function test_R12_theFolderActionsAppearExactlyWhenTheProfileEditorHasALogicFolder() {

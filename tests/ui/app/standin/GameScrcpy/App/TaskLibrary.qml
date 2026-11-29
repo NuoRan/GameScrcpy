@@ -8,6 +8,7 @@ QtObject {
                                + "task settings."
     property var examples: []
     property var tasks: []
+    property string revealProblem: ""
 
     function copyExample(id) {
         remember({ call: "copyExample", id: id })
@@ -83,5 +84,6 @@ QtObject {
 
     function reveal(id) {
         remember({ call: "reveal", id: id })
+        return revealProblem
     }
 }
