@@ -668,6 +668,7 @@ QVariantList ScriptDocument::lineGeometry() const
         row.insert(QStringLiteral("top"), m_layout->blockTop(number));
         row.insert(QStringLiteral("height"), m_layout->blockHeight(number));
         row.insert(QStringLiteral("width"), m_layout->blockWidth(number));
+        row.insert(QStringLiteral("baseline"), m_layout->blockBaseline(number));
         rows.append(row);
     }
     return rows;

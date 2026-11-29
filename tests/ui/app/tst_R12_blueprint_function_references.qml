@@ -127,6 +127,48 @@ Item {
             compare(hint.y + hint.height, findChild(root.editor, "code").y + root.editor.lineTop(3))
         }
 
+        function test_R12_lineNumbersSitOnTheCodeBaseline() {
+            doc.blueprintData = { count: 0, functionCount: 0, name: "", functions: [], places: [], more: 0 }
+            root.editor.refreshBlueprintReferences()
+            wait(10)
+            doc.lineGaps = ({ "1": 8 })
+
+            const code = findChild(root.editor, "code")
+            verify(code !== null)
+            tryVerify(() => root.editor.lineGeometry.length === 3)
+            tryVerify(() => root.editor.lineGroups().length === 2)
+
+            const groups = root.editor.lineGroups()
+            tryVerify(() => findChildren(root.editor, "lineNumberGroup").length === groups.length)
+            const numbers = findChildren(root.editor, "lineNumberGroup")
+            compare(numbers.length, groups.length)
+            numbers.sort((left, right) => left.y - right.y)
+            let line = 1
+            for (let index = 0; index < groups.length; ++index) {
+                const group = groups[index]
+                const number = numbers[index]
+                verify(number !== null)
+                compare(number.text, group.text)
+                fuzzyCompare(number.y + number.baselineOffset,
+                             code.y + root.editor.lineBaseline(line), 0.01)
+                for (let offset = 1; offset < group.lines; ++offset) {
+                    fuzzyCompare(number.y + number.baselineOffset + offset * number.lineHeight,
+                                 code.y + root.editor.lineBaseline(line + offset), 0.01)
+                }
+                line += group.lines
+            }
+
+            code.forceActiveFocus()
+            code.cursorPosition = doc.positionOf(3, 1)
+            tryVerify(() => code.activeFocus)
+            const current = findChild(root.editor, "currentLineNumber")
+            verify(current !== null)
+            verify(current.visible)
+            tryCompare(current, "text", "3")
+            fuzzyCompare(current.y + current.baselineOffset,
+                         code.y + root.editor.lineBaseline(3), 0.01)
+        }
+
         function test_R12_thePanelListsTheFunctionsReferences() {
             const panel = root.panelComponent.createObject(root, { width: root.width, height: root.height,
                                                                   bench: benchStub })

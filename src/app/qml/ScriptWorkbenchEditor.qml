@@ -53,6 +53,16 @@ Item {
         return Number(editor.lineGeometry[at].height)
     }
 
+    function lineBaseline(line: int): real {
+        if (editor.lineGeometry.length === 0)
+            return editor.lineTop(line) + metrics.ascent
+        const at = Math.min(Math.max(line, 1), editor.lineGeometry.length) - 1
+        const row = editor.lineGeometry[at]
+        if (row.baseline !== undefined)
+            return Number(row.baseline)
+        return Number(row.top) + metrics.ascent
+    }
+
     function lineGroups(): var {
         const rows = editor.lineGeometry
         const groups = []
@@ -60,12 +70,18 @@ Item {
         for (let index = 0; index < rows.length; ++index) {
             const top = Number(rows[index].top)
             const height = Number(rows[index].height)
-            if (group !== null && Math.abs(top - (group.top + group.height)) < 0.01) {
+            const baseline = rows[index].baseline !== undefined
+                             ? Number(rows[index].baseline) : top + metrics.ascent
+            if (group !== null
+                    && Math.abs(top - (group.top + group.height)) < 0.01
+                    && Math.abs(height - group.lineHeight) < 0.01
+                    && Math.abs((baseline - top) - (group.baseline - group.top)) < 0.01) {
                 group.height += height
                 group.lines += 1
                 group.text += "\n" + (index + 1)
             } else {
-                group = { top: top, height: height, lines: 1, text: String(index + 1) }
+                group = { top: top, height: height, lineHeight: height, baseline: baseline,
+                          lines: 1, text: String(index + 1) }
                 groups.push(group)
             }
         }
@@ -630,7 +646,7 @@ Item {
 
                     objectName: "lineNumberGroup"
                     x: Theme.space.lg
-                    y: edit.y + modelData.top
+                    y: edit.y + modelData.baseline - baselineOffset
                     width: numbers.advanceWidth
                     height: modelData.height
                     horizontalAlignment: Text.AlignRight
@@ -645,13 +661,12 @@ Item {
             }
 
             Text {
+                objectName: "currentLineNumber"
                 visible: edit.activeFocus
                 x: Theme.space.lg
-                y: edit.y + editor.lineTop(editor.currentLine)
+                y: edit.y + editor.lineBaseline(editor.currentLine) - baselineOffset
                 width: numbers.advanceWidth
-                height: editor.lineHeightAt(editor.currentLine)
                 horizontalAlignment: Text.AlignRight
-                verticalAlignment: Text.AlignVCenter
                 textFormat: Text.PlainText
                 text: String(editor.currentLine)
                 color: Theme.colors.textPrimary
