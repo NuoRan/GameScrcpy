@@ -387,10 +387,6 @@ Item {
 
         function init() {
             failOnWarning(/.?/)
-            for (const spy of [activations, adds, emptyAdds, drops, chosenPages, chosenCrumbs, edits, savedVariables,
-                               chosenResults, chosenFinds, closedFinds, newFiles, renamedPages, switchedRenames,
-                               sidebarDeletes, itemContexts])
-                spy.clear()
             root.deletedPageKeys = []
             sidebar.collapsed = {}
             sidebar.expanded = {}
@@ -410,6 +406,7 @@ Item {
             switchingTabs.shownPage = "s1"
             switchingTabs.shownPages = [{ key: "s1", title: "Events", icon: "workflow", kind: "events" },
                                         { key: "s2", title: "Battle", icon: "workflow", kind: "events" }]
+            mock.page = ""
             mock.selection = ["fHold"]
             mock.results = []
             mock.compileState = "ok"
@@ -426,6 +423,10 @@ Item {
             findBarWithExit.close()
             tryVerify(() => !findBarWithExit.visible, 2000)
             results.close()
+            for (const spy of [activations, adds, emptyAdds, drops, chosenPages, chosenCrumbs, edits, savedVariables,
+                               chosenResults, chosenFinds, closedFinds, newFiles, renamedPages, switchedRenames,
+                               sidebarDeletes, itemContexts])
+                spy.clear()
             waitForPolish(sidebar)
         }
 
