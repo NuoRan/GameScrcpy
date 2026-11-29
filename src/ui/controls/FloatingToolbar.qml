@@ -87,7 +87,7 @@ Item {
         }
 
         function holds(item) {
-            for (let at = item; at !== null && at !== undefined; at = at.parentItem) {
+            for (let at = item; at !== null && at !== undefined; at = at.parent) {
                 if (at === toolbar)
                     return true
             }
