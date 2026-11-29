@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Shapes
 import GameScrcpy.Theme
@@ -66,12 +68,15 @@ Item {
         specs: Theme.glass.keyCapShadow
     }
 
-    Frosted {
+    Loader {
         anchors.fill: parent
-        visible: hint.frosted && !hint.tiny
-        radius: hint.corner
-        blur: Theme.glass.hintBlur
-        saturation: 1
+        active: hint.frosted && !hint.tiny
+        sourceComponent: Frosted {
+            anchors.fill: parent
+            radius: hint.corner
+            blur: Theme.glass.hintBlur
+            saturation: 1
+        }
     }
 
     Rectangle {

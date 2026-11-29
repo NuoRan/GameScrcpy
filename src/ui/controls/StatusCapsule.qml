@@ -52,12 +52,15 @@ Item {
             specs: Theme.glass.floatShadow
         }
 
-        Frosted {
+        Loader {
             anchors.fill: parent
-            visible: !capsule.flat
-            radius: height / 2
-            blur: Theme.glass.statusBlur
-            saturation: 1
+            active: !capsule.flat
+            sourceComponent: Frosted {
+                anchors.fill: parent
+                radius: height / 2
+                blur: Theme.glass.statusBlur
+                saturation: 1
+            }
         }
 
         Rectangle {
