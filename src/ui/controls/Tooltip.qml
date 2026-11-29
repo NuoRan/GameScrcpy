@@ -77,6 +77,40 @@ Item {
         }
     }
 
+    component Surface: PopupSurface {
+        id: surface
+
+        readonly property Item bodyItem: bodyLoader.item as Item
+
+        parent: control.visible && control.overlayItem !== null ? control.overlayItem : control
+        width: control.width
+        height: control.height
+        opacity: control.opacity
+        enabled: false
+        z: 1
+        radius: Theme.radius.tip
+        onParentChanged: control.place()
+
+        Loader {
+            id: bodyLoader
+
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.leftMargin: control.horizontalPadding
+            anchors.rightMargin: control.horizontalPadding
+            anchors.topMargin: control.verticalPadding
+            active: control.visible
+
+            sourceComponent: Body {
+                text: control.text
+                shortcut: control.shortcut
+                detail: control.detail
+                extra: control.extra
+            }
+        }
+    }
+
     property string text
     property string shortcut
     property string detail
@@ -84,12 +118,14 @@ Item {
     property bool wanted: false
     property int delay: Theme.motion.hoverDelay
     property bool shown: false
+    property bool surfaceReached: false
     readonly property bool opened: shown && opacity === 1
-    readonly property alias contentItem: surface
+    readonly property Surface tipSurface: surfaceLoader.item as Surface
+    readonly property Item contentItem: tipSurface
     readonly property Item overlayItem: T.Overlay.overlay
     readonly property real horizontalPadding: Theme.size.tipPaddingH
     readonly property real verticalPadding: Theme.size.tipPaddingV
-    readonly property Body body: bodyLoader.item as Body
+    readonly property Body body: tipSurface !== null ? tipSurface.bodyItem as Body : null
     readonly property bool titled: control.detail !== "" || control.extra !== null
     readonly property real lineWidth: body !== null ? body.lineWidth : 0
     readonly property real lineHeight: body !== null ? body.lineHeight : 0
@@ -97,6 +133,9 @@ Item {
     readonly property real detailHeight: body !== null ? body.detailHeight : 0
 
     function place() {
+        const surface = surfaceLoader.item as Item
+        if (surface === null)
+            return
         const host = surface.parent
         if (host === null || host === control)
             return
@@ -112,6 +151,9 @@ Item {
         surface.x = Math.max(margin, Math.min(origin.x, host.width - control.width - margin))
         surface.y = Math.max(margin, Math.min(top, host.height - control.height - margin))
     }
+
+    onShownChanged: if (shown) control.surfaceReached = true
+    Component.onCompleted: if (shown) control.surfaceReached = true
 
     onWantedChanged: {
         if (!control.wanted) {
@@ -153,35 +195,11 @@ Item {
         onTriggered: control.shown = true
     }
 
-    PopupSurface {
-        id: surface
+    Loader {
+        id: surfaceLoader
 
-        parent: control.visible && control.overlayItem !== null ? control.overlayItem : control
-        width: control.width
-        height: control.height
-        opacity: control.opacity
-        enabled: false
-        z: 1
-        radius: Theme.radius.tip
-        onParentChanged: control.place()
-
-        Loader {
-            id: bodyLoader
-
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.leftMargin: control.horizontalPadding
-            anchors.rightMargin: control.horizontalPadding
-            anchors.topMargin: control.verticalPadding
-            active: control.visible
-
-            sourceComponent: Body {
-                text: control.text
-                shortcut: control.shortcut
-                detail: control.detail
-                extra: control.extra
-            }
-        }
+        active: control.surfaceReached
+        onItemChanged: control.place()
+        sourceComponent: Surface {}
     }
 }

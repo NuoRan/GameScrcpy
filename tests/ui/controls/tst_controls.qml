@@ -1881,6 +1881,20 @@ Item {
             box.destroy()
         }
 
+        function test_R12_aTooltipBuildsItsSurfaceWhenItIsFirstShown() {
+            const tip = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nTooltip { x: 20; y: 700; delay: 0; text: "Later" }',
+                root)
+            compare(tip.contentItem, null)
+            tip.wanted = true
+            tryVerify(() => tip.opened)
+            verify(tip.contentItem !== null)
+            tip.wanted = false
+            tryVerify(() => !tip.visible)
+            verify(tip.contentItem !== null)
+            tip.destroy()
+        }
+
         function test_R11_aHiddenTooltipHoldsNoTextUntilItIsShown() {
             const tip = createTemporaryQmlObject(
                 'import QtQuick\nimport GameScrcpy.Controls\nTooltip { x: 20; y: 700; delay: 0; text: "Later"; shortcut: "Ctrl K"; detail: "More" }',
@@ -2705,6 +2719,47 @@ Item {
             Theme.accentName = "lime"
             Theme.dark = true
             Theme.accentName = "ember"
+        }
+    }
+
+    TestCase {
+        name: "LazyEffects"
+        when: windowShown
+
+        function test_R12_shadowsWaitUntilTheyAreVisible() {
+            const holder = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nItem { width: 80; height: 80\n'
+                + '  Shadows { objectName: "lazyShadows"; visible: false; anchors.fill: parent\n'
+                + '    specs: [{ color: "#000000", blur: 4, spread: 0, y: 1 }] } }', root)
+            const shadows = findChild(holder, "lazyShadows")
+            compare(findChild(shadows, "softShadow"), null)
+            shadows.visible = true
+            tryVerify(() => findChild(shadows, "softShadow") !== null, 5000)
+            holder.destroy()
+        }
+
+        function test_R12_theGlintBuildsItsShaderWhenItIsVisible() {
+            const holder = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nItem { width: 80; height: 80\n'
+                + '  Glint { objectName: "lazyGlint"; visible: false; anchors.fill: parent; color: "#40ffffff" } }',
+                root)
+            const glint = findChild(holder, "lazyGlint")
+            compare(findChild(glint, "glintEffect"), null)
+            glint.visible = true
+            tryVerify(() => findChild(glint, "glintEffect") !== null, 5000)
+            holder.destroy()
+        }
+
+        function test_R12_anIconBuildsItsShapeWhenItIsVisible() {
+            const holder = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Icons\nItem { width: 40; height: 40\n'
+                + '  Icon { objectName: "lazyIcon"; visible: false; name: "phone"; anchors.fill: parent } }',
+                root)
+            const icon = findChild(holder, "lazyIcon")
+            compare(findChild(icon, "iconShape"), null)
+            icon.visible = true
+            tryVerify(() => findChild(icon, "iconShape") !== null, 5000)
+            holder.destroy()
         }
     }
 
