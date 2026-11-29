@@ -1992,7 +1992,10 @@ Item {
                             visible: keymapEditor.editor !== null && keymapEditor.editor.logicFolderReady
                             iconName: "folder"
                             text: qsTr("Open folder")
-                            onTriggered: keymapEditor.editor.openLogicFolder()
+                            onTriggered: {
+                                if (keymapEditor.editor !== null && !keymapEditor.editor.openLogicFolder())
+                                    keymapEditor.notify(qsTr("The logic folder could not be opened"), "triangle-alert")
+                            }
                         }
 
                         MenuItem {
@@ -2000,7 +2003,11 @@ Item {
                             visible: keymapEditor.editor !== null && keymapEditor.editor.logicFolderReady
                             iconName: "ext"
                             text: qsTr("Open in external editor")
-                            onTriggered: keymapEditor.editor.openLogicExternally()
+                            onTriggered: {
+                                if (keymapEditor.editor !== null && !keymapEditor.editor.openLogicExternally())
+                                    keymapEditor.notify(qsTr("The logic could not be opened in an external editor"),
+                                                        "triangle-alert")
+                            }
                         }
 
                         MenuSeparator {}

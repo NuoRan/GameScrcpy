@@ -945,9 +945,6 @@ Item {
                         readonly property bool highlighted: page.highlighted !== ""
                                                             && page.highlighted === cardRow.modelData.id
 
-                        property bool menuClosing: false
-                        property bool reopenOnClose: false
-
                         objectName: "extensionCard"
                         width: page.cardWidth
                         height: Theme.size.extensionCardHeight
@@ -966,11 +963,7 @@ Item {
                         }
 
                         function openMenu() {
-                            if (cardRow.menuClosing) {
-                                cardRow.reopenOnClose = true
-                                return
-                            }
-                            moreMenu.popup(moreButton, moreButton.width - moreMenu.width, moreButton.height + Theme.space.xs)
+                            moreMenu.openAt(moreButton, moreButton.width - moreMenu.width, moreButton.height + Theme.space.xs)
                         }
 
                         function openFromKey(event: KeyEvent) {
@@ -1031,7 +1024,7 @@ Item {
                                 gesturePolicy: TapHandler.ReleaseWithinBounds
                                 onTapped: eventPoint => {
                                     const spot = card.mapToItem(moreButton, eventPoint.position.x, eventPoint.position.y)
-                                    moreMenu.popup(moreButton, spot.x, spot.y)
+                                    moreMenu.openAt(moreButton, spot.x, spot.y)
                                 }
                             }
 
@@ -1263,15 +1256,6 @@ Item {
                                                 id: moreMenu
 
                                                 objectName: "extensionCardMenu"
-
-                                                onOpenedChanged: cardRow.menuClosing = !opened && visible
-                                                onClosed: {
-                                                    cardRow.menuClosing = false
-                                                    if (!cardRow.reopenOnClose)
-                                                        return
-                                                    cardRow.reopenOnClose = false
-                                                    cardRow.openMenu()
-                                                }
 
                                                 MenuItem {
                                                     objectName: "extensionDetailsItem"

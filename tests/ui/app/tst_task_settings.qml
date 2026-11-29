@@ -36,6 +36,7 @@ Item {
         function init() {
             failOnWarning(/.?/)
             TaskLibrary.calls = []
+            TaskLibrary.revealProblem = ""
             DeviceManager.calls = []
             loader.item.task = root.morning
             loader.item.bubbleClear = 0
@@ -221,6 +222,28 @@ Item {
             const calls = TaskLibrary.calls.filter(call => call.call === "setPhones")
             compare(calls.length, 1)
             compare(calls[0].serials, ["one"])
+        }
+
+        function test_R12_aTaskFolderThatCannotBeOpenedFromSettingsSaysSo() {
+            const panel = loader.item
+            TaskLibrary.revealProblem = "The folder of Morning cannot be opened"
+            let told = []
+            panel.notify.connect((message, tone) => told.push({ message: message, tone: tone }))
+            findChild(panel, "taskDetailMore").clicked()
+            const menu = findChild(panel, "taskDetailMenu")
+            verify(menu !== null)
+            tryVerify(() => menu.visible)
+            const item = findChild(menu.contentItem, "openTaskFolder")
+            verify(item !== null)
+            item.triggered()
+            tryVerify(() => told.length === 1)
+            compare(told[0].message, "The folder of Morning cannot be opened")
+            compare(told[0].tone, "bad")
+
+            TaskLibrary.revealProblem = ""
+            item.triggered()
+            compare(told.length, 1)
+            menu.close()
         }
 
         function test_R12_theOnlyMirroringPhoneCanBeUnticked() {

@@ -388,7 +388,11 @@ Item {
             objectName: "openExternalFooter"
             iconName: "external-link"
             text: qsTr("Open in external editor")
-            onTriggered: tree.bench.openExternal()
+            onTriggered: {
+                const problem = tree.bench.openExternal()
+                if (problem !== "")
+                    tree.bench.notify(problem, "bad")
+            }
         }
     }
 
@@ -445,7 +449,11 @@ Item {
             objectName: "fileMenuExternal"
             iconName: "external-link"
             text: qsTr("Open in external editor")
-            onTriggered: tree.bench.openExternal()
+            onTriggered: {
+                const problem = tree.bench.openExternal()
+                if (problem !== "")
+                    tree.bench.notify(problem, "bad")
+            }
         }
     }
 

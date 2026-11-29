@@ -167,6 +167,28 @@ Item {
             compare(name.text, "")
         }
 
+        function test_R12_theLogicRowMarksAFileThatCannotBeReadAndOneNotOnDisk() {
+            fakeEditor.keyLogicFileRows = [
+                { file: "按键/F Fire.gsbp", control: "k1", default: true, unreadable: true, onDisk: true }
+            ]
+            makePanel(buttonRow)
+            const broken = findChild(test.panel, "keyLogicUnreadable")
+            verify(broken !== null)
+            verify(broken.visible)
+            compare(broken.text, "Can't be read")
+            const missing = findChild(test.panel, "keyLogicMissing")
+            verify(missing !== null)
+            verify(!missing.visible)
+
+            fakeEditor.keyLogicFileRows = [
+                { file: "按键/F Fire.gsbp", control: "k1", default: true, unreadable: false, onDisk: false }
+            ]
+            fakeEditor.contentRevision += 1
+            tryVerify(() => findChild(test.panel, "keyLogicMissing").visible)
+            compare(findChild(test.panel, "keyLogicMissing").text, "Not on disk")
+            tryVerify(() => !findChild(test.panel, "keyLogicUnreadable").visible)
+        }
+
         function test_R12_theLogicRowFollowsTheContentsRevision() {
             fakeEditor.keyLogicFileRows = [
                 { file: "按键/F Fire.gsbp", control: "k1", default: true, unreadable: false, onDisk: true }

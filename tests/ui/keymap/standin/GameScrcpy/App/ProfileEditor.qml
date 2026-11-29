@@ -20,6 +20,7 @@ QtObject {
     property var tryingCalls: []
     property bool logicShown: false
     property bool logicFolderReady: false
+    property bool logicOpenFails: false
     property int logicFolderOpenCalls: 0
     property int logicExternalOpenCalls: 0
     property bool dirty: false
@@ -100,12 +101,12 @@ QtObject {
 
     function openLogicFolder() {
         logicFolderOpenCalls += 1
-        return logicFolderReady
+        return logicFolderReady && !logicOpenFails
     }
 
     function openLogicExternally() {
         logicExternalOpenCalls += 1
-        return logicFolderReady
+        return logicFolderReady && !logicOpenFails
     }
 
     property var keyLogicFileRows: []

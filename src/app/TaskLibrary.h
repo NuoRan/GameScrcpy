@@ -153,8 +153,9 @@ public:
     Q_INVOKABLE bool setValue(const QString& id, const QString& name, const QVariant& value);
     Q_INVOKABLE bool setOption(const QString& id, const QString& key, const QVariant& value);
     Q_INVOKABLE bool setProfile(const QString& id, const QString& profileId);
-    Q_INVOKABLE void reveal(const QString& id) const;
+    Q_INVOKABLE QString reveal(const QString& id) const;
     Q_INVOKABLE void reload();
+    void retranslate();
     bool markScheduled(const QString& id, const QString& day);
     [[nodiscard]] QVariantList history() const;
     void saveHistory(const QVariantList& history) const;

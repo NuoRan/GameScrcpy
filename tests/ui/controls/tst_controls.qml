@@ -582,6 +582,19 @@ Item {
             compare(box.runs, 1)
         }
 
+        function test_R12_aDialogOpensAgainWhileItCloses() {
+            const box = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\nDialog { acceptText: "Run"; rejectText: "Cancel" }', root)
+            box.open()
+            tryVerify(() => box.opened)
+            box.close()
+            verify(box.visible)
+            box.open()
+            tryVerify(() => box.opened)
+            box.close()
+            tryVerify(() => !box.visible)
+        }
+
         function test_R12_aFootNoteSitsBesideTheLeftButtonOrStartsTheFooter() {
             const box = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\nDialog { acceptText: "Run"; alternativeText: "View"; footNote: "1:52" }', root)
             box.open()
@@ -823,6 +836,62 @@ Item {
             verify(outer.visible)
             outer.close()
             tryVerify(() => !outer.visible)
+        }
+
+        function test_R12_aMenuAskedToOpenWhileItClosesReopensAtTheNewPosition() {
+            const opened = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nMenu { MenuItem { text: "One" } MenuItem { text: "Two" } }', root)
+            opened.openAt(root, 120, 140)
+            tryVerify(() => opened.opened)
+            fuzzyCompare(opened.x, 120, 0.5)
+            fuzzyCompare(opened.y, 140, 0.5)
+            opened.close()
+            verify(opened.visible)
+            verify(!opened.opened)
+            opened.openAt(root, 300, 320)
+            tryVerify(() => opened.opened)
+            fuzzyCompare(opened.x, 300, 0.5)
+            fuzzyCompare(opened.y, 320, 0.5)
+            opened.close()
+            tryVerify(() => !opened.visible)
+        }
+
+        function test_R12_aMenuSurvivesBeingOpenedAndClosedRepeatedly() {
+            const opened = createTemporaryQmlObject(
+                'import GameScrcpy.Controls\nMenu { MenuItem { text: "One" } }', root)
+            for (let round = 0; round < 3; ++round) {
+                opened.openAt(root, 100 + 20 * round, 120 + 10 * round)
+                tryVerify(() => opened.opened)
+                opened.close()
+                verify(opened.visible)
+                verify(!opened.opened)
+            }
+            opened.openAt(root, 200, 220)
+            tryVerify(() => opened.opened)
+            fuzzyCompare(opened.x, 200, 0.5)
+            fuzzyCompare(opened.y, 220, 0.5)
+            opened.close()
+            tryVerify(() => !opened.visible)
+        }
+
+        function test_R12_aMenuOpensFromItsOpenerWhenTheOpenerAsksWhileItCloses() {
+            const outer = createTemporaryQmlObject(
+                'import QtQuick\nimport GameScrcpy.Controls\n'
+                + 'Item { width: 200; height: 100; property alias opener: button; property alias popupMenu: menu; '
+                + 'Button { id: button; objectName: "opener"; text: "Open"; Keys.onPressed: event => { '
+                + 'if (event.key === Qt.Key_F10) { event.accepted = true; menu.open() } } } '
+                + 'Menu { id: menu; MenuItem { text: "One" } } }', root)
+            outer.opener.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(Qt.Key_F10)
+            tryVerify(() => outer.popupMenu.opened)
+            outer.popupMenu.close()
+            verify(outer.popupMenu.visible)
+            verify(!outer.popupMenu.opened)
+            verify(outer.opener.activeFocus)
+            keyClick(Qt.Key_F10)
+            tryVerify(() => outer.popupMenu.opened)
+            outer.popupMenu.close()
+            tryVerify(() => !outer.popupMenu.visible)
         }
 
         function test_menuWidensToItsWidestItem() {

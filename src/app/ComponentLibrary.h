@@ -106,6 +106,7 @@ public:
     void setKeep(Keep keep);
     Q_INVOKABLE void reveal(const QString& ref) const;
     Q_INVOKABLE void reload();
+    void retranslate();
     void refineComponentContext(gs::bp::Context& context) const;
     QString install(const std::filesystem::path& source);
     void setExtensionComponents(std::vector<ExtensionComponent> components);
