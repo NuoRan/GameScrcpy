@@ -396,6 +396,13 @@
             <numerusform>%n turned on</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>Updating… %n left</source>
+        <translation>
+            <numerusform>Updating… %n left</numerusform>
+            <numerusform>Updating… %n left</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>FailureAdvice</name>
@@ -954,6 +961,16 @@
     </message>
 </context>
 <context>
+    <name>ScriptWorkbenchEditor</name>
+    <message numerus="yes">
+        <source>%n blueprint reference(s)</source>
+        <translation>
+            <numerusform>%n blueprint reference</numerusform>
+            <numerusform>%n blueprint references</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>ScriptWorkbenchPanel</name>
     <message numerus="yes">
         <source>%n place(s)</source>
@@ -1004,6 +1021,20 @@
         <translation>
             <numerusform>%n setting of its own</numerusform>
             <numerusform>%n settings of its own</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n day(s)</source>
+        <translation>
+            <numerusform>%n day</numerusform>
+            <numerusform>%n days</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Kept for %n day(s)</source>
+        <translation>
+            <numerusform>Kept for %n day</numerusform>
+            <numerusform>Kept for %n days</numerusform>
         </translation>
     </message>
     <message numerus="yes">

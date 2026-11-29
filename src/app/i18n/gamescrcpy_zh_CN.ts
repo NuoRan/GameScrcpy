@@ -235,20 +235,48 @@
         <translation>在“设置 &gt; AI”里选择 AI 服务提供者。</translation>
     </message>
     <message>
+        <source>Choose the AI provider.</source>
+        <translation>选择 AI 服务提供者。</translation>
+    </message>
+    <message>
         <source>The AI provider %1 in Settings &gt; AI is not available: its extension is not installed, is turned off or may not provide AI.</source>
         <translation>“设置 &gt; AI”里选的 AI 服务提供者 %1 现在用不了：提供它的扩展没有安装、已关闭，或不再提供 AI。</translation>
+    </message>
+    <message>
+        <source>The AI provider %1 is not available: its extension is not installed, is turned off or may not provide AI.</source>
+        <translation>AI 服务提供者 %1 现在用不了：提供它的扩展没有安装、已关闭，或不再提供 AI。</translation>
     </message>
     <message>
         <source>Choose the model in Settings &gt; AI.</source>
         <translation>在“设置 &gt; AI”里选择模型。</translation>
     </message>
     <message>
+        <source>Choose the model.</source>
+        <translation>选择模型。</translation>
+    </message>
+    <message>
+        <source>Add the address in Settings &gt; AI.</source>
+        <translation>在“设置 &gt; AI”里填写地址。</translation>
+    </message>
+    <message>
+        <source>Add the address.</source>
+        <translation>填写地址。</translation>
+    </message>
+    <message>
         <source>The address in Settings &gt; AI is not a web address.</source>
         <translation>“设置 &gt; AI”里的地址不是网址。</translation>
     </message>
     <message>
+        <source>The address is not a web address.</source>
+        <translation>地址不是网址。</translation>
+    </message>
+    <message>
         <source>Add the API key in Settings &gt; AI.</source>
         <translation>在“设置 &gt; AI”里填写 API 密钥。</translation>
+    </message>
+    <message>
+        <source>Add the API key.</source>
+        <translation>填写 API 密钥。</translation>
     </message>
     <message>
         <source>Windows Credential Manager did not keep the key (error %1).</source>
@@ -265,6 +293,10 @@
     <message>
         <source>The extension did not list any models. Type the model&apos;s name above.</source>
         <translation>扩展没有列出任何模型，请在上面填写模型名称。</translation>
+    </message>
+    <message>
+        <source>Add the address above.</source>
+        <translation>在上面填写地址。</translation>
     </message>
     <message>
         <source>The address is not a web address. Check it above.</source>
@@ -5292,10 +5324,6 @@
         <translation>主页</translation>
     </message>
     <message>
-        <source>%1 · Default logic</source>
-        <translation>%1 · 默认逻辑</translation>
-    </message>
-    <message>
         <source>Line %1 of the code has a syntax error: %2. Fix it to draw the blueprint.</source>
         <translation>代码第 %1 行有语法错误：%2。改好了才能画成蓝图。</translation>
     </message>
@@ -6876,6 +6904,14 @@
         <translation>事件 事件触发</translation>
     </message>
     <message>
+        <source>Scope</source>
+        <translation>作用范围</translation>
+    </message>
+    <message>
+        <source>This file</source>
+        <translation>此文件</translation>
+    </message>
+    <message>
         <source>Code types</source>
         <translation>代码类型</translation>
     </message>
@@ -8419,6 +8455,10 @@
         <translation>重命名</translation>
     </message>
     <message>
+        <source>Deleted the page “%1”</source>
+        <translation>已删除页面“%1”</translation>
+    </message>
+    <message>
         <source>Delete</source>
         <translation>删除</translation>
     </message>
@@ -8429,6 +8469,10 @@
     <message>
         <source>Open the component this one is based on</source>
         <translation>打开这个组件所基于的组件</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>撤销</translation>
     </message>
 </context>
 <context>
@@ -9713,6 +9757,14 @@
         <translation>screenshot picture image clipboard copy 截图 画面 图片 剪贴板 复制</translation>
     </message>
     <message>
+        <source>Focus the toolbar</source>
+        <translation>聚焦工具栏</translation>
+    </message>
+    <message>
+        <source>toolbar keyboard focus buttons f6 tab</source>
+        <translation>工具栏 键盘 焦点 按钮 f6 tab</translation>
+    </message>
+    <message>
         <source>Turn on key mapping</source>
         <translation>打开键位</translation>
     </message>
@@ -10271,12 +10323,20 @@
 <context>
     <name>CopyToMineDialog</name>
     <message>
+        <source>%1 (mine)</source>
+        <translation>%1（我的）</translation>
+    </message>
+    <message>
         <source>Copy to mine</source>
         <translation>复制为我的方案</translation>
     </message>
     <message>
         <source>Copy</source>
         <translation>复制</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>名称</translation>
     </message>
     <message>
         <source>After copying, its code runs in GameScrcpy and can do what your own logic can do.</source>
@@ -10745,6 +10805,26 @@
         <translation>不触控</translation>
     </message>
     <message>
+        <source>Without wireless debugging, AOA has no picture</source>
+        <translation>没开无线调试时，AOA 没有画面</translation>
+    </message>
+    <message>
+        <source>You then watch the phone itself while the keys work. These do not work without a picture: %1</source>
+        <translation>这时看着手机本身操作，键位照常能用。没有画面时这些不能用：%1</translation>
+    </message>
+    <message>
+        <source>, </source>
+        <translation>、</translation>
+    </message>
+    <message>
+        <source>Use AOA</source>
+        <translation>改用 AOA</translation>
+    </message>
+    <message>
+        <source>Keep the current touch method</source>
+        <translation>保持现在的触控方式</translation>
+    </message>
+    <message>
         <source>Connection</source>
         <translation>连接方式</translation>
     </message>
@@ -11193,6 +11273,10 @@
     <message>
         <source>Current version %1</source>
         <translation>当前版本 %1</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>下载</translation>
     </message>
     <message>
         <source>Check for updates</source>
@@ -11707,6 +11791,16 @@
     <message>
         <source>Skip this version</source>
         <translation>跳过这个版本</translation>
+    </message>
+    <message numerus="yes">
+        <source>Updating… %n left</source>
+        <translation>
+            <numerusform>正在更新…还剩 %n 个</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Update all</source>
+        <translation>全部更新</translation>
     </message>
     <message>
         <source>Languages: %1</source>
@@ -14665,6 +14759,10 @@
         <source>Your phone</source>
         <translation>你的手机</translation>
     </message>
+    <message>
+        <source>Step %1</source>
+        <translation>第 %1 步</translation>
+    </message>
 </context>
 <context>
     <name>HelpTours</name>
@@ -15134,6 +15232,10 @@
     <message>
         <source>Logic</source>
         <translation>逻辑</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>默认</translation>
     </message>
     <message>
         <source>Open</source>
@@ -17850,6 +17952,10 @@
         </translation>
     </message>
     <message>
+        <source>Diagnostics overlay</source>
+        <translation>诊断浮层</translation>
+    </message>
+    <message>
         <source>Save the changes to “%1”?</source>
         <translation>保存对“%1”的更改？</translation>
     </message>
@@ -17997,8 +18103,8 @@
 <context>
     <name>MirrorTitleBar</name>
     <message>
-        <source>More</source>
-        <translation>更多</translation>
+        <source>This phone</source>
+        <translation>这台手机</translation>
     </message>
     <message>
         <source>Minimize</source>
@@ -21191,10 +21297,6 @@
         <translation>在这段录像上运行 %1 的逻辑，识图也一起，不用手机。</translation>
     </message>
     <message>
-        <source>No profile was in use while recording, so there is no logic to run on it.</source>
-        <translation>录制时没有使用方案，所以没有可以在上面运行的逻辑。</translation>
-    </message>
-    <message>
         <source>Export the recording as %1</source>
         <translation>把录像导出为 %1</translation>
     </message>
@@ -21221,6 +21323,10 @@
     <message>
         <source>Try in logic</source>
         <translation>在逻辑中试运行</translation>
+    </message>
+    <message>
+        <source>No profile was in use while recording.</source>
+        <translation>录制时没有加载方案。</translation>
     </message>
     <message>
         <source>Turn into blueprint</source>
@@ -26267,6 +26373,12 @@
         <source>This kind of file is read only here</source>
         <translation>这类文件在这里只读</translation>
     </message>
+    <message numerus="yes">
+        <source>%n blueprint reference(s)</source>
+        <translation>
+            <numerusform>%n 个蓝图引用</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Find references</source>
         <translation>查找引用</translation>
@@ -26341,6 +26453,10 @@
     <message>
         <source>Any name and extension</source>
         <translation>任意名字和扩展名</translation>
+    </message>
+    <message>
+        <source>The shared variables file is not a global blueprint</source>
+        <translation>共享变量文件不是全局蓝图</translation>
     </message>
     <message>
         <source>it stopped unexpectedly</source>
@@ -26750,6 +26866,10 @@
         <translation>语言 中文 英文 界面语言 language</translation>
     </message>
     <message>
+        <source>What closing the main window does. The answer you remember in the close dialog is saved here, where you can change it.</source>
+        <translation>关闭主窗口时做什么。在关闭对话框里记住的选择保存在这里，也可以在这里改。</translation>
+    </message>
+    <message>
         <source>AI connects through MCP</source>
         <translation>MCP 连接</translation>
     </message>
@@ -26866,6 +26986,10 @@
         <translation>最大分辨率</translation>
     </message>
     <message>
+        <source>The longest edge of the picture, in pixels. A higher limit is sharper but takes more bandwidth and decoding.</source>
+        <translation>画面长边的最大像素数。上限越高越清晰，占用的带宽与解码资源也越多。</translation>
+    </message>
+    <message>
         <source>size resolution scale 1080p 1920</source>
         <translation>尺寸 分辨率 清晰度 缩放 1080p 1920</translation>
     </message>
@@ -26934,12 +27058,20 @@
         <translation>裁剪左边距</translation>
     </message>
     <message>
+        <source>How many pixels from the left edge of the phone&apos;s screen the mirrored area starts.</source>
+        <translation>投屏区域从距手机屏幕左边缘多少像素处开始。</translation>
+    </message>
+    <message>
         <source>crop cut left edge x offset</source>
         <translation>裁剪 剪切 左边 边距 x 偏移</translation>
     </message>
     <message>
         <source>Crop top edge</source>
         <translation>裁剪上边距</translation>
+    </message>
+    <message>
+        <source>How many pixels from the top edge of the phone&apos;s screen the mirrored area starts.</source>
+        <translation>投屏区域从距手机屏幕上边缘多少像素处开始。</translation>
     </message>
     <message>
         <source>crop cut top edge y offset</source>
@@ -27018,8 +27150,16 @@
         <translation>标题栏</translation>
     </message>
     <message>
+        <source>Where the mirror window&apos;s title bar sits: always above the picture, or only while the toolbar shows.</source>
+        <translation>投屏窗口标题栏的位置：一直在画面上方，或只在工具栏显示时出现。</translation>
+    </message>
+    <message>
         <source>title bar caption hide frame window buttons</source>
         <translation>标题栏 标题 隐藏 边框 窗口 按钮</translation>
+    </message>
+    <message>
+        <source>When the mirror window&apos;s toolbar shows: always, when the pointer rests at the top edge, or only when you press its shortcut.</source>
+        <translation>投屏窗口工具栏什么时候显示：一直显示、指针停在顶边时显示，或只在按下它的快捷键时显示。</translation>
     </message>
     <message>
         <source>Status capsule</source>
@@ -27040,6 +27180,10 @@
     <message>
         <source>Glow while the camera is locked</source>
         <translation>视角锁定时窗口边缘发光</translation>
+    </message>
+    <message>
+        <source>Lights the edge of the picture while the camera is locked, so a locked aim is visible at a glance.</source>
+        <translation>锁定视角时点亮画面边缘，一眼就能看出视角处于锁定。</translation>
     </message>
     <message>
         <source>camera lock glow edge border outline orange frame</source>
@@ -27218,6 +27362,10 @@
         <translation>键位提示</translation>
     </message>
     <message>
+        <source>Overlays the keys of the current profile on the mirror window&apos;s picture.</source>
+        <translation>把当前方案的键位叠加显示在投屏窗口的画面上。</translation>
+    </message>
+    <message>
         <source>keymap overlay labels keys show</source>
         <translation>键位 覆盖层 标签 按键 显示</translation>
     </message>
@@ -27374,14 +27522,6 @@
         <translation>任务运行记录的保留方式</translation>
     </message>
     <message>
-        <source>Each run of a task keeps its steps and a picture of each step. Older records are removed when GameScrcpy starts.</source>
-        <translation>每次运行任务都会记下每一步和当时的画面。较早的记录会在 GameScrcpy 启动时删除。</translation>
-    </message>
-    <message>
-        <source>task run record history keep days expiry steps pictures disk</source>
-        <translation>任务 运行 记录 历史 保留 天数 过期 步骤 画面 磁盘</translation>
-    </message>
-    <message>
         <source>Days to keep task run records</source>
         <translation>任务运行记录保留天数</translation>
     </message>
@@ -27392,18 +27532,6 @@
     <message>
         <source>task run record days keep expiry history</source>
         <translation>任务 运行 记录 天数 保留 过期 历史</translation>
-    </message>
-    <message>
-        <source>Runs to keep for each task</source>
-        <translation>每个任务保留的运行次数</translation>
-    </message>
-    <message>
-        <source>Used when they are kept by count.</source>
-        <translation>按次数保留时使用。</translation>
-    </message>
-    <message>
-        <source>task run record count keep runs history</source>
-        <translation>任务 运行 记录 次数 保留 历史</translation>
     </message>
     <message>
         <source>Folder on the phone for files sent from this computer</source>
@@ -27520,6 +27648,10 @@
     <message>
         <source>Address</source>
         <translation>地址</translation>
+    </message>
+    <message>
+        <source>The web address the service answers at.</source>
+        <translation>服务所在的网址。</translation>
     </message>
     <message>
         <source>ai assistant address url endpoint base api server ollama proxy</source>
@@ -27746,16 +27878,20 @@
         <translation>留空时使用“视频”文件夹下的 GameScrcpy。</translation>
     </message>
     <message>
+        <source>Each run of a task keeps its steps and a picture of each step. Older records are removed when GameScrcpy starts, unless they are kept forever.</source>
+        <translation>任务每次运行都会记下步骤和每一步的画面。GameScrcpy 启动时会删除超过保留期的记录，设为永久保留的除外。</translation>
+    </message>
+    <message>
+        <source>task run record history keep days expiry steps pictures disk forever</source>
+        <translation>任务 运行 记录 历史 保留 天数 过期 步骤 画面 磁盘 永久</translation>
+    </message>
+    <message>
         <source>Uses GameScrcpy Companion on the phone.</source>
         <translation>使用手机上的 GameScrcpy 伴侣。</translation>
     </message>
     <message>
         <source>For AI clients on this computer, such as Claude Desktop or Cursor.</source>
         <translation>给这台电脑上的 AI 客户端用，例如 Claude Desktop 或 Cursor。</translation>
-    </message>
-    <message>
-        <source>Empty uses the service&apos;s own address.</source>
-        <translation>留空时使用服务自己的地址。</translation>
     </message>
     <message>
         <source>Such as gpt-4.1, deepseek-chat or qwen-plus.</source>
@@ -27831,6 +27967,10 @@
     <message>
         <source>shortcut hotkey keys key binding</source>
         <translation>快捷键 热键 按键 键位 组合键 改键</translation>
+    </message>
+    <message>
+        <source>startup sign in logon login boot autostart automatically tray notification area launch</source>
+        <translation>启动 登录 开机 自启动 自动 托盘 通知区域 运行</translation>
     </message>
 </context>
 <context>
@@ -28278,8 +28418,36 @@
         <translation>采集卡设置…</translation>
     </message>
     <message>
+        <source>Search commands</source>
+        <translation>搜索命令</translation>
+    </message>
+    <message>
+        <source>Assigned only</source>
+        <translation>只看已设置</translation>
+    </message>
+    <message>
         <source>Restore this group&apos;s defaults</source>
         <translation>恢复默认</translation>
+    </message>
+    <message>
+        <source>Forever</source>
+        <translation>永久</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n day(s)</source>
+        <translation>
+            <numerusform>%n 天</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Kept for %n day(s)</source>
+        <translation>
+            <numerusform>保留 %n 天</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 used</source>
+        <translation>已占用 %1</translation>
     </message>
     <message>
         <source>%1 From %2; when it fails, touches go the normal way.</source>
@@ -28476,14 +28644,6 @@
     <message>
         <source>Task run records</source>
         <translation>任务运行记录</translation>
-    </message>
-    <message>
-        <source>By days</source>
-        <translation>按天数</translation>
-    </message>
-    <message>
-        <source>By runs</source>
-        <translation>按次数</translation>
     </message>
     <message>
         <source>days</source>
@@ -28994,6 +29154,14 @@
 <context>
     <name>SyncDialog</name>
     <message>
+        <source>Online</source>
+        <translation>在线</translation>
+    </message>
+    <message>
+        <source>Waiting for authorization</source>
+        <translation>等待授权</translation>
+    </message>
+    <message>
         <source>Sync actions</source>
         <translation>同步操作</translation>
     </message>
@@ -29016,14 +29184,6 @@
     <message>
         <source>Mirroring</source>
         <translation>投屏中</translation>
-    </message>
-    <message>
-        <source>Allow USB debugging on the phone</source>
-        <translation>在手机上允许 USB 调试</translation>
-    </message>
-    <message>
-        <source>Control only</source>
-        <translation>只连控制</translation>
     </message>
     <message>
         <source>Any phone that is online can follow. A phone that is not mirroring connects for control only.</source>
@@ -29238,12 +29398,95 @@
         <translation>每张图最多等多久（毫秒）</translation>
     </message>
     <message>
+        <source>Look for the picture on the phone</source>
+        <translation>在手机画面上找这张图</translation>
+    </message>
+    <message>
+        <source>Tap where it showed up</source>
+        <translation>在它出现的位置点一下</translation>
+    </message>
+    <message>
+        <source>Log where it was tapped</source>
+        <translation>把点击的位置记进日志</translation>
+    </message>
+    <message>
+        <source>Give up after the time you set</source>
+        <translation>超过你设的时间还没找到就放弃</translation>
+    </message>
+    <message>
+        <source>Wait until the picture shows up</source>
+        <translation>等到这张图出现</translation>
+    </message>
+    <message>
+        <source>Tap where it is, or the place you chose</source>
+        <translation>在它所在的位置点一下，或者点你选的位置</translation>
+    </message>
+    <message>
+        <source>Write a line to the log when it does not show up in time</source>
+        <translation>到时间还没出现就往日志里写一行</translation>
+    </message>
+    <message>
+        <source>Read your list of places</source>
+        <translation>读取你写的坐标清单</translation>
+    </message>
+    <message>
+        <source>Tap each place in turn, with a pause between taps</source>
+        <translation>按顺序逐个点，两次点击之间停一下</translation>
+    </message>
+    <message>
+        <source>Go round again as many times as you set</source>
+        <translation>按你设的次数重复几轮</translation>
+    </message>
+    <message>
+        <source>Open the app whose package name you set</source>
+        <translation>打开你填了包名的应用</translation>
+    </message>
+    <message>
+        <source>Wait for the check-in button and tap it</source>
+        <translation>等签到按钮出现并点它</translation>
+    </message>
+    <message>
+        <source>Wait for the picture that shows it worked</source>
+        <translation>等那张表示签到成功的图出现</translation>
+    </message>
+    <message>
+        <source>Write the result to the log</source>
+        <translation>把结果写进日志</translation>
+    </message>
+    <message>
+        <source>A picture cut from the mirrored picture, in the task&apos;s res folder</source>
+        <translation>从投屏画面上截下的一张图，放在任务的 res 文件夹里</translation>
+    </message>
+    <message>
+        <source>A picture of your game&apos;s check-in button, in place of res/check-in.png</source>
+        <translation>你游戏里签到按钮的截图，用来替换 res/check-in.png</translation>
+    </message>
+    <message>
+        <source>A picture shown once checked in, in place of res/done.png</source>
+        <translation>签到成功后显示的图，用来替换 res/done.png</translation>
+    </message>
+    <message>
         <source>This task has both task.gsbp and task.ts. Choose one of them as its entry in the task settings.</source>
         <translation>这个任务同时有 task.gsbp 和 task.ts。请在任务设置里选其中一个作为入口。</translation>
     </message>
     <message>
         <source>This task has no task.gsbp or task.ts to run</source>
         <translation>这个任务没有可运行的 task.gsbp 或 task.ts</translation>
+    </message>
+</context>
+<context>
+    <name>TaskRunDetail</name>
+    <message>
+        <source>No steps were recorded in this run</source>
+        <translation>这次运行没有记下步骤</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1：%2</translation>
+    </message>
+    <message>
+        <source>Open this step in the logic</source>
+        <translation>在逻辑里打开这一步</translation>
     </message>
 </context>
 <context>
@@ -29297,18 +29540,6 @@
         <translation>
             <numerusform>%n 步</numerusform>
         </translation>
-    </message>
-    <message>
-        <source>No steps were recorded in this run</source>
-        <translation>这次运行没有记下步骤</translation>
-    </message>
-    <message>
-        <source>%1: %2</source>
-        <translation>%1：%2</translation>
-    </message>
-    <message>
-        <source>Open this step in the logic</source>
-        <translation>在逻辑中打开这一步</translation>
     </message>
     <message>
         <source>No runs yet</source>
@@ -29577,6 +29808,10 @@
         <translation>已跳过：未在投屏</translation>
     </message>
     <message>
+        <source>Running</source>
+        <translation>运行中</translation>
+    </message>
+    <message>
         <source>Clear records</source>
         <translation>清除记录</translation>
     </message>
@@ -29601,8 +29836,20 @@
         <translation>用时</translation>
     </message>
     <message>
+        <source>Run records</source>
+        <translation>运行记录</translation>
+    </message>
+    <message>
         <source>Delete</source>
         <translation>删除</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>took %1</source>
+        <translation>用时 %1</translation>
     </message>
     <message>
         <source>Start from an example and change it, or from a blank task and write your own logic.</source>
@@ -29910,53 +30157,6 @@
     <message>
         <source>Changing F, asking first</source>
         <translation>要改 F，先问你</translation>
-    </message>
-</context>
-<context>
-    <name>TourMenu</name>
-    <message>
-        <source>Devices</source>
-        <translation>设备</translation>
-    </message>
-    <message>
-        <source>The mirror window</source>
-        <translation>投屏窗口</translation>
-    </message>
-    <message>
-        <source>The key mapping editor</source>
-        <translation>键位编辑器</translation>
-    </message>
-    <message>
-        <source>The logic view</source>
-        <translation>逻辑视图</translation>
-    </message>
-    <message>
-        <source>Profiles</source>
-        <translation>方案</translation>
-    </message>
-    <message>
-        <source>Tasks</source>
-        <translation>任务</translation>
-    </message>
-    <message>
-        <source>Extensions</source>
-        <translation>扩展</translation>
-    </message>
-    <message>
-        <source>Settings</source>
-        <translation>设置</translation>
-    </message>
-    <message>
-        <source>The AI assistant</source>
-        <translation>AI 小助手</translation>
-    </message>
-    <message>
-        <source>Getting started</source>
-        <translation>使用引导</translation>
-    </message>
-    <message>
-        <source>The tour · %1</source>
-        <translation>引导 · %1</translation>
     </message>
 </context>
 <context>
@@ -33932,6 +34132,10 @@
         <translation>这个扩展没有可用的更新。</translation>
     </message>
     <message>
+        <source>There are no updates.</source>
+        <translation>没有可更新的扩展。</translation>
+    </message>
+    <message>
         <source>Extensions cannot be installed here.</source>
         <translation>这里不能安装扩展。</translation>
     </message>
@@ -34806,6 +35010,14 @@
     <message>
         <source>The key mapping editor of %1 could not be opened</source>
         <translation>打不开“%1”的键位编辑器</translation>
+    </message>
+    <message>
+        <source>The shared variables file cannot be created here</source>
+        <translation>无法在这里创建共享变量文件</translation>
+    </message>
+    <message>
+        <source>Save %1 before adding a global variable</source>
+        <translation>添加全局变量前请先保存 %1</translation>
     </message>
     <message>
         <source>%1 is not a file of this profile</source>
