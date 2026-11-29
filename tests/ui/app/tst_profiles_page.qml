@@ -81,6 +81,33 @@ Item {
             return puzzle
         }
 
+        function test_R12_everyProfileCardIsVisibleInTheGrid() {
+            const puzzle = test.twoCards()
+            let racing = null
+            tryVerify(() => (racing = test.cardOf("racing")) !== null)
+            waitForRendering(test.page)
+            const list = findChild(test.page, "profilesList")
+            verify(list !== null)
+            const numbers = "racing " + racing.width + "x" + racing.height
+                            + " contentHeight " + racing.contentHeight
+                            + " implicitHeight " + racing.implicitHeight
+                            + "; puzzle " + puzzle.width + "x" + puzzle.height
+                            + " contentHeight " + puzzle.contentHeight
+                            + " implicitHeight " + puzzle.implicitHeight
+            verify(racing.height > 0, numbers)
+            verify(puzzle.height > 0, numbers)
+            verify(racing.contentHeight > 0, numbers)
+            verify(puzzle.contentHeight > 0, numbers)
+            compare(racing.parent, puzzle.parent)
+            verify(racing.x + racing.width <= puzzle.x || puzzle.x + puzzle.width <= racing.x
+                   || racing.y + racing.height <= puzzle.y || puzzle.y + puzzle.height <= racing.y,
+                   "cards overlap: " + numbers)
+            const where = racing.mapToItem(list, 0, 0)
+            verify(where.y >= 0 && where.y + racing.height <= list.height,
+                   "racing sits at " + where.y + ".." + (where.y + racing.height)
+                   + " of " + list.height + ": " + numbers)
+        }
+
         function test_R12_aProfileCardWorksFromTheKeyboard() {
             const puzzle = test.twoCards()
             const chosenBefore = test.page.chosen

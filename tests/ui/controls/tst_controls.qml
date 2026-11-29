@@ -2276,6 +2276,25 @@ Item {
             panel.hovered = true
             verify(Qt.colorEqual(panel.tint, Theme.glass.cardHoverClear))
         }
+        function test_R12_aCardDrawsItsFocusRingWithoutTakingAContentSlot() {
+            const card = createTemporaryQmlObject('import QtQuick\nimport GameScrcpy.Controls\n'
+                                                  + 'Card { width: 200; activeFocusOnTab: true; '
+                                                  + 'Item { implicitWidth: 100; implicitHeight: 40 } }', root)
+            waitForItemPolished(card)
+            compare(card.contentChildren.length, 1)
+            compare(card.contentHeight, 40)
+            verify(card.implicitHeight >= 40 + card.topPadding + card.bottomPadding)
+            const ring = findChild(card, "cardFocusRing")
+            verify(ring !== null, "Card has no cardFocusRing")
+            verify(!ring.visible)
+            card.forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => card.visualFocus)
+            verify(ring.visible)
+            root.forceActiveFocus()
+            tryVerify(() => !card.visualFocus)
+            verify(!ring.visible)
+        }
+
         function test_connectionStepperPhases() {
             const stepper = createTemporaryQmlObject("import GameScrcpy.Controls\nConnectionStepper { current: 2 }", root)
             compare([0, 1, 2, 3, 4].map(i => stepper.phaseOf(i)), ["done", "done", "current", "pending", "pending"])
