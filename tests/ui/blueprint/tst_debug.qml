@@ -309,9 +309,9 @@ Item {
         }
 
         function test_theDebugListsShowBreakpointsAndWatches() {
-            wait(0)
             const point = findChild(lists, "bpBreakpointRow_0")
             verify(point !== null)
+            waitForItemPolished(point.parent)
             mouseClick(point, point.width / 2, point.height / 2)
             compare(stopsAt.count, 1)
             compare(stopsAt.signalArguments[0][0], "n2")
