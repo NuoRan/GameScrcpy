@@ -1,6 +1,8 @@
 import QtQuick
 
 Item {
+    id: view
+
     property var bench: null
     property var preview: null
     property string selectionText: ""
@@ -9,19 +11,19 @@ Item {
     property var toasts: []
 
     function openKey(id) {
-        const index = bench.openKeyFile(id)
+        const index = view.bench.openKeyFile(id)
         if (index >= 0)
-            bench.current = index
+            view.bench.current = index
     }
 
     function undo() {}
     function redo() {}
 
     Connections {
-        target: bench
+        target: view.bench
 
         function onNotify(message, tone) {
-            toasts = toasts.concat([{ message: message, tone: tone }])
+            view.toasts = view.toasts.concat([{ message: message, tone: tone }])
         }
     }
 }

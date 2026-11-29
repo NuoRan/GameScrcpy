@@ -12,7 +12,6 @@ QtObject {
     property var openKeyCalls: []
     property string keyFileProblem: ""
 
-    signal currentChanged()
     signal notify(string message, string tone)
 
     function restoreKeyDefault(path) {
@@ -29,8 +28,14 @@ QtObject {
         return -1
     }
 
-    function openFolder() {}
-    function openExternal() {}
+    function openFolder() {
+        return ""
+    }
+
+    function openExternal() {
+        return ""
+    }
+
     function undo() {}
     function redo() {}
 }
