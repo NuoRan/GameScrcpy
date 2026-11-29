@@ -1091,9 +1091,6 @@ int main(int argc, char* argv[])
         app.installEventFilter(new gs::app::ItemDump(parser.value(dumpItems), &app));
     }
     QObject::connect(&languagePacks, &gs::app::LanguagePacks::translationsChanged, &app, [&] {
-        commands.retranslate();
-        devices.retranslate();
-        wireless.retranslate();
         if (!engine.rootObjects().isEmpty()) {
             engine.retranslate();
             if (auto* catalog =
@@ -1101,6 +1098,9 @@ int main(int argc, char* argv[])
                 catalog->retranslate();
             }
         }
+        commands.retranslate();
+        devices.retranslate();
+        wireless.retranslate();
         tasks.retranslate();
         components.retranslate();
     });
