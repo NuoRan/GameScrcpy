@@ -40,13 +40,7 @@ QtObject {
     property var pathMoves: []
     property var undoStack: []
     property var redoStack: []
-    readonly property alias usage: usageData
-
-    signal notice(string text, string tone)
-    signal selectionChanged()
-    signal resourcesChanged()
-
-    QtObject {
+    property QtObject usageData: QtObject {
         id: usageData
 
         property string key: ""
@@ -60,6 +54,12 @@ QtObject {
         function find(key) {
         }
     }
+
+    readonly property alias usage: usageData
+
+    signal notice(string text, string tone)
+    signal selectionChanged()
+    signal resourcesChanged()
 
     function listOf(kind) {
         switch (kind) {
