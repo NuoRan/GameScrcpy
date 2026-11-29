@@ -59,6 +59,8 @@ Item {
 
         function test_theStartPanelIsTallEnoughForItsHeadingAndItsChoices() {
             const panel = root.panel
+            panel.open()
+            tryVerify(() => panel.visible)
             waitForRendering(root)
             let bottom = 0
             for (const child of panel.contentItem.children) {
@@ -67,6 +69,7 @@ Item {
             }
             verify(bottom > 0)
             fuzzyCompare(panel.implicitHeight, bottom + Theme.space.lg, 0.5)
+            panel.close()
         }
 
         function test_R12_tabStaysInsideThePanel() {
