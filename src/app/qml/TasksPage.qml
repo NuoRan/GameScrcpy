@@ -117,7 +117,7 @@ Item {
         page.chosen = task.id
         cardMenu.task = task
         const spot = source.mapToItem(page, at.x, at.y)
-        cardMenu.popup(page, spot.x, spot.y)
+        cardMenu.openAt(page, spot.x, spot.y)
     }
 
     function startExample(previewFirst: bool) {
